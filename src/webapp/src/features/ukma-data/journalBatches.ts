@@ -8,19 +8,13 @@ export type JournalItem =
 			parts: readonly SyncJournalEntry[];
 	  };
 
-const PART_GAP_MS = 30 * 60 * 1000;
-
+/** Applied parts of one «Застосувати всі» share a batch key. */
 function continues(newer: SyncJournalEntry, older: SyncJournalEntry): boolean {
 	return (
-		older.kind === "apply" &&
-		newer.kind === "apply" &&
-		older.outcome === "applied" &&
+		newer.batch_key !== null &&
+		newer.batch_key === older.batch_key &&
 		newer.outcome === "applied" &&
-		older.who === newer.who &&
-		older.group === newer.group &&
-		older.run_id === newer.run_id &&
-		(older.counts.remaining ?? 0) > 0 &&
-		Date.parse(newer.when) - Date.parse(older.when) <= PART_GAP_MS
+		older.outcome === "applied"
 	);
 }
 

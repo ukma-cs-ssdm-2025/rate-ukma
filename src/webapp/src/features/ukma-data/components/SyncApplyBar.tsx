@@ -57,7 +57,11 @@ function ApplyDialog({
 		setStage({ kind: "done", response, progress, stopped });
 		onDone();
 	};
-	const applyPart = (checked: SyncPreviewResponse, progress: Progress) => {
+	const applyPart = (
+		checked: SyncPreviewResponse,
+		progress: Progress,
+		batchKey: string,
+	) => {
 		setStage({ kind: "applying", progress });
 		apply.mutate(
 			{
@@ -65,6 +69,7 @@ function ApplyDialog({
 					...selection,
 					token: checked.token,
 					client_key: crypto.randomUUID(),
+					batch_key: batchKey,
 				},
 			},
 			{
@@ -92,7 +97,7 @@ function ApplyDialog({
 								} else if (stopAfterPart.current) {
 									finish(response, next, true);
 								} else {
-									applyPart(result, next);
+									applyPart(result, next, batchKey);
 								}
 							},
 							onError: (error) =>
@@ -164,7 +169,11 @@ function ApplyDialog({
 							onClick={() => {
 								stopAfterPart.current = false;
 								setStopping(false);
-								applyPart(stage.preview, { applied: 0, parts: 0, planned });
+								applyPart(
+									stage.preview,
+									{ applied: 0, parts: 0, planned },
+									crypto.randomUUID(),
+								);
 							}}
 						>
 							{stage.preview.counts.remaining > 0

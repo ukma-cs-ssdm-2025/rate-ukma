@@ -172,6 +172,7 @@ def approve(
     *,
     confirm_old_run: bool = False,
     client_key: uuid.UUID | None = None,
+    batch_key: uuid.UUID | None = None,
     group: str = "",
     kind: str = "",
     excluded: Iterable[int] = (),
@@ -188,7 +189,8 @@ def approve(
     requirements name one, stays proposed and waits on it.
 
     ``max_changes`` caps the selection to its lowest change ids; the approval's
-    counts say how many stayed for the next request. ``deadline_seconds`` stops
+    counts say how many stayed for the next request, and the parts of one action
+    share a ``batch_key``. ``deadline_seconds`` stops
     the apply between handler batches and rolls the whole write back.
 
     The approval row is written ``started`` before anything else. A run over
@@ -201,7 +203,12 @@ def approve(
     run = _selection_run(ids)
     try:
         approval = _start_approval(
-            run, ids, user=user, action=SyncApprovalAction.APPLY, client_key=client_key
+            run,
+            ids,
+            user=user,
+            action=SyncApprovalAction.APPLY,
+            client_key=client_key,
+            batch_key=batch_key,
         )
     except IntegrityError:
         # A second request with the same client key lost the race to the first.
@@ -1376,6 +1383,7 @@ def _start_approval(
     action: str,
     scope: str = SyncApprovalScope.CHANGE,
     client_key: uuid.UUID | None = None,
+    batch_key: uuid.UUID | None = None,
 ) -> SyncApproval:
     with transaction.atomic():
         return SyncApproval.objects.create(
@@ -1386,6 +1394,7 @@ def _start_approval(
             change_ids=change_ids,
             user=user,
             client_key=client_key,
+            batch_key=batch_key,
             outcome=SyncApprovalOutcome.STARTED,
         )
 

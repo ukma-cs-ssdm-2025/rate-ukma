@@ -8,6 +8,7 @@ prints it.
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -44,6 +45,7 @@ class JournalEntry:
     run_id: int | None = None
     reverts_id: int | None = None
     group: str | None = None
+    batch_key: uuid.UUID | None = None
     revertible: bool = False
     revert_reason: str = ""
     reverted: bool = False
@@ -112,6 +114,7 @@ def _approvals(limit: int, before: Cursor | None) -> list[JournalEntry]:
                 run_id=approval.run_id,
                 reverts_id=approval.reverts_id,
                 group=approval.group or None,
+                batch_key=approval.batch_key,
                 revertible=revertible,
                 revert_reason=reason,
                 reverted=reason == revert_service.REFUSAL_TEXT["already_reverted"],

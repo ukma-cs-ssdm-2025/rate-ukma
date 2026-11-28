@@ -7906,6 +7906,11 @@ components:
           format: uuid
           description: Idempotency key; a retry with the same key returns the first
             result. Each new attempt needs a new key.
+        batch_key:
+          type: string
+          format: uuid
+          description: Shared by every part of one action that applies a large selection
+            in parts, so the journal shows the parts as one line
       required:
       - client_key
       - token
@@ -8449,6 +8454,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/SyncChangeGroupEnum'
           nullable: true
+        batch_key:
+          type: string
+          format: uuid
+          nullable: true
+          description: Parts of one apply action share it
         revertible:
           type: boolean
         revert_reason:
@@ -8457,6 +8467,7 @@ components:
           type: boolean
       required:
       - approval_id
+      - batch_key
       - counts
       - error
       - group

@@ -110,8 +110,10 @@ def _token(client, run, *, group="change", change_ids=None):
     return str(response.json()["token"])
 
 
-def _apply(client, run, token, key, *, group="change", change_ids=None):
+def _apply(client, run, token, key, *, group="change", change_ids=None, batch_key=None):
     body: dict[str, object] = {"run": run.pk, "token": token, "client_key": str(key)}
+    if batch_key is not None:
+        body["batch_key"] = str(batch_key)
     if change_ids is None:
         body["group"] = group
     else:
@@ -376,6 +378,26 @@ def test_the_cap_reports_over_cap_changes_only_as_remaining(
     assert applied.json()["counts"] == body["counts"]
     assert replay.json()["counts"] == body["counts"]
     assert SyncApproval.objects.count() == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_the_parts_of_one_apply_share_its_batch_key_in_the_journal(
+    superuser_client, free_sync_locks, monkeypatch, catalog_run, course_factory, make_change
+):
+    monkeypatch.setattr("rating_app.views.sync_actions_viewset.MAX_CHANGES", 1)
+    for _ in range(2):
+        make_change(course_factory(title="Тестова дисципліна А"))
+    batch = uuid.uuid4()
+
+    for _ in range(2):
+        token = _preview(superuser_client, catalog_run).json()["token"]
+        applied = _apply(superuser_client, catalog_run, token, uuid.uuid4(), batch_key=batch)
+        assert applied.status_code == 200, applied.json()
+    items = superuser_client.get(reverse(JOURNAL)).json()["items"]
+
+    assert [item["batch_key"] for item in items] == [str(batch), str(batch)]
+    assert [item["counts"].get("remaining", 0) for item in items] == [0, 1]
 
 
 @pytest.mark.django_db

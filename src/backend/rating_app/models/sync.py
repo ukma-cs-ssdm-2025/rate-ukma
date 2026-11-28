@@ -234,6 +234,9 @@ class SyncApproval(models.Model):
     outcome = models.CharField(max_length=16, choices=SyncApprovalOutcome.choices)
     counts = models.JSONField(default=dict)
     client_key = models.UUIDField(null=True, blank=True, unique=True)
+    # Every part of one «Застосувати всі» carries the same key, so the journal
+    # shows them as one action without guessing from time and counts.
+    batch_key = models.UUIDField(null=True, blank=True, db_index=True)
     error = models.TextField(blank=True, default="")
     policy_change = models.ForeignKey(
         SyncPolicyChange,

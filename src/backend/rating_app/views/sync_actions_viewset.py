@@ -147,6 +147,7 @@ class SyncActionsViewSet(SyncViewSetBase):
                 kind=kind,
                 excluded=selection.excluded_ids(data),
                 client_key=data["client_key"],
+                batch_key=data.get("batch_key"),
                 max_changes=MAX_CHANGES,
                 deadline_seconds=DEADLINE_SECONDS,
                 preview_token=str(data["token"]),

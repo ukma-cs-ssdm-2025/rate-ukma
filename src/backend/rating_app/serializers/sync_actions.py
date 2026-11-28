@@ -176,6 +176,11 @@ class SyncApplyRequestSerializer(SyncActionSelectionSerializer):
         help_text="Idempotency key; a retry with the same key returns the first result. "
         "Each new attempt needs a new key."
     )
+    batch_key = serializers.UUIDField(
+        required=False,
+        help_text="Shared by every part of one action that applies a large selection in "
+        "parts, so the journal shows the parts as one line",
+    )
 
 
 class SyncRejectRequestSerializer(SyncActionSelectionSerializer):
@@ -309,6 +314,9 @@ class SyncJournalEntrySerializer(serializers.Serializer):
     run_id = serializers.IntegerField(allow_null=True)
     reverts_id = serializers.IntegerField(allow_null=True)
     group = serializers.ChoiceField(choices=SyncChangeGroup.choices, allow_null=True)
+    batch_key = serializers.UUIDField(
+        allow_null=True, help_text="Parts of one apply action share it"
+    )
     revertible = serializers.BooleanField()
     revert_reason = serializers.CharField(allow_blank=True)
     reverted = serializers.BooleanField()
