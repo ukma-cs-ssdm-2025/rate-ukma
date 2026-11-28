@@ -36,7 +36,7 @@ do not need it.
   (`src/backend/rateukma/settings/_base.py`). The endpoint is `AllowAny` and
   intentionally uncached.
 - The frontend consumes it through `src/webapp/src/lib/feature-flags/`:
-  `useFeatureFlag(name)` returns a boolean; `useFeatureFlags()` also gives
+  `useFeatureFlag(name)` returns a boolean; `useFeatureFlagState(name)` also gives
   `isReady`.
 
 ### Two kinds of flags
@@ -90,7 +90,7 @@ it ships with a deploy. **Toggling** an already-exposed flag is runtime-only
 
 3. **Gate the UI** in the frontend:
    ```tsx
-   import { useFeatureFlag } from "@/lib/feature-flags";
+   import { useFeatureFlag } from "@/lib/feature-flags/useFeatureFlag";
 
    const isOn = useFeatureFlag("fe_my_new_flag");
    return isOn ? <NewThing /> : <OldThing />;
@@ -99,7 +99,7 @@ it ships with a deploy. **Toggling** an already-exposed flag is runtime-only
    `useFeatureFlagState` — it returns the value *and* whether flags have
    resolved, so an unresolved flag is not silently treated as OFF:
    ```tsx
-   import { useFeatureFlagState } from "@/lib/feature-flags";
+   import { useFeatureFlagState } from "@/lib/feature-flags/useFeatureFlag";
 
    const { enabled, isReady } = useFeatureFlagState("fe_my_new_flag");
    if (!isReady) return null; // or a skeleton
@@ -119,6 +119,21 @@ if flag_is_active(request, "new_pipeline"):
     ...
 ```
 It is never exposed through the API.
+
+### Waffle switches
+
+A waffle **Switch** is a global on/off row, not a per-user `Flag`: check it with
+`waffle.switch_is_active(name)` and roll it out under Django admin ▸ Waffle ▸
+Switches. It never goes in `PUBLIC_FEATURE_FLAGS` and is never serialized by
+`/api/v1/flags/`; use one for a server job or a backend write path, not for UI.
+
+`catalog_sync_proposals` gates the nightly catalog sync run (#768). No migration
+creates it: a missing switch counts as off, so live and staging need nothing. Turn
+it on in an environment with:
+
+```bash
+manage.py waffle_switch catalog_sync_proposals on --create
+```
 
 ## Toggle / target a flag
 
@@ -227,9 +242,11 @@ feature is fully rolled out or dropped:
    `useFeatureFlag` call and the dead branch).
 2. Remove the name from `PUBLIC_FEATURE_FLAGS`, regenerate the spec and
    `pnpm generate-api`; `tsc` then fails on every stale `useFeatureFlag`
-   consumer you missed in step 1.
-3. Delete the `Flag` row in each environment (Django admin, or the ORM — there
-   is no `waffle_flag --delete`).
+   consumer you missed in step 1. CI also fails (`.github/scripts/check-flags.sh`)
+   when a name in the allowlist has no `useFeatureFlag("<name>")` or
+   `useFeatureFlagState("<name>")` call with a string literal in the webapp.
+3. Delete the `Flag` row in each environment (Django admin, or
+   `python manage.py waffle_delete --flags <name>`).
 
 Do steps 1 and 2 together in one PR. A row left behind with no consumer is
 harmless; an allowlisted name with no consumer is a permanently `false` entry in

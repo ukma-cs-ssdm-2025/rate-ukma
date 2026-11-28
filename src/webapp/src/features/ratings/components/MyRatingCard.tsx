@@ -6,10 +6,7 @@ import { PenLine, Pencil, Trash2 } from "lucide-react";
 import { DisabledButtonWithTooltip } from "@/components/DisabledButtonWithTooltip";
 import { Button } from "@/components/ui/Button";
 import { ExpandableText } from "@/components/ui/ExpandableText";
-import {
-	getDifficultyTone,
-	getUsefulnessTone,
-} from "@/features/courses/courseFormatting";
+import { getDifficultyTone, getUsefulnessTone } from "@/lib/score-tone";
 import { CANNOT_RATE_TOOLTIP_TEXT } from "@/features/ratings/definitions/ratingDefinitions";
 import type { StudentRatingsDetailed } from "@/lib/api/generated";
 import { testIds } from "@/lib/test-ids";
@@ -19,7 +16,7 @@ import { RatingModal } from "./RatingModal";
 
 interface MyRatingCardProps {
 	course: StudentRatingsDetailed;
-	onRatingChanged: () => undefined | Promise<unknown>;
+	onRatingChanged: () => void;
 }
 
 export function MyRatingCard({
@@ -69,7 +66,6 @@ export function MyRatingCard({
 						{comment}
 					</ExpandableText>
 				) : null}
-				{/* Without an excerpt a scores-only rating reads the same as a written one. */}
 				{rating && !comment && canModify ? (
 					<button
 						type="button"
@@ -81,9 +77,6 @@ export function MyRatingCard({
 				) : null}
 			</div>
 
-			{/* A rated card has lines under the title, and a review can expand to many:
-			    pinned to the title line, scores and actions do not slide to the card's
-			    middle. -my-1 centres the 32px buttons on the 24px title line. */}
 			<div
 				className={cn(
 					"ml-auto flex shrink-0 items-center gap-4",

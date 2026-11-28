@@ -8,9 +8,9 @@ import { handleConnectionIssue } from "./networkError";
 export const authorizedHttpClient = axios.create({
 	withCredentials: true,
 	baseURL: env.VITE_API_BASE_URL,
-	timeout: 60000,
+	timeout: 60_000,
 	paramsSerializer: {
-		indexes: null, // serialize arrays as repeated keys: a=1&a=2 (not a[]=1&a[]=2)
+		indexes: null,
 	},
 });
 
@@ -21,6 +21,7 @@ const LOGIN_PATH_PREFIX = "/login";
 const AUTH_PATH_PREFIX = "/auth";
 const AUTH_SESSION_ENDPOINT_SUBSTRING = "/auth/session";
 const UKMA_DATA_PATH_PREFIX = "/api/v1/ukma-data/";
+const UKMA_DATA_SYNC_PATH_PREFIX = "/api/v1/ukma-data/sync/";
 
 const getCsrfToken = () => {
 	if (typeof document === "undefined") {
@@ -36,7 +37,7 @@ const getCsrfToken = () => {
 		return null;
 	}
 
-	return cookie.substring(CSRF_COOKIE_NAME.length + 1) || null;
+	return cookie.slice(CSRF_COOKIE_NAME.length + 1) || null;
 };
 
 authorizedHttpClient.interceptors.request.use((config) => {
@@ -60,22 +61,26 @@ authorizedHttpClient.interceptors.request.use((config) => {
 });
 
 const handleSessionExpiry = (error: unknown): boolean => {
-	if (!axios.isAxiosError(error)) return false;
+	if (!axios.isAxiosError(error)) {
+		return false;
+	}
 
 	const status = error.response?.status;
 	const requestUrl = error.config?.url;
 	const currentPath = globalThis.location.pathname ?? "";
 
-	if (status !== 401 && status !== 403) return false;
+	if (status !== 401 && status !== 403) {
+		return false;
+	}
 	if (
 		currentPath.startsWith(LOGIN_PATH_PREFIX) ||
 		currentPath.startsWith(AUTH_PATH_PREFIX)
 	) {
 		return false;
 	}
-	if (requestUrl?.includes(AUTH_SESSION_ENDPOINT_SUBSTRING)) return false;
-	// A signed-in user who is not a superuser gets 403 here; the staff section
-	// shows its own "superusers only" page instead of signing them out.
+	if (requestUrl?.includes(AUTH_SESSION_ENDPOINT_SUBSTRING)) {
+		return false;
+	}
 	if (status === 403 && requestUrl?.startsWith(UKMA_DATA_PATH_PREFIX)) {
 		return false;
 	}
@@ -83,6 +88,18 @@ const handleSessionExpiry = (error: unknown): boolean => {
 	notifySessionExpired();
 
 	return true;
+};
+
+const isSyncDecisionRequest = (error: unknown): boolean => {
+	if (!axios.isAxiosError(error)) {
+		return false;
+	}
+	const method = error.config?.method?.toUpperCase();
+	return (
+		method !== undefined &&
+		unsafeMethods.has(method) &&
+		error.config?.url?.startsWith(UKMA_DATA_SYNC_PATH_PREFIX) === true
+	);
 };
 
 const logErrorToSentry = (error: unknown) => {
@@ -94,13 +111,10 @@ const logErrorToSentry = (error: unknown) => {
 	const status = error.response?.status;
 	const url = error.config?.url;
 
-	// 401 on the session probe is an expected "not authenticated" state — skip to avoid noise
 	if (status === 401 && url?.includes(AUTH_SESSION_ENDPOINT_SUBSTRING)) {
 		return;
 	}
 
-	// Capture a plain Error (not the raw AxiosError) to prevent sending PII/large
-	// payloads from config.data (request body) and response.data to Sentry.
 	Sentry.captureException(new Error(error.message), {
 		level: "error",
 		tags: {
@@ -115,7 +129,9 @@ const logErrorToSentry = (error: unknown) => {
 authorizedHttpClient.interceptors.response.use(
 	(response) => response,
 	(error) => {
-		handleConnectionIssue(error);
+		if (!isSyncDecisionRequest(error)) {
+			handleConnectionIssue(error);
+		}
 
 		const isSessionExpired = handleSessionExpiry(error);
 

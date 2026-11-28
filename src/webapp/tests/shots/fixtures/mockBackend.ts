@@ -5,15 +5,16 @@ import {
 	COMMENT_REPLIES,
 	COURSE_DETAIL,
 	COURSE_INSTRUCTORS,
+	COURSE_INSTRUCTORS_PLANNED,
 	COURSE_OFFERINGS,
 	COURSE_OFFERINGS_MANY,
+	COURSE_OFFERINGS_PLANNED,
 	COURSE_RATINGS,
 	COURSES,
 	EMPTY_COMMENT_LIST,
 	FEED_ITEMS,
 	FILTER_OPTIONS,
 	myCourses as myCoursesFor,
-	type MyCourseState,
 	MY_GRADES,
 	LONG_COURSE_TITLE,
 	MANY_SPECIALITIES,
@@ -22,6 +23,7 @@ import {
 	RATING_COMMENTS,
 	SESSION,
 } from "./data";
+import type { MyCourseState } from "./data";
 
 export interface MockOptions {
 	readonly feed?: "items" | "empty" | "error";
@@ -32,17 +34,12 @@ export interface MockOptions {
 	readonly reviews?: "items" | "empty";
 	readonly notifications?: "none" | "items";
 	readonly session?: "student" | "guest" | "superuser";
-	/** `many` gives the first course twenty specialities, like a general course. */
 	readonly specialities?: "one" | "many";
-	/** `long` gives the course a САЗ-length title that wraps in headers and modals. */
 	readonly title?: "short" | "long";
-	/** `none` is a course nobody has named a teacher on yet. */
-	readonly courseInstructors?: "named" | "none";
-	/** Only session, flags and counters answer; content requests never do, so pages hold their skeletons. */
+	readonly courseInstructors?: "named" | "planned" | "none";
 	readonly loading?: boolean;
 	readonly ratingSuggestions?: "items" | "empty" | "error";
 	readonly saveRating?: "success" | "error";
-	/** `fe_rate_flow`: `pending` never answers the flags request, so flags stay unresolved. */
 	readonly rateFlow?: "on" | "off" | "pending";
 }
 
@@ -57,11 +54,6 @@ const courseList = {
 	previous_page: null,
 };
 
-/**
- * Answers every `/api/v1/` request from invented fixtures. A request with no
- * handler is aborted and reported, so a new endpoint shows up as a gap
- * instead of a silently half-rendered screenshot.
- */
 export async function mockBackend(
 	page: Page,
 	{
@@ -188,7 +180,6 @@ export async function mockBackend(
 			() => ({
 				flags: {
 					fe_feed: true,
-					fe_faculty_colors: true,
 					fe_ukma_data: true,
 					fe_rate_flow: rateFlow === "on",
 				},
@@ -220,7 +211,9 @@ export async function mockBackend(
 			/^\/courses\/$/,
 			(_path, url) => {
 				const query = url.searchParams.get("name")?.toLowerCase();
-				if (!query) return visibleCourseList;
+				if (!query) {
+					return visibleCourseList;
+				}
 				const items = suggestedCourseItems.filter((course) =>
 					course.title?.toLowerCase().includes(query),
 				);
@@ -230,17 +223,25 @@ export async function mockBackend(
 		[
 			/^\/courses\/[^/]+\/instructors\/$/,
 			() =>
-				courseInstructors === "named" ? COURSE_INSTRUCTORS : { items: [] },
+				({
+					named: COURSE_INSTRUCTORS,
+					planned: COURSE_INSTRUCTORS_PLANNED,
+					none: { items: [] },
+				})[courseInstructors],
 		],
 		[
 			/^\/courses\/[^/]+\/offerings\/$/,
-			() => (many ? COURSE_OFFERINGS_MANY : COURSE_OFFERINGS),
+			() =>
+				many
+					? COURSE_OFFERINGS_MANY
+					: courseInstructors === "planned"
+						? COURSE_OFFERINGS_PLANNED
+						: COURSE_OFFERINGS,
 		],
 		[
 			/^\/courses\/[^/]+\/ratings\/$/,
 			(path, url) => {
 				const courseId = path.split("/")[2];
-				// Fixtures are newest first; oldest first just reverses them.
 				const oldestFirst = url.searchParams.get("time_order") === "asc";
 				const suggestion =
 					ratingSuggestions === "items"
@@ -451,8 +452,9 @@ export async function mockBackend(
 			});
 			return;
 		}
-		// Left unanswered: the page stays in its loading state for the shot.
-		if (loading && !shell.some((pattern) => pattern.test(path))) return;
+		if (loading && !shell.some((pattern) => pattern.test(path))) {
+			return;
+		}
 		if (failing.some((pattern) => pattern.test(path))) {
 			await route.fulfill({
 				status: 500,

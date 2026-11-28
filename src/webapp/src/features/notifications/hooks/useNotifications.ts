@@ -12,7 +12,7 @@ import {
 	useNotificationsMarkReadCreate,
 	useNotificationsUnreadCountRetrieve,
 } from "@/lib/api/generated";
-import { useAuth } from "@/lib/auth";
+import { useAuth } from "@/lib/auth/useAuth";
 
 const UNREAD_COUNT_POLL_INTERVAL = 30_000;
 const PAGE_SIZE = 20;
@@ -39,7 +39,6 @@ export function useNotifications() {
 
 	const firstPage = data ?? [];
 
-	// reset buffer when server data changes
 	useEffect(() => {
 		setExtra([]);
 		setHasMore(true);
@@ -50,7 +49,9 @@ export function useNotifications() {
 	const queryClient = useQueryClient();
 
 	const loadMore = useCallback(async () => {
-		if (isLoadingMore || !hasMore) return;
+		if (isLoadingMore || !hasMore) {
+			return;
+		}
 		setIsLoadingMore(true);
 		try {
 			const nextPage = await notificationsList({
@@ -69,7 +70,7 @@ export function useNotifications() {
 	const resetPagination = useCallback(() => {
 		setExtra([]);
 		setHasMore(true);
-		queryClient.invalidateQueries({
+		void queryClient.invalidateQueries({
 			queryKey: getNotificationsListQueryKey(),
 		});
 	}, [queryClient]);
@@ -92,10 +93,10 @@ export function useMarkAllRead() {
 	const { mutateAsync, isPending } = useNotificationsMarkReadCreate({
 		mutation: {
 			onSuccess: () => {
-				queryClient.invalidateQueries({
+				void queryClient.invalidateQueries({
 					queryKey: getNotificationsUnreadCountRetrieveQueryKey(),
 				});
-				queryClient.invalidateQueries({
+				void queryClient.invalidateQueries({
 					queryKey: getNotificationsListQueryKey(),
 				});
 			},
@@ -112,10 +113,10 @@ export function useMarkGroupRead() {
 	const { mutate } = useNotificationsMarkGroupReadCreate({
 		mutation: {
 			onSuccess: () => {
-				queryClient.invalidateQueries({
+				void queryClient.invalidateQueries({
 					queryKey: getNotificationsUnreadCountRetrieveQueryKey(),
 				});
-				queryClient.invalidateQueries({
+				void queryClient.invalidateQueries({
 					queryKey: getNotificationsListQueryKey(),
 				});
 			},

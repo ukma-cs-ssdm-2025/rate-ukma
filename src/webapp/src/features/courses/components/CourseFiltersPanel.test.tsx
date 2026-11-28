@@ -17,8 +17,8 @@ const auth = vi.hoisted(() => ({
 	speciality: null as { id: string; name: string } | null,
 }));
 
-vi.mock("@/lib/auth", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/auth")>()),
+vi.mock("@/lib/auth/useAuth", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/auth/useAuth")>()),
 	useAuth: () => ({ speciality: auth.speciality }),
 }));
 
@@ -199,7 +199,7 @@ describe("CourseFiltersPanel", () => {
 				],
 			});
 
-			// Act — essentials are always visible
+			// Act
 			render(<TestWrapper filterOptions={filterOptions} />);
 
 			// Assert
@@ -224,7 +224,7 @@ describe("CourseFiltersPanel", () => {
 				],
 			});
 
-			// Act — essentials are always visible
+			// Act
 			render(<TestWrapper filterOptions={filterOptions} />);
 
 			// Assert
@@ -346,8 +346,6 @@ describe("CourseFiltersPanel", () => {
 		});
 
 		it("keeps the chosen speciality when the faculty changes", async () => {
-			// cmdk scrolls the active option into view; jsdom lacks this API.
-			Element.prototype.scrollIntoView = vi.fn();
 			const user = userEvent.setup();
 			const setParams = vi.fn();
 			render(
@@ -444,7 +442,7 @@ describe("CourseFiltersPanel", () => {
 				],
 			});
 
-			// Act — essentials are always visible
+			// Act
 			render(<TestWrapper filterOptions={filterOptions} />);
 
 			// Assert

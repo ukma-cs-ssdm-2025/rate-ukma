@@ -5,7 +5,7 @@ import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { useFeatureFlagState } from "@/lib/feature-flags";
+import { useFeatureFlagState } from "@/lib/feature-flags/useFeatureFlag";
 import { useHorizontalScroll } from "@/lib/hooks/useHorizontalScroll";
 import { cn } from "@/lib/utils";
 import { useFeed } from "../hooks/useFeed";
@@ -28,9 +28,15 @@ function scrollEdge(
 	canScrollPrev: boolean,
 	canScrollNext: boolean,
 ): ScrollEdge {
-	if (canScrollPrev && canScrollNext) return "both";
-	if (canScrollPrev) return "left";
-	if (canScrollNext) return "right";
+	if (canScrollPrev && canScrollNext) {
+		return "both";
+	}
+	if (canScrollPrev) {
+		return "left";
+	}
+	if (canScrollNext) {
+		return "right";
+	}
 	return "none";
 }
 
@@ -46,13 +52,13 @@ export function FeedStrip() {
 	const scrollId = useId();
 	const edge = scrollEdge(canScrollPrev, canScrollNext);
 
-	// Gate on the flag, and stay hidden until it resolves so the feed never
-	// flashes in before a disabled flag lands.
-	if (!isReady || !enabled) return null;
+	if (!isReady || !enabled) {
+		return null;
+	}
 
-	// The strip is secondary to the courses table below it: an empty or failed
-	// feed should leave no gap rather than announce itself.
-	if (!isLoading && items.length === 0) return null;
+	if (!isLoading && items.length === 0) {
+		return null;
+	}
 
 	return (
 		<section aria-label="Стрічка оновлень" className="space-y-2">
@@ -95,8 +101,6 @@ export function FeedStrip() {
 				</div>
 			</div>
 
-			{/* relative: the tiles' sr-only labels are absolute; without a positioned
-			    scroller they resolve against the page and widen it horizontally. */}
 			<div
 				ref={ref}
 				id={scrollId}
@@ -127,8 +131,6 @@ export function FeedStrip() {
 					</div>
 				))}
 
-				{/* Rendered only with items: a lone tile becomes the snap target
-				    while loading, and the browser keeps it in view once cards arrive. */}
 				{items.length > 0 && (
 					<Link
 						to="/feed"

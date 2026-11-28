@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils";
 interface ExpandableTextProps {
 	readonly children: string;
 	readonly className?: string;
-	/** Line clamp while collapsed. */
 	readonly lines?: number;
 }
 
@@ -22,33 +21,39 @@ export function ExpandableText({
 
 	const measureRef = useCallback((el: HTMLParagraphElement | null) => {
 		elRef.current = el;
-		if (el) setIsClamped(el.scrollHeight > el.clientHeight);
+		if (el) {
+			setIsClamped(el.scrollHeight > el.clientHeight);
+		}
 	}, []);
 
-	// When content changes, collapse so the clamped layout is applied before measuring.
-	// children is a prop that signals new content
 	useLayoutEffect(() => {
 		setIsExpanded(false);
 	}, [children]);
 
-	// Remeasure clamping after every transition back to the collapsed state.
-	// children is a prop that signals new content
 	useLayoutEffect(() => {
-		if (isExpanded) return;
+		if (isExpanded) {
+			return;
+		}
 		const el = elRef.current;
-		if (el) setIsClamped(el.scrollHeight > el.clientHeight);
+		if (el) {
+			setIsClamped(el.scrollHeight > el.clientHeight);
+		}
 	}, [isExpanded, children, lines]);
 
-	// Clamping snaps the text instantly, so the height glides between the two
-	// measured states instead.
 	useLayoutEffect(() => {
 		const el = elRef.current;
 		const from = heightBeforeToggle.current;
 		heightBeforeToggle.current = null;
-		if (!el || from == null) return;
-		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+		if (!el || from == null) {
+			return;
+		}
+		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			return;
+		}
 		const to = el.getBoundingClientRect().height;
-		if (from === to) return;
+		if (from === to) {
+			return;
+		}
 		el.animate(
 			[
 				{ height: `${from}px`, overflow: "hidden" },
@@ -58,8 +63,6 @@ export function ExpandableText({
 		);
 	}, [isExpanded]);
 
-	// Tailwind only generates static line-clamp utilities, so a custom count
-	// uses the equivalent inline properties; the default keeps line-clamp-4.
 	const collapsedStyle =
 		!isExpanded && lines !== 4
 			? ({

@@ -9,14 +9,10 @@ interface DrawerProps {
 	onOpenChange: (open: boolean) => void;
 	children: React.ReactNode;
 	ariaLabel: string;
-	/** `bottom` rises as a sheet; use it for panels opened from a bottom control. */
 	side?: "right" | "bottom";
-	/** Kept for callers; the scrim is no longer a labelled button. */
-	closeButtonLabel?: string;
 	"data-testid"?: string;
 }
 
-// Matches the exit transition below, so the panel unmounts after it has left.
 const EXIT_DURATION_MS = 220;
 
 const HIDDEN_OFFSET = {
@@ -33,7 +29,6 @@ export function Drawer({
 	"data-testid": testId,
 }: Readonly<DrawerProps>) {
 	const [isMounted, setIsMounted] = useState(open);
-	const [isShown, setIsShown] = useState(false);
 
 	useEffect(() => {
 		if (open) {
@@ -41,7 +36,6 @@ export function Drawer({
 			return;
 		}
 
-		setIsShown(false);
 		const timer = globalThis.window.setTimeout(
 			() => setIsMounted(false),
 			EXIT_DURATION_MS,
@@ -49,19 +43,10 @@ export function Drawer({
 		return () => globalThis.window.clearTimeout(timer);
 	}, [open]);
 
-	// The panel must paint once off-screen before it can transition in, so the
-	// flip waits two frames after mount.
 	useEffect(() => {
-		if (!open || !isMounted) return;
-		let frame = requestAnimationFrame(() => {
-			frame = requestAnimationFrame(() => setIsShown(true));
-		});
-		return () => cancelAnimationFrame(frame);
-	}, [open, isMounted]);
-
-	// Unlocking only after unmount keeps the page from jumping mid-exit.
-	useEffect(() => {
-		if (!isMounted) return;
+		if (!isMounted) {
+			return;
+		}
 		return lockBodyScroll();
 	}, [isMounted]);
 
@@ -71,12 +56,10 @@ export function Drawer({
 		return null;
 	}
 
-	const motion = isShown
+	const motion = open
 		? "duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
 		: "duration-200 ease-in";
 
-	// Portaled to body: an ancestor stacking context (e.g. a view-transition
-	// name on /explore) would otherwise trap it under the sticky header.
 	return createPortal(
 		<dialog
 			open
@@ -87,9 +70,9 @@ export function Drawer({
 		>
 			<div
 				className={cn(
-					"fixed inset-0 z-0 bg-background/80 backdrop-blur transition-opacity motion-reduce:transition-none",
+					"fixed inset-0 z-0 bg-background/80 backdrop-blur transition-opacity starting:opacity-0 motion-reduce:transition-none",
 					motion,
-					isShown ? "opacity-100" : "pointer-events-none opacity-0",
+					open ? "opacity-100" : "pointer-events-none opacity-0",
 				)}
 				onClick={close}
 				aria-hidden="true"
@@ -99,9 +82,9 @@ export function Drawer({
 					"fixed z-10 flex flex-col bg-card text-card-foreground shadow-xl transition-transform will-change-transform motion-reduce:transition-none",
 					motion,
 					side === "right"
-						? "top-0 right-0 h-full w-full max-w-sm gap-6 overflow-y-auto rounded-l-xl p-6"
-						: "inset-x-0 bottom-0 max-h-[85dvh] gap-4 overflow-hidden rounded-t-2xl border-t border-border px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))]",
-					isShown ? "translate-x-0 translate-y-0" : HIDDEN_OFFSET[side],
+						? "top-0 right-0 h-full w-full max-w-sm gap-6 overflow-y-auto rounded-l-xl p-6 starting:translate-x-full"
+						: "inset-x-0 bottom-0 max-h-[85dvh] gap-4 overflow-hidden rounded-t-2xl border-t border-border px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))] starting:translate-y-full",
+					open ? "translate-x-0 translate-y-0" : HIDDEN_OFFSET[side],
 				)}
 			>
 				{side === "bottom" && (

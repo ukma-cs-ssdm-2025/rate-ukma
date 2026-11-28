@@ -156,23 +156,47 @@ Staff merge and unmerge courses through `POST /v1/courses/{id}/merge` (body `{"i
 
 | Column | Type | Notes |
 | --- | --- | --- |
-| `id` | text | `ins_...` |
-| `smart_id` | text unique | smart.ukma's own id |
-| `full_name`, `email` | text | |
-| `department_id` | text null | |
-| `change_no`, `removed_at` | | |
-
-### `offering_instructors`
-
-Derived links, a list of their own.
+Parsed from the newest stored smart.ukma teacher list by the worker's daily smart.ukma step and by `reparse`.
 
 | Column | Type | Notes |
 | --- | --- | --- |
-| `id` | text | `oin_...` |
-| `offering_id`, `instructor_id` | text | unique together |
-| `source` | text | `rule` or `decision` |
-| `decision_id` | text null | |
-| `change_no`, `removed_at` | | an unlinked teacher keeps the row with `removed_at` set |
+| `id` | text | `ins_...` |
+| `smart_id` | integer unique | smart.ukma's own id |
+| `last_name`, `first_name`, `middle_name` | text | middle name null when empty |
+| `email` | text null | lower case |
+| `smart_department_id`, `department_name` | null | smart.ukma's department, as text |
+| `row_hash`, `snapshot_id` | | the row takes a new number only when its hash changes |
+| `change_no`, `removed_at` | | gone from a non-empty list: `removed_at` set |
+
+### `smart_disciplines`
+
+One row per smart.ukma discipline: one course in one curriculum, so a course taught to several cohorts has several rows.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | text | `dis_...` |
+| `smart_id` | integer unique | |
+| `title`, `credits` | | `titleUa`, `ectsLoans` |
+| `smart_department_id`, `department_name` | null | |
+| `semester` | smallint | `semesterOfTeaching`, 1 to 12, three terms a study year |
+| `entrance_year`, `academic_year`, `season` | null | the curriculum's entrance year; academic year = entrance + (semester - 1) / 3; season FALL, SPRING or SUMMER by (semester - 1) % 3 |
+| `level` | text null | `bachelor` or `master` from the curriculum's programme |
+| `row_hash`, `snapshot_id`, `change_no`, `removed_at` | | |
+
+### `smart_discipline_instructors`
+
+A discipline's teachers, child rows of `smart_disciplines`: a change gives the discipline a new number. Keyed by discipline, smart.ukma teacher id and `role` (`LECTURER`, `PRACTICE_TEACHER`, `LECTURER_AND_PRACTICE_TEACHER`); the teacher id is no foreign key, since a link may name a teacher missing from the teacher list.
+
+### `offering_instructors`
+
+smart.ukma teachers linked to САЗ offerings by the automatic part of the matching rule (`src/parser/src/smart/matching.ts`), rebuilt after each smart.ukma parse and each САЗ parse. Child rows of `offerings`: a change to an offering's teachers or their roles gives the offering a new change number. `GET /v1/offerings/instructors` (scope `instructors:read`, `?year=` for one academic year) serves them per offering as `instructors` (id, names, email, role in lower case), paged by the offering's change number; `GET /v1/offerings` never includes them.
+
+The rule links when title (normalised), credits, mapped department and level all match, and the matching disciplines name one teacher set that САЗ's teacher text does not contradict; when they name different sets, the teachers САЗ's text names. A tie САЗ cannot settle and a set САЗ contradicts stay unlinked: they become `instructor_match` review cases in a later PR.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `offering_id`, `instructor_id` | text | primary key together |
+| `role` | text | `LECTURER`, `PRACTICE_TEACHER` or `LECTURER_AND_PRACTICE_TEACHER`; a teacher with different roles across the matched disciplines gets `LECTURER_AND_PRACTICE_TEACHER` |
 
 ## Students
 
@@ -298,6 +322,8 @@ Each parse's `report` counts its rows by table and action. A removed offering co
 
 A decision wins over the matching rules, so the matching step reads the latest non-reversed decision for each offering, or for each programme record, before it applies a rule. `split_student` moves one programme record (`payload`: `student_programme_id`) to a new student; `keep_student` confirms the student it joined. The safe answer of a `student_match` case is the student the record joined.
 
+Staff list review cases through `GET /v1/review-cases` and read a `student_match` case through `GET /v1/review-cases/{id}`: reading takes `review:read` or `review:decide`. It shows the record that opened it and each candidate student, with first and last name, study year and status as the students page of their record last showed them (a candidate from their newest other record), and the programme under its current name in `programmes` when the record has one, else the name that page showed; ids are kept as the join key. When there is no such page (a candidate with no other programme record) or the page no longer lists the record, the person has the student's stored name, `null` `studyYear` and `status`, and, for a candidate without another record, a `null` `recordId`. `POST /v1/review-cases/{id}/decide` (`review:decide`) with `{"decision": "same_person"}` is `keep_student`: it closes the open case (`status` `decided`, a new change number), leaves the record with its student, and writes a `student_case_decided` audit row in the same transaction; until the `decisions` table exists, that row is the record of the decision, as for course merges. Any other decision is a 400; a case of another kind or one already closed is a 409, an unknown id a 404. A split has no endpoint yet.
+
 ## Keys and audit log
 
 ### `api_keys`
@@ -307,7 +333,7 @@ A decision wins over the matching rules, so the matching step reads the latest n
 | `id` | text | `key_...` |
 | `name` | text | |
 | `secret_hash` | text | SHA-256 of the secret; the token `ukd_<id>.<secret>` is shown once |
-| `scopes` | text[] | `catalog:read`, `review:decide`; a scope is added with the first endpoint that needs it, by a migration that widens the check |
+| `scopes` | text[] | `catalog:read`, `review:read`, `review:decide`, `instructors:read`; a scope is added with the first endpoint that needs it, by a migration that widens the check |
 | `created_by` | text null | the key that made it; null for the first, made on the command line |
 | `created_at`, `expires_at`, `revoked_at` | timestamptz | |
 
@@ -318,10 +344,10 @@ A decision wins over the matching rules, so the matching step reads the latest n
 | `id` | text | `aud_...` |
 | `at` | timestamptz | |
 | `key_id` | text null | null for an action from the command line |
-| `action` | text | `request`, `request_denied`, `key_created`, `key_revoked`, `course_merged`, `course_unmerged`; a new action comes with the code that writes it |
+| `action` | text | `request`, `request_denied`, `key_created`, `key_revoked`, `course_merged`, `course_unmerged`, `student_case_decided`; a new action comes with the code that writes it |
 | `route` | text null | the endpoint's method and path template, such as `GET /v1/offerings`; no ids or filter values |
-| `target_id` | text null | the key, or the course a merge or unmerge decided |
-| `related_id` | text null | the course a merge moved into |
+| `target_id` | text null | the key, the course a merge or unmerge decided, or the review case decided |
+| `related_id` | text null | the course a merge moved into, or the student a `student_match` decision kept |
 | `row_count` | integer null | rows returned for a read; no data values |
 | `reason` | text null | on a `request_denied` row, why the request was refused: `wrong_secret`, `revoked`, `expired`, `missing_scope`, `no_required_scopes` |
 

@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import {
 	copyFileSync,
@@ -13,16 +14,6 @@ import { testIds } from "../../src/lib/test-ids";
 import { COURSE } from "./fixtures/data";
 import { mockBackend } from "./fixtures/mockBackend";
 
-/**
- * Screenshot every state of the webapp at desktop and phone widths, light and
- * dark, against a route-mocked backend with invented data:
- *
- *   pnpm shots                                   # shots/<state>-<width>-<theme>.png + index.html
- *   SHOT_BEFORE_DIR=/tmp/before pnpm shots       # index.html pairs before | after
- *   SHOT_BASE_URL=http://127.0.0.1:3100 pnpm shots   # drive a server that is already running
- *   SHOT_ONLY=feed pnpm shots                    # states whose name matches the regex
- *   pnpm shots:compare [ref]                     # base ref (origin/main) vs working tree
- */
 const out = process.env.SHOT_DIR ? resolve(process.env.SHOT_DIR) : "";
 const beforeDir = process.env.SHOT_BEFORE_DIR
 	? resolve(process.env.SHOT_BEFORE_DIR)
@@ -36,18 +27,12 @@ const WIDTHS = [
 ] as const;
 const THEMES = ["light", "dark"] as const;
 
-// Fixture timestamps are relative to this instant, so "3 год тому" is stable.
 const NOW = new Date("2026-09-16T09:00:00Z");
-
-// Failed queries retry with backoff (2s + 4s + 8s) before the error UI shows.
-const ERROR_TIMEOUT = 30_000;
 
 interface State {
 	readonly name: string;
-	/** Gallery group, in the order sections first appear below. */
 	readonly section: string;
 	readonly note: string;
-	/** Widths the state exists at; all by default. */
 	readonly widths?: ReadonlyArray<(typeof WIDTHS)[number]["name"]>;
 	readonly run: (page: Page) => Promise<void>;
 }
@@ -67,7 +52,6 @@ async function openNotifications(page: Page) {
 const feedStrip = (page: Page) =>
 	page.getByRole("region", { name: "Стрічка оновлень" });
 
-/** Bottom of the courses page; the footer GitHub link must stay tappable (#728). */
 async function scrollToFooterLink(page: Page) {
 	await mockBackend(page);
 	await page.goto("/");
@@ -78,7 +62,6 @@ async function scrollToFooterLink(page: Page) {
 	await expectUncovered(page.getByTestId(testIds.footer.repoLink));
 }
 
-/** Fails when another element (e.g. a floating button) covers the target's centre. */
 async function expectUncovered(target: Locator) {
 	const uncovered = await target.evaluate((el) => {
 		const r = el.getBoundingClientRect();
@@ -91,7 +74,6 @@ async function expectUncovered(target: Locator) {
 	expect(uncovered).toBe(true);
 }
 
-/** Course page with the rating modal open and one teacher others named picked. */
 async function openRatingWithPickedTeacher(page: Page) {
 	await mockBackend(page, { myCourses: "rateable" });
 	await page.goto(`/courses/${COURSE.id}`);
@@ -135,7 +117,9 @@ const ALL_STATES: ReadonlyArray<State> = [
 			await page.goto("/");
 			await feedStrip(page).getByText("Студентський хакатон").waitFor();
 			const next = page.getByRole("button", { name: "Наступні" });
-			if (await next.isVisible()) await next.click({ timeout: 5_000 });
+			if (await next.isVisible()) {
+				await next.click({ timeout: 5000 });
+			}
 		},
 	},
 	{
@@ -181,9 +165,7 @@ const ALL_STATES: ReadonlyArray<State> = [
 		run: async (page) => {
 			await mockBackend(page, { feed: "error" });
 			await page.goto("/feed");
-			await page
-				.getByTestId("feed-error-state")
-				.waitFor({ timeout: ERROR_TIMEOUT });
+			await page.getByTestId("feed-error-state").waitFor();
 		},
 	},
 	{
@@ -203,9 +185,7 @@ const ALL_STATES: ReadonlyArray<State> = [
 		run: async (page) => {
 			await mockBackend(page, { courses: "error" });
 			await page.goto("/");
-			await page
-				.getByTestId("courses-error-state")
-				.waitFor({ timeout: ERROR_TIMEOUT });
+			await page.getByTestId("courses-error-state").waitFor();
 		},
 	},
 	{
@@ -469,7 +449,6 @@ const ALL_STATES: ReadonlyArray<State> = [
 		run: async (page: Page) => {
 			await mockBackend(page, { myCourses, reviews: "empty" });
 			await page.goto(`/courses/${COURSE.id}`);
-			// Phones stack «Про дисципліну» above the reviews, so bring the empty state up.
 			await page.getByText("Відгуків ще немає").scrollIntoViewIfNeeded();
 		},
 	})),
@@ -482,10 +461,14 @@ const ALL_STATES: ReadonlyArray<State> = [
 			await page.goto(`/courses/${COURSE.id}`);
 			await page.getByText("Лекції насичені").first().waitFor();
 			const toggle = page.getByTestId("rating-comments-toggle-button").first();
-			if (await toggle.isVisible()) await toggle.click({ timeout: 5_000 });
+			if (await toggle.isVisible()) {
+				await toggle.click({ timeout: 5000 });
+			}
 			await page.getByTestId("rating-comments-item").first().waitFor();
 			const replies = page.getByRole("button", { name: /відповідь/ }).first();
-			if (await replies.isVisible()) await replies.click({ timeout: 5_000 });
+			if (await replies.isVisible()) {
+				await replies.click({ timeout: 5000 });
+			}
 			await page
 				.getByText("останні дві домашки обʼємні", { exact: false })
 				.waitFor();
@@ -501,7 +484,7 @@ const ALL_STATES: ReadonlyArray<State> = [
 			await page.getByText(COURSE.title).first().waitFor();
 			const trigger = page.getByTestId(testIds.filters.drawerTrigger);
 			if (await trigger.isVisible()) {
-				await trigger.click({ timeout: 5_000 });
+				await trigger.click({ timeout: 5000 });
 				await page.getByTestId(testIds.filters.drawer).waitFor();
 			} else {
 				await page.getByTestId(testIds.filters.panel).scrollIntoViewIfNeeded();
@@ -533,7 +516,7 @@ const ALL_STATES: ReadonlyArray<State> = [
 			await page.getByText(COURSE.title).first().waitFor();
 			const trigger = page.getByTestId(testIds.filters.drawerTrigger);
 			if (await trigger.isVisible()) {
-				await trigger.click({ timeout: 5_000 });
+				await trigger.click({ timeout: 5000 });
 				await page.getByTestId(testIds.filters.drawer).waitFor();
 			}
 		},
@@ -571,8 +554,9 @@ const ALL_STATES: ReadonlyArray<State> = [
 				.getByLabel("Діаграма розподілу дисциплін за корисністю та складністю")
 				.waitFor();
 			const zoomIn = page.getByRole("button", { name: /Збільшити|Наблизити/ });
-			if (await zoomIn.first().isVisible())
-				await zoomIn.first().click({ timeout: 5_000 });
+			if (await zoomIn.first().isVisible()) {
+				await zoomIn.first().click({ timeout: 5000 });
+			}
 		},
 	},
 	{
@@ -782,7 +766,9 @@ const ALL_STATES: ReadonlyArray<State> = [
 			const closed = page.locator(
 				`[data-testid="${testIds.myRatings.semesterTrigger}"][data-state="closed"]`,
 			);
-			while ((await closed.count()) > 0) await closed.first().click();
+			while ((await closed.count()) > 0) {
+				await closed.first().click();
+			}
 		},
 	},
 	{
@@ -869,7 +855,9 @@ const fileName = (state: string, width: string, theme: string) =>
 for (const width of WIDTHS) {
 	for (const theme of THEMES) {
 		for (const state of STATES) {
-			if (state.widths && !state.widths.includes(width.name)) continue;
+			if (state.widths && !state.widths.includes(width.name)) {
+				continue;
+			}
 			test(`${state.name} @ ${width.name} ${theme}`, async ({ page }) => {
 				await page.setViewportSize({
 					width: width.width,
@@ -895,29 +883,37 @@ for (const width of WIDTHS) {
 	}
 }
 
-// One contact sheet, so a reviewer opens a single page.
 test.afterAll(() => {
-	if (!out) return;
+	if (!out) {
+		return;
+	}
 	mkdirSync(out, { recursive: true });
 	const pairedDir = join(out, "before");
-	if (beforeDir) mkdirSync(pairedDir, { recursive: true });
+	if (beforeDir) {
+		mkdirSync(pairedDir, { recursive: true });
+	}
 
 	const views = WIDTHS.flatMap((width) =>
 		THEMES.map((theme) => ({ id: `${width.name}-${theme}`, width, theme })),
 	);
 	const sections = [...new Set(STATES.map((state) => state.section))];
 	const escape = (text: string) =>
-		text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
+		text.replaceAll(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
 	const figure = (src: string, caption: string) =>
 		`<figure><img src="${src}" alt="${escape(caption)}" loading="lazy"><figcaption>${caption}</figcaption></figure>`;
 
-	// Byte-identical screenshots mean nothing moved; the renderer is deterministic.
 	const status = (name: string): "same" | "changed" | "new" | "" => {
-		if (!beforeDir) return "";
+		if (!beforeDir) {
+			return "";
+		}
 		const before = join(beforeDir, name);
-		if (!existsSync(before)) return "new";
+		if (!existsSync(before)) {
+			return "new";
+		}
 		const copy = join(pairedDir, name);
-		if (resolve(before) !== resolve(copy)) copyFileSync(before, copy);
+		if (resolve(before) !== resolve(copy)) {
+			copyFileSync(before, copy);
+		}
 		return readFileSync(before).equals(readFileSync(join(out, name)))
 			? "same"
 			: "changed";

@@ -4,8 +4,6 @@ export interface PersistentStorage {
 	removeItem(key: string): void;
 }
 
-// Reading `window.localStorage` itself can throw (SecurityError when the
-// browser blocks site data), so every access stays inside a try.
 function storage(): Storage | undefined {
 	return globalThis.window?.localStorage;
 }
@@ -14,7 +12,10 @@ export class LocalStorageAdapter implements PersistentStorage {
 	getItem<T>(key: string): T | null {
 		try {
 			const rawValue = storage()?.getItem(key) ?? null;
-			if (rawValue === null) return null;
+			if (rawValue === null) {
+				return null;
+			}
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- callers read back the shape they wrote; corrupt JSON throws into the catch
 			return JSON.parse(rawValue) as T;
 		} catch {
 			return null;
@@ -25,7 +26,7 @@ export class LocalStorageAdapter implements PersistentStorage {
 		try {
 			storage()?.setItem(key, JSON.stringify(value));
 		} catch {
-			// Swallow write errors to avoid breaking the UI when storage is unavailable.
+			return;
 		}
 	}
 
@@ -33,7 +34,7 @@ export class LocalStorageAdapter implements PersistentStorage {
 		try {
 			storage()?.removeItem(key);
 		} catch {
-			// Ignore removal errors (e.g., storage disabled).
+			return;
 		}
 	}
 }

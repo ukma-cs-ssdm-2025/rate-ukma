@@ -40,8 +40,6 @@ export function MobileNotificationPanel({
 	const unreadCount = unreadData?.count ?? 0;
 	const [isLeaving, setIsLeaving] = useState(false);
 
-	// The menu swaps this panel out on back, so it slides away first and only
-	// then hands control back; reduced motion skips straight to the swap.
 	const handleBack = useCallback(() => {
 		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
 			onBack();
@@ -72,7 +70,9 @@ export function MobileNotificationPanel({
 					: "animate-in fade-in-0 slide-in-from-right-4",
 			)}
 			onAnimationEnd={(event) => {
-				if (isLeaving && event.target === event.currentTarget) onBack();
+				if (isLeaving && event.target === event.currentTarget) {
+					onBack();
+				}
 			}}
 			data-testid={testIds.notifications.mobilePanel}
 		>

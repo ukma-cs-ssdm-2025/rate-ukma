@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { testIds } from "@/lib/test-ids";
 
@@ -29,7 +30,6 @@ export class MyRatingsPage {
 			.nth(nth);
 		await expect(rateableCard).toBeVisible();
 
-		// Navigate via the course title link — leaveReviewLink opens an inline modal
 		const courseLink = rateableCard.getByTestId(
 			testIds.myRatings.courseTitleLink,
 		);

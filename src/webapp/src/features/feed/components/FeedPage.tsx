@@ -8,7 +8,7 @@ import { FeedItem } from "./FeedItem";
 import { FeedSkeleton } from "./FeedCard";
 import type { UseFeedReturn } from "../hooks/useFeed";
 import { useFeed } from "../hooks/useFeed";
-import { useFeatureFlagState } from "@/lib/feature-flags";
+import { useFeatureFlagState } from "@/lib/feature-flags/useFeatureFlag";
 import { testIds } from "@/lib/test-ids";
 
 export function FeedPage() {
@@ -38,8 +38,9 @@ function resolveContent({
 	enabled: boolean;
 	feed: UseFeedReturn;
 }): ReactNode {
-	// Stay blank until the flag resolves, so a disabled feed never flashes in.
-	if (!isReady) return null;
+	if (!isReady) {
+		return null;
+	}
 	if (!enabled) {
 		return (
 			<p
@@ -50,13 +51,17 @@ function resolveContent({
 			</p>
 		);
 	}
-	if (feed.isLoading) return <FeedSkeleton />;
+	if (feed.isLoading) {
+		return <FeedSkeleton />;
+	}
 	if (feed.isError) {
 		return (
 			<FeedErrorState onRetry={feed.refetch} isRetrying={feed.isRefetching} />
 		);
 	}
-	if (feed.items.length === 0) return <FeedEmptyState />;
+	if (feed.items.length === 0) {
+		return <FeedEmptyState />;
+	}
 
 	return (
 		<>
@@ -70,7 +75,6 @@ function resolveContent({
 				))}
 			</div>
 
-			{/* Sentinel: intersecting it pulls the next page. */}
 			<div ref={feed.loaderRef} className="h-px" aria-hidden />
 			{feed.isFetchingNextPage && (
 				<p className="text-center text-sm text-muted-foreground">

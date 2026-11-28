@@ -15,12 +15,15 @@ import { TestDatabase, testDatabaseUrl } from "../db/testing.ts";
 import { Keys } from "../keys/Keys.ts";
 import type { Scope } from "../keys/scopes.ts";
 import { ListReader } from "../lists/ListReader.ts";
+import { studentEntry, studentsPage } from "../saz/studentsPage.fixture.ts";
+import { StudentCaseStore } from "../students/StudentCaseStore.ts";
 import { StatsReader } from "../stats/StatsReader.ts";
 import { Api, ApiKeyAuth } from "./Api.ts";
 import {
 	ApiRoutes,
 	AuthLive,
 	CatalogApiHandlers,
+	InstructorApiHandlers,
 	ReviewApiHandlers,
 	SystemApiHandlers,
 } from "./http.ts";
@@ -144,6 +147,7 @@ const seed = Effect.gen(function* () {
 
 const TestLive = Layer.mergeAll(
 	CatalogApiHandlers,
+	InstructorApiHandlers,
 	ReviewApiHandlers,
 	// serve's router stays out of the context, where HttpApiTest would add the
 	// routes to it a second time.
@@ -153,6 +157,7 @@ const TestLive = Layer.mergeAll(
 		Layer.mergeAll(
 			ListReader.layer,
 			CourseStore.layer,
+			StudentCaseStore.layer,
 			StatsReader.layer,
 			AuthLive,
 		),
@@ -169,29 +174,30 @@ const TestLive = Layer.mergeAll(
 	),
 );
 
-const clientAs = (scopes: ReadonlyArray<Scope>) =>
-	Effect.gen(function* () {
-		const keys = yield* Keys;
+const clientAs = Effect.fnUntraced(function* (scopes: ReadonlyArray<Scope>) {
+	const keys = yield* Keys;
 
-		const key = yield* keys.create({
-			name: "test reader",
-			scopes,
-			expiresInDays: 30,
-			createdBy: null,
-		});
-
-		const client = yield* HttpApiTest.groups(Api, ["catalog", "review"]).pipe(
-			Effect.provide(
-				HttpApiMiddleware.layerClient(ApiKeyAuth, ({ next, request }) =>
-					next(
-						HttpClientRequest.bearerToken(request, Redacted.value(key.token)),
-					),
-				),
-			),
-		);
-
-		return { client, keyId: key.id, token: key.token };
+	const key = yield* keys.create({
+		name: "test reader",
+		scopes,
+		expiresInDays: 30,
+		createdBy: null,
 	});
+
+	const client = yield* HttpApiTest.groups(Api, [
+		"catalog",
+		"instructors",
+		"review",
+	]).pipe(
+		Effect.provide(
+			HttpApiMiddleware.layerClient(ApiKeyAuth, ({ next, request }) =>
+				next(HttpClientRequest.bearerToken(request, Redacted.value(key.token))),
+			),
+		),
+	);
+
+	return { client, keyId: key.id, token: key.token };
+});
 
 layer(TestLive, { timeout: 30_000, excludeTestServices: true })(
 	"list endpoints",
@@ -255,6 +261,107 @@ layer(TestLive, { timeout: 30_000, excludeTestServices: true })(
 						["crs_b", null, null],
 					);
 					assert.notProperty(offering, "sazTeachers");
+				}),
+		);
+
+		it.effect(
+			"serves linked teachers on their own route, only to a key with instructors:read",
+			() =>
+				Effect.gen(function* () {
+					const sql = yield* SqlClient.SqlClient;
+					const changes = yield* ChangeLog;
+
+					yield* changes.withTurn(
+						Effect.gen(function* () {
+							const [snapshot] = yield* sql<{ readonly id: bigint }>`
+								SELECT id FROM page_snapshots LIMIT 1
+							`;
+
+							yield* sql`
+								INSERT INTO instructors (
+									id, smart_id, last_name, first_name, email, row_hash,
+									snapshot_id, change_no
+								)
+								VALUES (
+									'ins_one', 7101, 'Вигаданенко', 'Марта', 'm.v@example.edu',
+									'hash', ${snapshot?.id ?? 0n}, nextval('change_no_seq')
+								)
+							`;
+							yield* sql`
+								INSERT INTO offering_instructors (offering_id, instructor_id, role)
+								VALUES ('off_930001', 'ins_one', 'LECTURER_AND_PRACTICE_TEACHER')
+							`;
+						}),
+					);
+
+					const catalogOnly = yield* clientAs(["catalog:read"]);
+
+					const plain = yield* catalogOnly.client.catalog.offerings({
+						query: FROM_START,
+					});
+
+					assert.isTrue(plain.items.every((item) => !("instructors" in item)));
+
+					const denied = yield* Effect.flip(
+						catalogOnly.client.instructors.offeringTeachers({
+							query: { ...FROM_START, year: 0 },
+						}),
+					);
+
+					assert.strictEqual(denied._tag, "Forbidden");
+
+					const both = yield* clientAs(["catalog:read", "instructors:read"]);
+
+					assert.deepStrictEqual(
+						yield* both.client.catalog.offerings({ query: FROM_START }),
+						plain,
+					);
+
+					const staff = yield* clientAs(["instructors:read"]);
+
+					const page = yield* staff.client.instructors.offeringTeachers({
+						query: { ...FROM_START, year: 2031 },
+					});
+
+					assert.deepStrictEqual(
+						page.items.map(({ id, sazCode, academicYear, instructors }) => [
+							id,
+							sazCode,
+							academicYear,
+							instructors,
+						]),
+						[
+							[
+								"off_930001",
+								"930001",
+								2031,
+								[
+									{
+										id: "ins_one",
+										lastName: "Вигаданенко",
+										firstName: "Марта",
+										middleName: null,
+										email: "m.v@example.edu",
+										role: "lecturer_and_practice_teacher",
+									},
+								],
+							],
+							["off_930003", "930003", 2031, []],
+							["off_930002", "930002", 2031, []],
+						],
+					);
+
+					const otherYear = yield* staff.client.instructors.offeringTeachers({
+						query: { ...FROM_START, year: 2030 },
+					});
+
+					assert.deepStrictEqual(otherYear.items, []);
+
+					const catalogDenied = yield* Effect.flip(
+						staff.client.catalog.offerings({ query: FROM_START }),
+					);
+
+					assert.strictEqual(catalogDenied._tag, "Forbidden");
 				}),
 		);
 
@@ -455,7 +562,7 @@ layer(TestLive, { timeout: 30_000, excludeTestServices: true })(
 		);
 
 		it.effect(
-			"needs review:decide for review cases and audits the row count",
+			"lets review:read or review:decide list cases and audits the row count",
 			() =>
 				Effect.gen(function* () {
 					const sql = yield* SqlClient.SqlClient;
@@ -479,38 +586,98 @@ layer(TestLive, { timeout: 30_000, excludeTestServices: true })(
 
 					assert.strictEqual(error._tag, "Forbidden");
 
+					for (const scopes of [["review:read"], ["review:decide"]] as const) {
+						const reader = yield* clientAs(scopes);
+
+						const page = yield* reader.client.review.reviewCases({
+							query: FROM_START,
+						});
+
+						assert.deepStrictEqual(
+							page.items.map(({ kind, candidates, runId }) => ({
+								kind,
+								candidates,
+								runId: runId?.startsWith("run_"),
+							})),
+							[
+								{
+									kind: "removals_held",
+									candidates: { offeringIds: ["off_930001"] },
+									runId: true,
+								},
+							],
+						);
+
+						const audit = yield* sql<{
+							readonly route: string;
+							readonly rowCount: number;
+						}>`
+							SELECT route, row_count AS "rowCount" FROM audit_log
+							WHERE key_id = ${reader.keyId} AND action = 'request'
+						`;
+
+						assert.deepStrictEqual(audit, [
+							{ route: "GET /v1/review-cases", rowCount: 1 },
+						]);
+					}
+				}),
+		);
+
+		it.effect(
+			"filters review cases by status and kind and counts every match",
+			() =>
+				Effect.gen(function* () {
+					const sql = yield* SqlClient.SqlClient;
+					const changes = yield* ChangeLog;
+
+					const [{ after }] = yield* sql<{ readonly after: number }>`
+						SELECT coalesce(max(change_no), 0)::int AS after FROM review_cases
+					`;
+
+					yield* changes.withTurn(sql`
+						INSERT INTO review_cases (
+							kind, subject_id, candidates, safe_answer, status, change_no
+						)
+						SELECT kind, 'sub_' || n, '[]', '{}', status,
+							nextval('change_no_seq')
+						FROM (VALUES
+							(1, 'student_match', 'open'),
+							(2, 'student_match', 'open'),
+							(3, 'student_match', 'open'),
+							(4, 'course_match', 'open'),
+							(5, 'student_match', 'decided')
+						) AS c (n, kind, status)
+					`);
+
 					const reviewer = yield* clientAs(["review:decide"]);
 
-					const page = yield* reviewer.client.review.reviewCases({
-						query: FROM_START,
+					const openStudents = yield* reviewer.client.review.reviewCases({
+						query: { after, limit: 2, status: "open", kind: "student_match" },
 					});
 
 					assert.deepStrictEqual(
-						page.items.map(({ kind, candidates, runId }) => ({
-							kind,
-							candidates,
-							runId: runId?.startsWith("run_"),
-						})),
-						[
-							{
-								kind: "removals_held",
-								candidates: { offeringIds: ["off_930001"] },
-								runId: true,
-							},
-						],
+						openStudents.items.map(({ subjectId }) => subjectId),
+						["sub_1", "sub_2"],
 					);
+					assert.isTrue(openStudents.hasMore);
+					assert.strictEqual(openStudents.total, 3);
 
-					const audit = yield* sql<{
-						readonly route: string;
-						readonly rowCount: number;
-					}>`
-						SELECT route, row_count AS "rowCount" FROM audit_log
-						WHERE key_id = ${reviewer.keyId} AND action = 'request'
-					`;
+					const open = yield* reviewer.client.review.reviewCases({
+						query: { after, limit: 500, status: "open" },
+					});
 
-					assert.deepStrictEqual(audit, [
-						{ route: "GET /v1/review-cases", rowCount: 1 },
-					]);
+					assert.deepStrictEqual(
+						open.items.map(({ kind }) => kind),
+						["student_match", "student_match", "student_match", "course_match"],
+					);
+					assert.strictEqual(open.total, 4);
+
+					const all = yield* reviewer.client.review.reviewCases({
+						query: { after, limit: 500 },
+					});
+
+					assert.strictEqual(all.total, 5);
+					assert.strictEqual(all.items.length, 5);
 				}),
 		);
 
@@ -587,6 +754,190 @@ layer(TestLive, { timeout: 30_000, excludeTestServices: true })(
 
 				assert.deepStrictEqual(statuses, [400, 400, 400, 400, 400, 400]);
 			}),
+		);
+
+		it.effect(
+			"reads a student_match case with both people and closes it as the same person",
+			() =>
+				Effect.gen(function* () {
+					const sql = yield* SqlClient.SqlClient;
+					const changes = yield* ChangeLog;
+					const next = sql`nextval('change_no_seq')`;
+
+					// One student: an older record, then a newer one with another
+					// surname that joined by email and first name.
+					yield* changes.withTurn(
+						Effect.gen(function* () {
+							const pages = [
+								[
+									"older",
+									studentsPage(
+										studentEntry({
+											cdoc: 600201,
+											name: "Вигадана Олена Петрівна",
+											grade: 2,
+										}),
+									),
+								],
+								[
+									"newer",
+									studentsPage(
+										studentEntry({
+											cdoc: 600202,
+											name: "Зразкова Олена Петрівна",
+											grade: 1,
+											isStudentActive: false,
+										}),
+									),
+								],
+							] as const;
+
+							for (const [label, content] of pages) {
+								yield* sql`
+									INSERT INTO page_snapshots (path, kind, content_hash, content, run_id)
+									SELECT ${`/students/${label}`}, 'students', ${label}, ${content}, id
+									FROM runs LIMIT 1
+								`;
+							}
+
+							yield* sql`
+								INSERT INTO students (id, full_name, snapshot_id, change_no)
+								SELECT 'stu_case', 'Зразкова Олена Петрівна', id, ${next}
+								FROM page_snapshots WHERE path = '/students/newer'
+							`;
+							yield* sql`
+								INSERT INTO student_programmes (
+									id, saz_cdoc, student_id, spec_name, programme_id,
+									snapshot_id, change_no
+								)
+								SELECT 'spr_older', '600201', 'stu_case', 'Вигадана інженерія',
+									'prg_one', id, ${next}
+								FROM page_snapshots WHERE path = '/students/older'
+							`;
+							yield* sql`
+								INSERT INTO student_programmes (
+									id, saz_cdoc, student_id, spec_name, snapshot_id, change_no
+								)
+								SELECT 'spr_newer', '600202', 'stu_case', 'Вигадана інженерія',
+									id, ${next}
+								FROM page_snapshots WHERE path = '/students/newer'
+							`;
+							yield* sql`
+								INSERT INTO review_cases (
+									id, kind, subject_id, candidates, safe_answer, change_no
+								)
+								VALUES ('rev_case', 'student_match', 'spr_newer',
+									'{"studentIds": ["stu_case"]}', '{"studentId": "stu_case"}',
+									${next})
+							`;
+						}),
+					);
+
+					const catalog = yield* clientAs(["catalog:read"]);
+
+					const denied = yield* Effect.flip(
+						catalog.client.review.studentCase({ params: { id: "rev_case" } }),
+					);
+
+					assert.strictEqual(denied._tag, "Forbidden");
+
+					const reader = yield* clientAs(["review:read"]);
+
+					const readDetails = yield* reader.client.review.studentCase({
+						params: { id: "rev_case" },
+					});
+
+					assert.strictEqual(readDetails.status, "open");
+
+					const readerDenied = yield* Effect.flip(
+						reader.client.review.decideCase({
+							params: { id: "rev_case" },
+							payload: { decision: "same_person" },
+						}),
+					);
+
+					assert.strictEqual(readerDenied._tag, "Forbidden");
+
+					const { client, keyId, token } = yield* clientAs(["review:decide"]);
+
+					const details = yield* client.review.studentCase({
+						params: { id: "rev_case" },
+					});
+
+					assert.deepInclude(details, {
+						status: "open",
+						joinedStudentId: "stu_case",
+					});
+					assert.deepStrictEqual(details.record, {
+						studentId: "stu_case",
+						recordId: "spr_newer",
+						firstName: "Олена",
+						lastName: "Зразкова",
+						programme: "Вигадана інженерія",
+						studyYear: 1,
+						status: "inactive",
+					});
+					assert.deepStrictEqual(details.candidates, [
+						{
+							studentId: "stu_case",
+							recordId: "spr_older",
+							firstName: "Олена",
+							lastName: "Вигадана",
+							programme: "Уявна інженерія",
+							studyYear: 2,
+							status: "active",
+						},
+					]);
+
+					const http = yield* HttpClient.HttpClient;
+
+					const split = yield* http.execute(
+						HttpClientRequest.post("/v1/review-cases/rev_case/decide").pipe(
+							HttpClientRequest.bearerToken(Redacted.value(token)),
+							HttpClientRequest.bodyJsonUnsafe({ decision: "split" }),
+						),
+					);
+
+					assert.strictEqual(split.status, 400);
+
+					yield* client.review.decideCase({
+						params: { id: "rev_case" },
+						payload: { decision: "same_person" },
+					});
+
+					const again = yield* Effect.flip(
+						client.review.decideCase({
+							params: { id: "rev_case" },
+							payload: { decision: "same_person" },
+						}),
+					);
+
+					const missing = yield* Effect.flip(
+						client.review.studentCase({ params: { id: "rev_missing" } }),
+					);
+
+					assert.deepInclude(again, { reason: "not_open" });
+					assert.strictEqual(missing._tag, "ReviewCaseNotFound");
+
+					const closed = yield* client.review.studentCase({
+						params: { id: "rev_case" },
+					});
+
+					assert.strictEqual(closed.status, "decided");
+
+					const audit = yield* sql<{
+						readonly targetId: string;
+						readonly relatedId: string;
+					}>`
+						SELECT target_id AS "targetId", related_id AS "relatedId"
+						FROM audit_log
+						WHERE key_id = ${keyId} AND action = 'student_case_decided'
+					`;
+
+					assert.deepStrictEqual(audit, [
+						{ targetId: "rev_case", relatedId: "stu_case" },
+					]);
+				}),
 		);
 	},
 );

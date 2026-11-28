@@ -7,23 +7,40 @@ import {
 	formatAcademicYearLabel,
 	formatCredits,
 	formatWeeklyHours,
-	getSemesterTermDisplay,
 } from "@/features/courses/courseFormatting";
+import { getSemesterTermDisplay, parseSemesterTerm } from "@/lib/semester-term";
 import { CourseSpecialityBadges } from "@/features/courses/components/CourseSpecialityBadges";
-import type { CourseOffering, CourseOfferingTerm } from "@/lib/api/generated";
+import type {
+	CourseOffering,
+	CourseOfferingTerm,
+	SemesterTermEnum,
+} from "@/lib/api/generated";
+import { useFeatureFlag } from "@/lib/feature-flags/useFeatureFlag";
+import { yearTeachers } from "./yearTeachers";
 
 const BASE_CAZ_URL = "https://my.ukma.edu.ua/course/";
 const MAX_RECORDS_PER_YEAR = 3;
 
-const TERM_ORDER: Record<string, number> = {
+const TERM_ORDER = {
 	FALL: 0,
 	SPRING: 1,
 	SUMMER: 2,
-};
+} satisfies Record<SemesterTermEnum, number>;
 
-function termRank(term?: string | null): number {
-	return TERM_ORDER[(term ?? "").toUpperCase()] ?? 99;
+function termRank(label: string | null): number {
+	const term = parseSemesterTerm(label);
+	return term === null ? 99 : TERM_ORDER[term];
 }
+
+function knownTerms(terms: readonly TermSummary[]): SemesterTermEnum[] {
+	return terms.flatMap((term) => {
+		const parsed = parseSemesterTerm(term.semester_term);
+		return parsed === null ? [] : [parsed];
+	});
+}
+
+type TermSummary = Pick<CourseOfferingTerm, "semester_year" | "semester_term"> &
+	Partial<Pick<CourseOfferingTerm, "credits" | "weekly_hours">>;
 
 function sortOfferings(items: readonly CourseOffering[]): CourseOffering[] {
 	return [...items].sort(
@@ -33,9 +50,16 @@ function sortOfferings(items: readonly CourseOffering[]): CourseOffering[] {
 	);
 }
 
-function offeringTerms(offering: CourseOffering): CourseOfferingTerm[] {
-	const terms = offering.terms ?? [];
-	if (terms.length === 0) return [{ semester_term: offering.semester_term }];
+function offeringTerms(offering: CourseOffering): TermSummary[] {
+	const terms = offering.terms;
+	if (terms.length === 0) {
+		return [
+			{
+				semester_year: offering.semester_year,
+				semester_term: offering.semester_term,
+			},
+		];
+	}
 	return [...terms].sort(
 		(a, b) =>
 			(a.semester_year ?? 0) - (b.semester_year ?? 0) ||
@@ -43,7 +67,7 @@ function offeringTerms(offering: CourseOffering): CourseOfferingTerm[] {
 	);
 }
 
-function formatLoad(term: CourseOfferingTerm | undefined): string {
+function formatLoad(term: TermSummary | undefined): string {
 	return [formatCredits(term?.credits), formatWeeklyHours(term?.weekly_hours)]
 		.filter(Boolean)
 		.join(", ");
@@ -55,21 +79,21 @@ export function getLatestOffering(
 	return sortOfferings(offerings)[0];
 }
 
-// The header names the terms only; credits and hours live in the rail.
 export function getLatestOfferingTerms(
 	offerings: readonly CourseOffering[],
-): string[] {
+): SemesterTermEnum[] {
 	const latest = sortOfferings(offerings)[0];
-	if (!latest) return [];
-	const terms = offeringTerms(latest).map((term) => term.semester_term);
-	return [...new Set(terms)].filter((term): term is string => Boolean(term));
+	if (!latest) {
+		return [];
+	}
+	return [...new Set(knownTerms(offeringTerms(latest)))];
 }
 
 function runsInOneTerm(offerings: readonly CourseOffering[]): boolean {
 	const terms = new Set(
 		offerings.flatMap((offering) =>
 			offeringTerms(offering).map((term) =>
-				(term.semester_term ?? "").toUpperCase(),
+				parseSemesterTerm(term.semester_term),
 			),
 		),
 	);
@@ -80,19 +104,15 @@ function loadSignature(offering: CourseOffering): string {
 	return formatLoad(offeringTerms(offering)[0]);
 }
 
-// One САЗ page can span several terms (e.g. fall and spring on one code).
 function termsLabel(offering: CourseOffering): string {
-	const seasons = new Set(
-		offeringTerms(offering).map((term) => term.semester_term ?? ""),
-	);
+	const seasons = new Set(knownTerms(offeringTerms(offering)));
 	return [...seasons]
-		.filter(Boolean)
 		.map((season) => getSemesterTermDisplay(season))
 		.join(", ");
 }
 
 function specialitiesLabel(offering: CourseOffering): string {
-	return (offering.specialities ?? [])
+	return offering.specialities
 		.map(
 			(speciality) =>
 				speciality.speciality_alias || speciality.speciality_title,
@@ -108,8 +128,6 @@ interface YearGroup {
 	records: CourseOffering[];
 }
 
-// САЗ lists a course once per stream, so one academic year can hold several
-// records (up to nine in prod), mostly split by speciality.
 function groupByYear(sorted: readonly CourseOffering[]): YearGroup[] {
 	const groups = new Map<string, YearGroup>();
 	for (const offering of sorted) {
@@ -120,15 +138,15 @@ function groupByYear(sorted: readonly CourseOffering[]): YearGroup[] {
 		const terms = termsLabel(offering);
 		const key = `${year}|${terms}`;
 		const group = groups.get(key);
-		if (group) group.records.push(offering);
-		else groups.set(key, { key, year, terms, records: [offering] });
+		if (group) {
+			group.records.push(offering);
+		} else {
+			groups.set(key, { key, year, terms, records: [offering] });
+		}
 	}
 	return [...groups.values()];
 }
 
-// Labels for one year's records: speciality when the course serves several,
-// study year where it tells streams apart, then the load that year. The code is
-// the last resort for otherwise identical streams.
 export function recordLabels(
 	records: readonly CourseOffering[],
 	bySpeciality: boolean,
@@ -150,7 +168,9 @@ export function recordLabels(
 		const code = records[index].code;
 		const collides =
 			!label || labels.some((other, i) => i !== index && other === label);
-		if (!collides || !code) return label;
+		if (!collides || !code) {
+			return label;
+		}
 		return label ? `${label}, код ${code}` : `код ${code}`;
 	});
 }
@@ -160,7 +180,9 @@ function RecordLink({
 	label,
 	ariaLabel,
 }: Readonly<{ code?: string; label: string; ariaLabel: string }>) {
-	if (!code) return <span>{label}</span>;
+	if (!code) {
+		return <span>{label}</span>;
+	}
 	const linkProps = {
 		href: `${BASE_CAZ_URL}${encodeURIComponent(code)}`,
 		target: "_blank",
@@ -168,7 +190,6 @@ function RecordLink({
 		"aria-label": `${ariaLabel}, відкрити запис у САЗ`,
 	};
 	if (!label) {
-		// The badges carry the meaning; a padded icon keeps a usable tap target.
 		return (
 			<a
 				{...linkProps}
@@ -183,11 +204,8 @@ function RecordLink({
 			{...linkProps}
 			className="underline-offset-4 transition-colors hover:text-primary hover:underline"
 		>
-			{/* Break only between facts, so "5 ECTS" never splits, and keep the
-			    icon on the last one. */}
 			{label.split(", ").map((part, index, parts) => (
 				<Fragment key={part}>
-					{/* The space sits outside the nowrap span, or nothing could break. */}
 					{index > 0 ? " " : null}
 					<span className="whitespace-nowrap">
 						{part}
@@ -205,11 +223,11 @@ function RecordLink({
 	);
 }
 
-// The badges already name the speciality, so the link keeps only what else
-// tells the streams apart.
 function withoutSpeciality(label: string, offering: CourseOffering): string {
 	const speciality = specialitiesLabel(offering);
-	if (!speciality || !label.startsWith(speciality)) return label;
+	if (!speciality || !label.startsWith(speciality)) {
+		return label;
+	}
 	return label.slice(speciality.length).replace(/^, /, "");
 }
 
@@ -217,17 +235,18 @@ function YearRow({
 	group,
 	showTerm,
 	bySpeciality,
+	showTeachers,
 }: Readonly<{
 	group: YearGroup;
 	showTerm: boolean;
 	bySpeciality: boolean;
+	showTeachers: boolean;
 }>) {
 	const [expanded, setExpanded] = useState(false);
 	const termLabel = showTerm || group.terms.includes(",") ? group.terms : "";
 	const labels = recordLabels(group.records, bySpeciality);
+	const teachers = showTeachers ? yearTeachers(group.records) : [];
 	const hidden = group.records.length - MAX_RECORDS_PER_YEAR;
-	// A general course can split one year into twenty streams; past a few
-	// they stop telling the reader anything new.
 	const shown =
 		expanded || hidden <= 1
 			? group.records
@@ -292,6 +311,17 @@ function YearRow({
 						</button>
 					</li>
 				) : null}
+				{teachers.length > 0 ? (
+					<li className="col-span-2 text-xs text-muted-foreground">
+						Викладачі:{" "}
+						{teachers.map(({ id, name }, index) => (
+							<Fragment key={id}>
+								{index > 0 ? ", " : null}
+								<span className="whitespace-nowrap">{name}</span>
+							</Fragment>
+						))}
+					</li>
+				) : null}
 			</ul>
 		</>
 	);
@@ -305,6 +335,7 @@ export function CourseCazRecords({
 	initialVisible?: number;
 }>) {
 	const [expanded, setExpanded] = useState(false);
+	const showTeachers = useFeatureFlag("fe_course_instructors");
 	const groups = useMemo(
 		() => groupByYear(sortOfferings(courseOfferings)),
 		[courseOfferings],
@@ -318,14 +349,18 @@ export function CourseCazRecords({
 	const bySpeciality = new Set(courseOfferings.map(specialitiesLabel)).size > 1;
 	const renderGroup = (group: YearGroup) => (
 		<li key={group.key} className="col-span-3 grid min-w-0 grid-cols-subgrid">
-			<YearRow group={group} showTerm={showTerm} bySpeciality={bySpeciality} />
+			<YearRow
+				group={group}
+				showTerm={showTerm}
+				bySpeciality={bySpeciality}
+				showTeachers={showTeachers}
+			/>
 		</li>
 	);
 	const rest = groups.slice(initialVisible);
 
 	return (
 		<div>
-			{/* One grid for every year, so badges and links line up down the list. */}
 			<Collapsible open={expanded} asChild>
 				<ul className="grid grid-cols-[5.5rem_fit-content(6rem)_minmax(min-content,1fr)] gap-x-3 gap-y-3 text-sm">
 					{groups.slice(0, initialVisible).map(renderGroup)}

@@ -9,9 +9,12 @@ import { CourseStore } from "../courses/CourseStore.ts";
 import { mergeCourse, unmergeCourse } from "../courses/decisions.ts";
 import { Keys } from "../keys/Keys.ts";
 import { ListReader } from "../lists/ListReader.ts";
+import { decideSamePerson, studentCase } from "../students/cases.ts";
+import { StudentCaseStore } from "../students/StudentCaseStore.ts";
 import type { PageOf } from "../lists/lists.ts";
 import { StatsReader } from "../stats/StatsReader.ts";
 import { Api, Caller } from "./Api.ts";
+import { ServerSpanNames } from "../telemetry/telemetry.ts";
 import { ApiKeyAuthLive } from "./auth.ts";
 
 export const SystemApiHandlers = HttpApiBuilder.group(
@@ -38,7 +41,7 @@ export const KeyApiHandlers = HttpApiBuilder.group(Api, "key", (handlers) =>
 );
 
 /** Counts the page's rows for the request's audit row. */
-const served = <A>(page: Effect.Effect<PageOf<A>>) =>
+const served = <P extends PageOf<unknown>>(page: Effect.Effect<P>) =>
 	page.pipe(
 		Effect.tap(({ items }) =>
 			Caller.use((caller) => caller.countRows(items.length)),
@@ -64,6 +67,19 @@ export const CatalogApiHandlers = HttpApiBuilder.group(
 		}),
 );
 
+export const InstructorApiHandlers = HttpApiBuilder.group(
+	Api,
+	"instructors",
+	(handlers) =>
+		Effect.gen(function* () {
+			const lists = yield* ListReader;
+
+			return handlers.handle("offeringTeachers", ({ query }) =>
+				served(lists.offeringTeachers(query)),
+			);
+		}),
+);
+
 export const ReviewApiHandlers = HttpApiBuilder.group(
 	Api,
 	"review",
@@ -72,11 +88,24 @@ export const ReviewApiHandlers = HttpApiBuilder.group(
 			const lists = yield* ListReader;
 
 			const decisions = yield* Effect.context<
-				CourseStore | ChangeLog | Audit
+				CourseStore | StudentCaseStore | ChangeLog | Audit
 			>();
 
 			return handlers
 				.handle("reviewCases", ({ query }) => served(lists.reviewCases(query)))
+				.handle("studentCase", ({ params }) =>
+					studentCase(params.id).pipe(
+						Effect.tap(({ candidates }) =>
+							Caller.use((caller) => caller.countRows(candidates.length + 1)),
+						),
+						Effect.provide(decisions),
+					),
+				)
+				.handle("decideCase", ({ params }) =>
+					Caller.use(({ keyId }) => decideSamePerson(keyId, params.id)).pipe(
+						Effect.provide(decisions),
+					),
+				)
 				.handle("mergeCourse", ({ params, payload }) =>
 					Caller.use(({ keyId }) =>
 						mergeCourse(keyId, params.id, payload.into),
@@ -101,14 +130,23 @@ export const ApiRoutes = HttpApiBuilder.layer(Api).pipe(
 		SystemApiHandlers,
 		KeyApiHandlers,
 		CatalogApiHandlers,
+		InstructorApiHandlers,
 		ReviewApiHandlers,
 	]),
-	Layer.provide([ListReader.layer, CourseStore.layer, StatsReader.layer]),
+	Layer.provide([
+		ListReader.layer,
+		CourseStore.layer,
+		StudentCaseStore.layer,
+		StatsReader.layer,
+	]),
 	Layer.provide(AuthLive),
 	Layer.provide(ChangeLog.layer),
 );
 
 export const HttpServerLive = HttpRouter.serve(ApiRoutes).pipe(
+	// Probes call /health every few seconds; their spans would be noise.
+	Layer.provide(HttpMiddleware.layerTracerDisabledForUrls(["/health"])),
+	Layer.provide(ServerSpanNames),
 	Layer.provide(
 		NodeHttpServer.layerConfig(createServer, {
 			port: Config.Port("PORT").pipe(Config.withDefault(8080)),

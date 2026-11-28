@@ -32,7 +32,28 @@ from rating_app.serializers.notification import (
     NotificationGroupSerializer,
     UnreadCountSerializer,
 )
+from rating_app.serializers.sync import (
+    SyncChangeListResponseSerializer,
+    SyncPendingResponseSerializer,
+    SyncPolicyChangeListResponseSerializer,
+    SyncPolicyListResponseSerializer,
+    SyncRunListResponseSerializer,
+)
+from rating_app.serializers.sync_actions import (
+    SyncDecisionResponseSerializer,
+    SyncJournalResponseSerializer,
+    SyncPreviewResponseSerializer,
+    SyncRefusalSerializer,
+    SyncRevertResponseSerializer,
+)
+from rating_app.serializers.sync_review import (
+    SyncApprovalListResponseSerializer,
+    SyncQuestionListResponseSerializer,
+    SyncSummarySerializer,
+)
 from rating_app.serializers.ukma_data import (
+    UkmaDataDecideForbiddenSerializer,
+    UkmaDataDecisionResponseSerializer,
     UkmaDataDepartmentPageSerializer,
     UkmaDataFacultyPageSerializer,
     UkmaDataOfferingPageSerializer,
@@ -83,6 +104,15 @@ EX_403 = OpenApiExample(
     "Forbidden",
     value={
         "detail": "You do not have permission to perform this action",
+        "status": 403,
+    },
+    status_codes=["403"],
+)
+EX_403_UKMA_DATA = OpenApiExample(
+    "UKMA Data key refused",
+    value={
+        "detail": "Ключ UKMA Data цього сервера не має доступу до цього розділу",
+        "code": "ukma_data_forbidden",
         "status": 403,
     },
     status_codes=["403"],
@@ -248,7 +278,7 @@ R_COURSE_OFFERING = {
 }
 
 R_VOTE_LIST = {
-    200: OpenApiResponse(description="Vote listed successfully"),
+    200: OpenApiResponse(RatingVoteReadSerializer(many=True), "Vote listed successfully"),
     **common_errors(include_404=True),
 }
 
@@ -292,10 +322,12 @@ R_NOTIFICATION_GROUP_MARK_READ = {
 
 R_FLAGS = {
     200: OpenApiResponse(forced_singular_serializer(FeatureFlagsSerializer), "OK"),
+    **common_errors(include_400=False, include_404=False),
 }
 
 R_PROMO_BANNER = {
     200: OpenApiResponse(forced_singular_serializer(PromoBannerResponseSerializer), "OK"),
+    **common_errors(include_400=False, include_404=False),
 }
 
 R_FEED = {
@@ -309,6 +341,7 @@ def ukma_data_responses(serializer, include_400=True) -> dict:
     return {
         200: OpenApiResponse(serializer, "OK"),
         **common_errors(include_400=include_400),
+        403: OpenApiResponse(Err, FORBIDDEN, [EX_403_UKMA_DATA]),
         502: OpenApiResponse(Err, "UKMA Data is down or failed", [EX_502_UKMA_DATA]),
         503: OpenApiResponse(Err, "UKMA Data is not configured", [EX_503_UKMA_DATA]),
     }
@@ -322,7 +355,110 @@ R_UKMA_DATA_PROGRAMMES = ukma_data_responses(UkmaDataProgrammePageSerializer)
 R_UKMA_DATA_OFFERINGS = ukma_data_responses(UkmaDataOfferingPageSerializer)
 R_UKMA_DATA_REVIEW_CASES = ukma_data_responses(UkmaDataReviewCasePageSerializer)
 
+EX_403_UKMA_DATA_READONLY = OpenApiExample(
+    "UKMA Data decisions disabled",
+    value={
+        "detail": "Тут лише перегляд: рішення змінюють спільні дані САЗ",
+        "code": "ukma_data_forbidden",
+        "status": 403,
+    },
+    status_codes=["403"],
+)
+EX_409_UKMA_DATA_REFUSED = OpenApiExample(
+    "UKMA Data refused the decision",
+    value={
+        "detail": "Курси різного рівня: об'єднати можна лише однакові.",
+        "code": "ukma_data_refused",
+        "status": 409,
+    },
+    status_codes=["409"],
+)
+EX_404_UKMA_DATA = OpenApiExample(
+    "UKMA Data does not know the case or course",
+    value={
+        "detail": "UKMA Data не знає такої справи або курсу",
+        "code": "ukma_data_not_found",
+        "status": 404,
+    },
+    status_codes=["404"],
+)
 
+R_UKMA_DATA_DECISION = {
+    200: OpenApiResponse(UkmaDataDecisionResponseSerializer, "Decision written to UKMA Data"),
+    **common_errors(include_400=False),
+    403: OpenApiResponse(
+        UkmaDataDecideForbiddenSerializer, "Read-only", [EX_403_UKMA_DATA_READONLY]
+    ),
+    404: OpenApiResponse(Err, "Unknown case or course", [EX_404_UKMA_DATA]),
+    409: OpenApiResponse(Err, "UKMA Data refused the decision", [EX_409_UKMA_DATA_REFUSED]),
+    502: OpenApiResponse(Err, "UKMA Data is down or failed", [EX_502_UKMA_DATA]),
+    503: OpenApiResponse(Err, "UKMA Data is not configured", [EX_503_UKMA_DATA]),
+}
+
+R_UKMA_DATA_MERGE = {
+    **R_UKMA_DATA_DECISION,
+    400: OpenApiResponse(Err, BAD_REQUEST, [EX_400]),
+}
+
+
+def sync_responses(serializer, include_400=True, include_404=False) -> dict:
+    return {
+        200: OpenApiResponse(serializer, "OK"),
+        **common_errors(include_400=include_400, include_404=include_404),
+    }
+
+
+R_SYNC_RUNS = sync_responses(
+    forced_singular_serializer(SyncRunListResponseSerializer), include_400=True
+)
+R_SYNC_CHANGES = sync_responses(
+    forced_singular_serializer(SyncChangeListResponseSerializer), include_404=True
+)
+R_SYNC_PENDING = sync_responses(
+    forced_singular_serializer(SyncPendingResponseSerializer), include_400=True
+)
+R_SYNC_POLICIES = sync_responses(forced_singular_serializer(SyncPolicyListResponseSerializer))
+R_SYNC_POLICY_CHANGES = sync_responses(
+    forced_singular_serializer(SyncPolicyChangeListResponseSerializer), include_400=True
+)
+R_SYNC_SUMMARY = sync_responses(SyncSummarySerializer, include_404=True)
+R_SYNC_QUESTIONS = sync_responses(
+    forced_singular_serializer(SyncQuestionListResponseSerializer),
+    include_400=True,
+    include_404=True,
+)
+R_SYNC_APPROVALS = sync_responses(
+    forced_singular_serializer(SyncApprovalListResponseSerializer),
+    include_400=True,
+    include_404=True,
+)
+
+
+def sync_action_responses(serializer) -> dict:
+    return {
+        200: OpenApiResponse(serializer, "OK"),
+        **common_errors(include_400=True, include_404=True),
+        409: OpenApiResponse(SyncRefusalSerializer, "Refused: nothing written"),
+        422: OpenApiResponse(
+            SyncRefusalSerializer, "Nothing to apply or preview, or past the deadline"
+        ),
+        500: OpenApiResponse(SyncRefusalSerializer, "Apply failed"),
+    }
+
+
+R_SYNC_PREVIEW = sync_action_responses(SyncPreviewResponseSerializer)
+R_SYNC_APPLY = sync_action_responses(SyncDecisionResponseSerializer)
+R_SYNC_REJECT = sync_action_responses(SyncDecisionResponseSerializer)
+R_SYNC_REVERT = {
+    200: OpenApiResponse(SyncRevertResponseSerializer, "Revert result"),
+    **common_errors(include_400=True, include_404=False),
+    404: OpenApiResponse(SyncRevertResponseSerializer, "Unknown decision"),
+    409: OpenApiResponse(SyncRevertResponseSerializer, "Refused: nothing written"),
+    500: OpenApiResponse(SyncRevertResponseSerializer, "Revert failed"),
+}
+R_SYNC_JOURNAL = sync_responses(
+    forced_singular_serializer(SyncJournalResponseSerializer), include_400=True
+)
 R_PERSONAL_PLAN = {
     200: OpenApiResponse(PersonalPlanSerializer, "OK"),
     **common_errors(include_400=False),

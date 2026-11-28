@@ -8,7 +8,7 @@ import {
 
 import { LoginForm } from "@/components/login/LoginForm";
 import { MicrosoftLoginButton } from "@/components/login/MicrosoftLoginButton";
-import { useAuth } from "@/lib/auth";
+import { useAuth } from "@/lib/auth/useAuth";
 
 type LoginSearch = {
 	redirect?: string;
@@ -29,7 +29,6 @@ function LoginPage() {
 	const [showAdminLogin, setShowAdminLogin] = useState(false);
 
 	useEffect(() => {
-		// Check auth status when component mounts
 		checkAuth();
 	}, [checkAuth]);
 
@@ -37,11 +36,10 @@ function LoginPage() {
 		if (status === "authenticated" && !hasRedirected.current) {
 			hasRedirected.current = true;
 			const redirectTo = search.redirect || "/";
-			navigate({ to: redirectTo, replace: true });
+			void navigate({ to: redirectTo, replace: true });
 		}
 	}, [status, search.redirect, navigate]);
 
-	// Keyboard shortcut for admin login (Ctrl+Shift+D)
 	useEffect(() => {
 		const handleKeyDown = (e: KeyboardEvent) => {
 			if (e.ctrlKey && e.shiftKey && e.key === "D") {

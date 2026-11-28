@@ -6,15 +6,17 @@ import { usePromoBannerList } from "@/lib/api/generated";
 import { testIds } from "@/lib/test-ids";
 
 export function PromoBanner() {
-	// Visibility is the backend's call: the endpoint serves the active banner
-	// configured in admin, or null when there is none.
 	const { data } = usePromoBannerList();
 
 	const banner = data?.banner ?? null;
 	const { isDismissed, dismiss } = usePromoDismissal(banner?.id ?? "");
 
-	if (isDismissed) return null;
-	if (!banner?.id || !banner.title || !banner.href) return null;
+	if (isDismissed) {
+		return null;
+	}
+	if (!banner?.id || !banner.title || !banner.href) {
+		return null;
+	}
 
 	return (
 		<aside

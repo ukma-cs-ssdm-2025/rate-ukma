@@ -7,16 +7,11 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/Tooltip";
-import {
-	formatDate,
-	getSemesterDisplay,
-} from "@/features/courses/courseFormatting";
+import { formatDate } from "@/features/courses/courseFormatting";
+import { getSemesterDisplay } from "@/lib/semester-term";
 import { formatInstructorName } from "@/features/instructors/formatInstructorName";
-import type {
-	CommentAuthor,
-	RatingInstructor,
-	RatingVoteStrType,
-} from "@/lib/api/generated";
+import type { InstructorNameParts } from "@/features/instructors/formatInstructorName";
+import type { CommentAuthor, RatingVoteStrType } from "@/lib/api/generated";
 import { RatingComment } from "./RatingComment";
 import { RatingComments } from "./RatingComments";
 import { RatingStats } from "./RatingStats";
@@ -33,7 +28,7 @@ interface RatingCardBodyProps {
 	readonly usefulness: number | undefined;
 	readonly comment?: string | null;
 	readonly instructor?: string | null;
-	readonly instructors?: readonly RatingInstructor[];
+	readonly instructors?: readonly InstructorNameParts[];
 	readonly commentEmptyMessage?: string;
 	readonly ratingId?: string;
 	readonly courseId?: string;
@@ -45,7 +40,6 @@ interface RatingCardBodyProps {
 	readonly voteDisabledReason?: string;
 }
 
-// A badge keeps the offering apart from the review date beside it.
 function OfferingBadge({
 	year,
 	term,
@@ -126,8 +120,6 @@ export function RatingCardBody({
 						<span className="shrink-0 font-medium">Викладач:</span>
 						<span className="min-w-0 break-words">{instructor}</span>
 						<Tooltip>
-							{/* h-5 matches the text-sm line, so the icon centres on the
-							    first line instead of riding above it. */}
 							<TooltipTrigger asChild>
 								<button
 									type="button"

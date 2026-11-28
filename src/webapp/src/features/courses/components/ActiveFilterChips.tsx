@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import type { FilterOptions } from "@/lib/api/generated";
 import { cn } from "@/lib/utils";
-import { getActiveFilterChips } from "../hooks/useCourseFiltersData";
+import { getActiveFilterChips } from "../activeFilters";
 import type { CourseFiltersParamsState } from "../courseFiltersParams";
 
 export const ActiveFilterChips = memo(function ActiveFilterChips({
@@ -20,7 +20,9 @@ export const ActiveFilterChips = memo(function ActiveFilterChips({
 	className?: string;
 }>) {
 	const chips = getActiveFilterChips(params, filterOptions);
-	if (chips.length === 0) return null;
+	if (chips.length === 0) {
+		return null;
+	}
 
 	return (
 		<div className={cn("flex flex-wrap items-center gap-1.5", className)}>

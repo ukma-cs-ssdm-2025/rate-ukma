@@ -1,47 +1,33 @@
 import * as React from "react";
 
-import { EducationLevelEnum, type FilterOptions } from "@/lib/api/generated";
+import { EducationLevelEnum } from "@/lib/api/generated";
+import type { FilterOptions } from "@/lib/api/generated";
 import type { CourseFiltersParamsState } from "../courseFiltersParams";
 import {
 	CREDITS_RANGE,
 	DIFFICULTY_RANGE,
-	formatDecimalValue,
-	getCourseTypeDisplay,
 	getEducationLevelDisplay,
-	getSemesterTermDisplay,
 	USEFULNESS_RANGE,
 } from "../courseFormatting";
+import { getSemesterTermDisplay } from "@/lib/semester-term";
+import { areFiltersActive, COURSE_TYPE_FILTER_LABELS } from "../activeFilters";
 
 const SEMESTER_TERM_ORDER = ["FALL", "SPRING", "SUMMER"];
-export function areFiltersActive(params: CourseFiltersParamsState): boolean {
-	return (
-		params.q !== "" ||
-		params.diff[0] !== DIFFICULTY_RANGE[0] ||
-		params.diff[1] !== DIFFICULTY_RANGE[1] ||
-		params.use[0] !== USEFULNESS_RANGE[0] ||
-		params.use[1] !== USEFULNESS_RANGE[1] ||
-		params.faculty !== "" ||
-		params.dept !== "" ||
-		params.instructor !== "" ||
-		params.term.length > 0 ||
-		params.year !== "" ||
-		params.credits[0] !== CREDITS_RANGE[0] ||
-		params.credits[1] !== CREDITS_RANGE[1] ||
-		params.type !== null ||
-		params.spec !== "" ||
-		params.eduLevel !== null ||
-		params.page !== 1 ||
-		params.size !== 10
-	);
-}
-
 type SelectOption = {
 	value: string;
 	label: string;
 };
 
+export type SelectFilterKey =
+	| "year"
+	| "faculty"
+	| "dept"
+	| "spec"
+	| "type"
+	| "instructor";
+
 export type SelectFilterConfig = {
-	key: string;
+	key: SelectFilterKey;
 	label: string;
 	placeholder: string;
 	value: string;
@@ -63,147 +49,6 @@ export type RangeFilterConfig = {
 export type SemesterTermToggle = {
 	options: Array<{ value: string; label: string }>;
 	selected: string[];
-};
-
-type ActiveFilterChip = {
-	key: string;
-	label: string;
-	clear: Partial<CourseFiltersParamsState>;
-};
-
-export function getActiveFilterChips(
-	params: CourseFiltersParamsState,
-	filterOptions?: FilterOptions,
-): ActiveFilterChip[] {
-	const chips: ActiveFilterChip[] = [];
-
-	if (
-		params.diff[0] !== DIFFICULTY_RANGE[0] ||
-		params.diff[1] !== DIFFICULTY_RANGE[1]
-	) {
-		chips.push({
-			key: "diff",
-			label: `Складність ${formatDecimalValue(params.diff[0])}–${formatDecimalValue(params.diff[1])}`,
-			clear: { diff: DIFFICULTY_RANGE },
-		});
-	}
-
-	if (
-		params.use[0] !== USEFULNESS_RANGE[0] ||
-		params.use[1] !== USEFULNESS_RANGE[1]
-	) {
-		chips.push({
-			key: "use",
-			label: `Корисність ${formatDecimalValue(params.use[0])}–${formatDecimalValue(params.use[1])}`,
-			clear: { use: USEFULNESS_RANGE },
-		});
-	}
-
-	if (params.year) {
-		const yearLabel =
-			filterOptions?.semester_years.find((year) => year.value === params.year)
-				?.label ?? params.year;
-		chips.push({
-			key: "year",
-			label: yearLabel,
-			clear: { year: "", credits: CREDITS_RANGE },
-		});
-	}
-
-	for (const term of params.term) {
-		chips.push({
-			key: `term-${term}`,
-			label: getSemesterTermDisplay(term),
-			clear: { term: params.term.filter((active) => active !== term) },
-		});
-	}
-
-	if (params.eduLevel) {
-		chips.push({
-			key: "eduLevel",
-			label: getEducationLevelDisplay(params.eduLevel),
-			clear: { eduLevel: null },
-		});
-	}
-
-	const faculties = filterOptions?.faculties ?? [];
-	if (params.faculty) {
-		chips.push({
-			key: "faculty",
-			label:
-				faculties.find((faculty) => faculty.id === params.faculty)?.name ??
-				params.faculty,
-			clear: { faculty: "", dept: "" },
-		});
-	}
-
-	if (params.dept) {
-		const departments = faculties.flatMap(
-			(faculty) => faculty.departments ?? [],
-		);
-		chips.push({
-			key: "dept",
-			label:
-				departments.find((department) => department.id === params.dept)?.name ??
-				params.dept,
-			clear: { dept: "" },
-		});
-	}
-
-	if (params.spec) {
-		const specialities = faculties.flatMap(
-			(faculty) => faculty.specialities ?? [],
-		);
-		chips.push({
-			key: "spec",
-			label:
-				specialities.find((speciality) => speciality.id === params.spec)
-					?.name ?? params.spec,
-			clear: { spec: "", type: null },
-		});
-	}
-
-	if (params.type) {
-		chips.push({
-			key: "type",
-			label:
-				COURSE_TYPE_FILTER_LABELS[params.type] ??
-				getCourseTypeDisplay(params.type),
-			clear: { type: null },
-		});
-	}
-
-	if (params.instructor) {
-		chips.push({
-			key: "instructor",
-			label:
-				filterOptions?.instructors.find(
-					(instructor) => instructor.id === params.instructor,
-				)?.name ?? "Викладач",
-			clear: { instructor: "" },
-		});
-	}
-
-	if (
-		params.credits[0] !== CREDITS_RANGE[0] ||
-		params.credits[1] !== CREDITS_RANGE[1]
-	) {
-		chips.push({
-			key: "credits",
-			label: `Кредити ${formatDecimalValue(params.credits[0])}–${formatDecimalValue(params.credits[1])}`,
-			clear: { credits: CREDITS_RANGE },
-		});
-	}
-
-	return chips;
-}
-
-// Read as the answer to "which courses of my speciality": ELECTIVE covers
-// everything that is neither compulsory nor profession-oriented for it.
-export const COURSE_TYPE_FILTER_LABELS: Record<string, string> = {
-	COMPULSORY: "Обов'язкові",
-	PROF_ORIENTED: "Професійно-орієнтовані",
-	ELECTIVE: "Вільного вибору",
 };
 
 export type EducationLevelToggle = {
@@ -254,7 +99,6 @@ export function useCourseFiltersData({
 		course_types: courseTypes = [],
 	} = filterOptions ?? {};
 
-	// Extract all departments and specialities from nested faculty structure
 	const allDepartments = React.useMemo(
 		() => faculties.flatMap((faculty) => faculty.departments || []),
 		[faculties],
@@ -399,7 +243,7 @@ export function useCourseFiltersData({
 				value: filters.type ?? "",
 				options: courseTypes.map((type) => ({
 					value: type.value,
-					label: getCourseTypeDisplay(type.value, type.label),
+					label: COURSE_TYPE_FILTER_LABELS[type.value],
 				})),
 				disabled: !filters.spec,
 				disabledMessage: filters.spec
@@ -407,8 +251,6 @@ export function useCourseFiltersData({
 					: "Спочатку оберіть спеціальність",
 			},
 			{
-				// Rendered by a dedicated InstructorFilterSelect (server search +
-				// infinite scroll); options are fetched inside that component.
 				key: "instructor",
 				label: "Викладач",
 				placeholder: "Усі викладачі",
@@ -436,36 +278,55 @@ export function useCourseFiltersData({
 		if (
 			filters.diff[0] !== DIFFICULTY_RANGE[0] ||
 			filters.diff[1] !== DIFFICULTY_RANGE[1]
-		)
+		) {
 			count++;
+		}
 		if (
 			filters.use[0] !== USEFULNESS_RANGE[0] ||
 			filters.use[1] !== USEFULNESS_RANGE[1]
-		)
+		) {
 			count++;
+		}
 		return count;
 	}, [filters.diff, filters.use]);
 
 	const semesterActiveCount = React.useMemo(() => {
 		let count = 0;
-		if (filters.year) count++;
-		if (filters.term.length > 0) count++;
+		if (filters.year) {
+			count++;
+		}
+		if (filters.term.length > 0) {
+			count++;
+		}
 		if (
 			filters.credits[0] !== CREDITS_RANGE[0] ||
 			filters.credits[1] !== CREDITS_RANGE[1]
-		)
+		) {
 			count++;
+		}
 		return count;
 	}, [filters.year, filters.term, filters.credits]);
 
 	const structureActiveCount = React.useMemo(() => {
 		let count = 0;
-		if (filters.faculty) count++;
-		if (filters.dept) count++;
-		if (filters.spec) count++;
-		if (filters.type) count++;
-		if (filters.eduLevel) count++;
-		if (filters.instructor) count++;
+		if (filters.faculty) {
+			count++;
+		}
+		if (filters.dept) {
+			count++;
+		}
+		if (filters.spec) {
+			count++;
+		}
+		if (filters.type) {
+			count++;
+		}
+		if (filters.eduLevel) {
+			count++;
+		}
+		if (filters.instructor) {
+			count++;
+		}
 		return count;
 	}, [
 		filters.faculty,

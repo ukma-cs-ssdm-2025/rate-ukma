@@ -1,18 +1,24 @@
 import type { ComponentType } from "react";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authorizedHttpClient } from "@/lib/api/apiClient";
-import {
-	getAuthSessionRetrieveQueryKey,
-	type Session,
-	type UkmaDataReviewCasePage,
+import type {
+	UkmaDataReviewCase,
+	UkmaDataReviewCasePage,
 } from "@/lib/api/generated";
-import { notifySessionExpired } from "@/lib/auth/sessionExpiry";
+import {
+	CASES_URL,
+	keyStatus,
+	keyStatusWithDecide,
+	STATUS_URL,
+} from "@/features/ukma-data/components/dataTestData";
+import { READ_ONLY } from "@/features/ukma-data/reviewCases";
 import { Route } from "./data.cases.index";
 
 vi.mock("@tanstack/react-router", async () => ({
@@ -20,204 +26,263 @@ vi.mock("@tanstack/react-router", async () => ({
 	Link: (await import("@/test-utils/router")).MockLink,
 }));
 
-vi.mock("@/lib/auth/sessionExpiry", () => ({
-	notifySessionExpired: vi.fn(),
-}));
+const DECIDE_URL = "/api/v1/ukma-data/review-cases/rc-101/decide/";
+const MERGE_URL = "/api/v1/ukma-data/courses/c-201/merge/";
 
-const URL = "/api/v1/ukma-data/review-cases/";
-const SESSION_URL = "/api/v1/auth/session/";
-
-const PAGE: UkmaDataReviewCasePage = {
-	items: [
-		{
-			id: "case-1",
-			kind: "course_match",
-			subject_id: "off-test-1",
-			candidates: ["off-test-2"],
-			safe_answer: { course: "new" },
-			status: "open",
-			run_id: "run-7",
-			decision_id: null,
-			opened_at: "2030-09-01T10:00:00Z",
-			change_no: 11,
-		},
-		{
-			id: "case-2",
-			kind: "removals_held",
-			subject_id: "run-6",
-			candidates: [],
-			safe_answer: null,
-			status: "decided",
-			run_id: "run-6",
-			decision_id: "dec-1",
-			opened_at: "2030-08-01T10:00:00Z",
-			change_no: 12,
-		},
-	],
-	cursor: 12,
-	has_more: false,
-	data_updated_at: "2030-09-01T09:00:00Z",
+const studentCase: UkmaDataReviewCase = {
+	id: "rc-101",
+	kind: "student_match",
+	subject_id: "s-1",
+	candidates: ["s-2", "s-3"],
+	safe_answer: null,
+	status: "open",
+	run_id: "r-1",
+	decision_id: null,
+	opened_at: "2030-09-01T08:00:00Z",
+	change_no: 6,
 };
+
+const courseCase: UkmaDataReviewCase = {
+	id: "rc-201",
+	kind: "course_match",
+	subject_id: "c-201",
+	candidates: ["c-202", "c-203"],
+	safe_answer: null,
+	status: "open",
+	run_id: "r-1",
+	decision_id: null,
+	opened_at: "2030-09-01T09:00:00Z",
+	change_no: 7,
+};
+
+const casePage = (items: UkmaDataReviewCase[]): UkmaDataReviewCasePage => ({
+	items,
+	cursor: items.at(-1)?.change_no ?? 0,
+	has_more: false,
+	data_updated_at: "2030-09-10T06:10:00Z",
+	total: items.length,
+});
 
 const ReviewCases = (Route as unknown as { component: ComponentType })
 	.component;
 
-let mockAxios: MockAdapter;
+let mock: MockAdapter;
 
-function renderCases(search = "?status=all") {
+function renderCases(search = "") {
 	const queryClient = new QueryClient({
-		defaultOptions: { queries: { retry: false } },
+		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
-	const { unmount } = render(
+	render(
 		<QueryClientProvider client={queryClient}>
-			<NuqsTestingAdapter searchParams={search}>
+			<NuqsTestingAdapter searchParams={search} hasMemory>
 				<ReviewCases />
 			</NuqsTestingAdapter>
 		</QueryClientProvider>,
 	);
-	return { queryClient, unmount };
+	return queryClient;
 }
 
+const decideRequests = () =>
+	mock.history.post.filter((request) => request.url === DECIDE_URL);
+
 beforeEach(() => {
-	mockAxios = new MockAdapter(authorizedHttpClient);
+	mock = new MockAdapter(authorizedHttpClient);
+	mock.onGet(STATUS_URL).reply(200, keyStatus);
 });
 
 afterEach(() => {
-	mockAxios.restore();
+	mock.restore();
 	vi.clearAllMocks();
 });
 
 describe("/data/cases", () => {
-	it("lists the review cases the proxy returns", async () => {
-		mockAxios.onGet(URL).reply(200, PAGE);
+	it("lists open cases in words with their state", async () => {
+		mock.onGet(CASES_URL).reply(200, casePage([studentCase, courseCase]));
 
 		renderCases();
 
-		const items = await screen.findAllByRole("listitem");
-		expect(items).toHaveLength(2);
-		expect(items[0]).toHaveTextContent("Збіг курсу");
-		expect(items[0]).toHaveTextContent("Обʼєкт off-test-1");
-		expect(items[0]).toHaveTextContent("Запуск run-7");
-		expect(items[1]).toHaveTextContent("Вирішена");
-		expect(mockAxios.history.get[0].params).toEqual({ limit: 1000 });
+		const table = await screen.findByRole("table");
+		const rows = within(table).getAllByRole("row");
+		expect(rows).toHaveLength(3);
+		expect(rows[1]).toHaveTextContent(
+			"Новий запис студента схожий на наявного",
+		);
+		expect(rows[1]).toHaveTextContent("Збігся з 2 студентами");
+		expect(rows[1]).toHaveTextContent("Чекає рішення");
+		expect(rows[2]).toHaveTextContent(
+			"Семестр із САЗ схожий на кілька дисциплін",
+		);
+		const listCall = mock.history.get.find(
+			(request) => request.url === CASES_URL,
+		);
+		expect(listCall?.params).toMatchObject({
+			limit: 1000,
+			status: "open",
+		});
+		expect(screen.getByText(/2 справи чекають рішення/)).toBeInTheDocument();
 	});
 
-	it("shows a student_match case with its own label", async () => {
-		mockAxios.onGet(URL).reply(200, {
-			...PAGE,
-			items: [{ ...PAGE.items?.[0], kind: "student_match" }],
+	it("says when nothing waits behind the filter", async () => {
+		mock.onGet(CASES_URL).reply(200, casePage([]));
+
+		renderCases();
+
+		expect(
+			await screen.findByText("За цим фільтром справ немає"),
+		).toBeInTheDocument();
+	});
+
+	it("disables every action with a tooltip when the server key lacks review:decide", async () => {
+		const user = userEvent.setup();
+		mock.onGet(CASES_URL).reply(200, casePage([studentCase]));
+
+		renderCases();
+
+		const button = await screen.findByRole("button", {
+			name: "Це та сама людина",
+		});
+		expect(button).toBeDisabled();
+		const wrapper = button.parentElement;
+		expect(wrapper).not.toBeNull();
+		await user.hover(wrapper as HTMLElement);
+		expect(await screen.findByText(READ_ONLY)).toBeInTheDocument();
+	});
+
+	it("decides a student case after a confirm naming it", async () => {
+		const user = userEvent.setup();
+		mock.reset();
+		mock.onGet(STATUS_URL).reply(200, keyStatusWithDecide);
+		mock.onGet(CASES_URL).reply(200, casePage([studentCase]));
+		mock.onPost(DECIDE_URL).reply(200, {
+			decision_id: 41,
+			action: "decide_case",
+			outcome: "done",
+			detail: "Справу закрито: це та сама людина.",
 		});
 
 		renderCases();
 
-		expect(await screen.findByRole("listitem")).toHaveTextContent("Студент");
+		await user.click(
+			await screen.findByRole("button", { name: "Це та сама людина" }),
+		);
+		const dialog = await screen.findByRole("alertdialog");
+		expect(dialog).toHaveTextContent("Це та сама людина?");
+		expect(dialog).toHaveTextContent("rc-101");
+		expect(dialog).toHaveTextContent("Це змінює спільні дані САЗ");
+		await user.click(
+			within(dialog).getByRole("button", { name: "Закрити справу" }),
+		);
+
+		expect(
+			await screen.findByText("Справу закрито: це та сама людина."),
+		).toBeInTheDocument();
+		await waitFor(() => expect(decideRequests()).toHaveLength(1));
 	});
 
-	it("filters the page by status in the URL", async () => {
-		mockAxios.onGet(URL).reply(200, PAGE);
-
-		renderCases("?status=open");
-
-		const items = await screen.findAllByRole("listitem");
-		expect(items).toHaveLength(1);
-		expect(items[0]).toHaveTextContent("off-test-1");
-	});
-
-	it("says UKMA Data is down on 502", async () => {
-		mockAxios.onGet(URL).reply(502, { detail: "x", status: 502 });
+	it("merges a course into the chosen candidate", async () => {
+		const user = userEvent.setup();
+		mock.reset();
+		mock.onGet(STATUS_URL).reply(200, keyStatusWithDecide);
+		mock.onGet(CASES_URL).reply(200, casePage([courseCase]));
+		mock.onPost(MERGE_URL).reply(200, {
+			decision_id: 42,
+			action: "merge_course",
+			outcome: "done",
+			detail: "Курс об'єднано.",
+		});
 
 		renderCases();
 
-		expect(
-			await screen.findByText("UKMA Data зараз недоступний"),
-		).toBeInTheDocument();
-		expect(
-			screen.getByRole("button", { name: "Спробувати знову" }),
-		).toBeInTheDocument();
+		await user.click(
+			await screen.findByRole("button", { name: "Об'єднати з c-202" }),
+		);
+		const dialog = await screen.findByRole("alertdialog");
+		expect(dialog).toHaveTextContent(
+			"Об'єднати семестр c-201 з дисципліною c-202?",
+		);
+		await user.click(within(dialog).getByRole("button", { name: "Об'єднати" }));
+
+		expect(await screen.findByText("Курс об'єднано.")).toBeInTheDocument();
+		await waitFor(() => expect(mock.history.post).toHaveLength(1));
+		expect(JSON.parse(String(mock.history.post[0].data))).toEqual({
+			into: "c-202",
+		});
 	});
 
-	it("replaces the cached list with the error when a refresh fails", async () => {
-		mockAxios.onGet(URL).replyOnce(200, PAGE).onGet(URL).reply(502);
-
-		const { queryClient } = renderCases();
-		expect(await screen.findAllByRole("listitem")).toHaveLength(2);
-
-		await queryClient.refetchQueries();
-
-		expect(
-			await screen.findByText("UKMA Data зараз недоступний"),
-		).toBeInTheDocument();
-		expect(screen.queryAllByRole("listitem")).toHaveLength(0);
-	});
-
-	it("says UKMA Data is not configured on 503", async () => {
-		mockAxios.onGet(URL).reply(503, { detail: "x", status: 503 });
+	it("shows a 409 refusal with the server's Ukrainian detail", async () => {
+		const user = userEvent.setup();
+		mock.reset();
+		mock.onGet(STATUS_URL).reply(200, keyStatusWithDecide);
+		mock.onGet(CASES_URL).reply(200, casePage([courseCase]));
+		mock.onPost(MERGE_URL).reply(409, {
+			detail: "Курси різного рівня: об'єднати можна лише однакові.",
+			code: "ukma_data_refused",
+			status: 409,
+		});
 
 		renderCases();
 
+		await user.click(
+			await screen.findByRole("button", { name: "Об'єднати з c-203" }),
+		);
+		await user.click(
+			within(await screen.findByRole("alertdialog")).getByRole("button", {
+				name: "Об'єднати",
+			}),
+		);
+
 		expect(
-			await screen.findByText("UKMA Data не налаштовано"),
+			await screen.findByText(
+				"Курси різного рівня: об'єднати можна лише однакові.",
+			),
 		).toBeInTheDocument();
 	});
 
-	it("shows the superusers-only page on 403 while the session lasts", async () => {
-		const session: Session = {
-			is_authenticated: true,
-			user: null,
-			is_student: true,
-			is_superuser: false,
-			speciality: null,
-		};
-		mockAxios.onGet(URL).reply(403, { detail: "x", status: 403 });
-		mockAxios.onGet(SESSION_URL).reply(200, session);
+	it("shows a 403 ukma_data_forbidden detail", async () => {
+		const user = userEvent.setup();
+		mock.reset();
+		mock.onGet(STATUS_URL).reply(200, keyStatusWithDecide);
+		mock.onGet(CASES_URL).reply(200, casePage([studentCase]));
+		mock.onPost(DECIDE_URL).reply(403, {
+			detail: READ_ONLY,
+			code: "ukma_data_forbidden",
+			status: 403,
+		});
 
-		const { queryClient } = renderCases();
+		renderCases();
 
-		expect(
-			await screen.findByText("Розділ лише для суперкористувачів"),
-		).toBeInTheDocument();
+		await user.click(
+			await screen.findByRole("button", { name: "Це та сама людина" }),
+		);
+		await user.click(
+			within(await screen.findByRole("alertdialog")).getByRole("button", {
+				name: "Закрити справу",
+			}),
+		);
+
+		expect(await screen.findByText(READ_ONLY)).toBeInTheDocument();
+	});
+
+	it("sends nothing when the confirm is cancelled", async () => {
+		const user = userEvent.setup();
+		mock.reset();
+		mock.onGet(STATUS_URL).reply(200, keyStatusWithDecide);
+		mock.onGet(CASES_URL).reply(200, casePage([studentCase]));
+
+		renderCases();
+
+		await user.click(
+			await screen.findByRole("button", { name: "Це та сама людина" }),
+		);
+		await user.click(
+			within(await screen.findByRole("alertdialog")).getByRole("button", {
+				name: "Скасувати",
+			}),
+		);
+
 		await waitFor(() =>
-			expect(
-				queryClient.getQueryData(getAuthSessionRetrieveQueryKey()),
-			).toEqual(session),
+			expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
 		);
-		expect(notifySessionExpired).not.toHaveBeenCalled();
-	});
-
-	it("does not write a late session answer after the section unmounts", async () => {
-		const session: Session = {
-			is_authenticated: true,
-			user: null,
-			is_student: true,
-			is_superuser: false,
-			speciality: null,
-		};
-		let answer: () => void = () => {};
-		mockAxios.onGet(URL).reply(403, { detail: "x", status: 403 });
-		mockAxios.onGet(SESSION_URL).reply(
-			() =>
-				new Promise((resolve) => {
-					answer = () => resolve([200, session]);
-				}),
-		);
-
-		const { queryClient, unmount } = renderCases();
-		await waitFor(() => expect(mockAxios.history.get).toHaveLength(2));
-		unmount();
-		answer();
-		await new Promise((resolve) => setTimeout(resolve, 20));
-
-		expect(queryClient.getQueryData(getAuthSessionRetrieveQueryKey())).toBe(
-			undefined,
-		);
-	});
-
-	it("signs the user out on 403 when the session has ended", async () => {
-		mockAxios.onGet(URL).reply(403, { detail: "x", status: 403 });
-		mockAxios.onGet(SESSION_URL).reply(401);
-
-		renderCases();
-
-		await waitFor(() => expect(notifySessionExpired).toHaveBeenCalledOnce());
+		expect(mock.history.post).toHaveLength(0);
 	});
 });

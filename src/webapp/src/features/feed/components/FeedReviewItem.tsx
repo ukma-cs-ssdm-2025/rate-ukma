@@ -1,22 +1,18 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, MessageSquareText } from "lucide-react";
 
-import {
-	getDifficultyTone,
-	getSemesterDisplay,
-	getUsefulnessTone,
-} from "@/features/courses/courseFormatting";
+import { getDifficultyTone, getUsefulnessTone } from "@/lib/score-tone";
+import { getSemesterDisplay } from "@/lib/semester-term";
 import { formatRelativeTime } from "@/features/notifications/notificationFormatting";
 import { cn } from "@/lib/utils";
-import type { FeedReviewItem as FeedReviewItemType } from "../feedTypes";
+import type { FeedReviewItem as FeedReviewItemData } from "@/lib/api/generated";
 import { FeedCard } from "./FeedCard";
 
 interface FeedReviewItemProps {
-	readonly item: FeedReviewItemType;
+	readonly item: FeedReviewItemData;
 	readonly variant?: "card" | "banner";
 }
 
-/** Ties render nothing; the epsilon keeps float noise from reading as a difference. */
 const TIE_EPSILON = 0.05;
 
 function ComparisonArrow({
@@ -27,7 +23,9 @@ function ComparisonArrow({
 	readonly average: number;
 }) {
 	const delta = score - average;
-	if (Math.abs(delta) < TIE_EPSILON) return null;
+	if (Math.abs(delta) < TIE_EPSILON) {
+		return null;
+	}
 
 	const Icon = delta > 0 ? ArrowUp : ArrowDown;
 	const label = `${delta > 0 ? "вище" : "нижче"} за середнє (${average.toFixed(1)})`;
@@ -40,21 +38,15 @@ function ComparisonArrow({
 	);
 }
 
-/**
- * A recent rating; anonymous in the feed. Scans as course → scores → text →
- * meta, mirroring the course page review cards (RatingStats + RatingComment).
- */
 export function FeedReviewItem({
 	item,
 	variant = "card",
 }: Readonly<FeedReviewItemProps>) {
-	const semesterLabel =
-		item.semesterYear != null && item.semesterTerm
-			? getSemesterDisplay(item.semesterYear, item.semesterTerm)
-			: undefined;
+	const semesterLabel = getSemesterDisplay(
+		item.semester_year,
+		item.semester_term,
+	);
 	const isBanner = variant === "banner";
-	// The strip tile has one text line: the review text wins it when there is
-	// one, and the scores drop to the meta line in place of the time.
 	const tileText = !isBanner && item.comment ? item.comment : undefined;
 	const scores = (
 		<p
@@ -75,7 +67,7 @@ export function FeedReviewItem({
 				</span>{" "}
 				<ComparisonArrow
 					score={item.difficulty}
-					average={item.courseAvgDifficulty}
+					average={item.course_avg_difficulty}
 				/>
 			</span>
 			<span className="flex items-center gap-1.5 whitespace-nowrap">
@@ -90,14 +82,14 @@ export function FeedReviewItem({
 				</span>{" "}
 				<ComparisonArrow
 					score={item.usefulness}
-					average={item.courseAvgUsefulness}
+					average={item.course_avg_usefulness}
 				/>
 			</span>
 		</p>
 	);
 	const meta = (
 		<div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-			<time className="truncate">{formatRelativeTime(item.createdAt)}</time>
+			<time className="truncate">{formatRelativeTime(item.occurred_at)}</time>
 			{semesterLabel && (
 				<span className="ml-auto shrink-0">{semesterLabel}</span>
 			)}
@@ -108,14 +100,13 @@ export function FeedReviewItem({
 		<FeedCard
 			variant={variant}
 			kind={{ label: "Відгук", icon: MessageSquareText, tone: "primary" }}
-			pinned={item.pinned}
 			title={
 				<Link
 					to="/courses/$courseId"
-					params={{ courseId: item.courseId }}
+					params={{ courseId: item.course_id }}
 					className="underline-offset-4 transition-colors hover:text-primary hover:underline"
 				>
-					{item.courseTitle}
+					{item.course_title}
 				</Link>
 			}
 			footer={tileText ? scores : meta}

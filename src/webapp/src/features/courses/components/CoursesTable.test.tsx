@@ -7,6 +7,7 @@ import { testIds } from "@/lib/test-ids";
 import {
 	createMockCourse,
 	createMockFilterOptions,
+	createMockSpecialityInline,
 } from "@/test-utils/factories";
 import { renderWithProviders } from "@/test-utils/render";
 import { CoursesTable } from "./CoursesTable";
@@ -18,7 +19,6 @@ import {
 	USEFULNESS_RANGE,
 } from "../courseFormatting";
 
-// Mock TanStack Router hooks
 const mockNavigate = vi.fn();
 vi.mock("@tanstack/react-router", async () => {
 	const actual = await vi.importActual("@tanstack/react-router");
@@ -45,7 +45,6 @@ vi.mock("@tanstack/react-router", async () => {
 	};
 });
 
-// Mock the filter options API hook
 vi.mock("@/lib/api/generated", async () => {
 	const actual = await vi.importActual("@/lib/api/generated");
 	return {
@@ -173,7 +172,7 @@ describe("Initial Rendering", () => {
 			/>,
 		);
 
-		// Assert — one primary action, not prose
+		// Assert
 		expect(
 			screen.getByText("За цими фільтрами дисциплін немає"),
 		).toBeInTheDocument();
@@ -503,11 +502,10 @@ describe("Course Display", () => {
 			createMockCourse({
 				title: "Test Course",
 				specialities: [
-					{
+					createMockSpecialityInline({
 						speciality_id: "spec-1",
 						speciality_title: "Інженерія програмного забезпечення",
-						type_kind: "COMPULSORY" as const,
-					},
+					}),
 				],
 			}),
 		];
@@ -543,7 +541,7 @@ describe("Accessibility", () => {
 	});
 
 	it("should include the group active count in the filter button name", () => {
-		// Arrange & Act — two terms count once, matching the panel header
+		// Arrange & Act
 		renderWithProviders(
 			<CoursesTable
 				{...defaultProps}
@@ -651,18 +649,19 @@ describe("Course Row Navigation", () => {
 		const courseId = "course-2";
 		const courseTitle = "Badges Course";
 
-		const specialities = Array.from({ length: 7 }, (_, i) => ({
-			speciality_id: `spec-${i + 1}`,
-			speciality_title: `Speciality ${i + 1}`,
-			faculty_name: "Факультет інформатики",
-			type_kind: "COMPULSORY" as const,
-		}));
+		const specialities = Array.from({ length: 7 }, (_, i) =>
+			createMockSpecialityInline({
+				speciality_id: `spec-${i + 1}`,
+				speciality_title: `Speciality ${i + 1}`,
+				faculty_name: "Факультет інформатики",
+			}),
+		);
 
 		const courses = [
 			createMockCourse({
 				id: courseId,
 				title: courseTitle,
-				specialities: specialities,
+				specialities,
 			}),
 		];
 

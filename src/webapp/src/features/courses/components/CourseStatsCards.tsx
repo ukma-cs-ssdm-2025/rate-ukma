@@ -2,18 +2,14 @@ import { useLayoutEffect, useRef } from "react";
 
 import { Card, CardContent } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { testIds } from "@/lib/test-ids";
-import { cn } from "@/lib/utils";
 import {
 	difficultyDescriptions,
 	usefulnessDescriptions,
-} from "../../ratings/definitions/ratingDefinitions";
-import {
-	DIFFICULTY_RANGE,
-	USEFULNESS_RANGE,
-	getDifficultyTone,
-	getUsefulnessTone,
-} from "../courseFormatting";
+} from "@/lib/score-descriptions";
+import { testIds } from "@/lib/test-ids";
+import { cn } from "@/lib/utils";
+import { DIFFICULTY_RANGE, USEFULNESS_RANGE } from "../courseFormatting";
+import { getDifficultyTone, getUsefulnessTone } from "@/lib/score-tone";
 
 const SCALE_STEPS = 5;
 const SCALE_KEYS = Array.from({ length: SCALE_STEPS }, (_, i) => `s-${i}`);
@@ -28,16 +24,26 @@ function getDescription(
 	value: number | null,
 	type: "difficulty" | "usefulness",
 ): string {
-	if (value == null) return "Недостатньо оцінок";
+	if (value == null) {
+		return "Недостатньо оцінок";
+	}
 
 	if (type === "difficulty") {
-		if (value < 2.5) return "Легше багатьох дисциплін";
-		if (value < 3.5) return "Стандартне навантаження";
+		if (value < 2.5) {
+			return "Легше багатьох дисциплін";
+		}
+		if (value < 3.5) {
+			return "Стандартне навантаження";
+		}
 		return "Потребує більше часу";
 	}
 
-	if (value < 2.5) return "Можна покращити";
-	if (value < 3.5) return "Знання застосовні";
+	if (value < 2.5) {
+		return "Можна покращити";
+	}
+	if (value < 3.5) {
+		return "Знання застосовні";
+	}
 	return "Дуже корисна дисципліна";
 }
 
@@ -45,33 +51,41 @@ function getDetailedDescription(
 	value: number | null,
 	type: "difficulty" | "usefulness",
 ): string {
-	if (value == null) return "Недостатньо даних";
-	const roundedValue = Math.round(value);
-	const descriptions =
-		type === "difficulty" ? difficultyDescriptions : usefulnessDescriptions;
-	return descriptions[roundedValue as keyof typeof descriptions] || "";
+	if (value == null) {
+		return "Недостатньо даних";
+	}
+	const descriptions = Object.values(
+		type === "difficulty" ? difficultyDescriptions : usefulnessDescriptions,
+	);
+	return descriptions[Math.round(value) - 1] ?? "";
 }
 
 function getBarColor(
 	type: "difficulty" | "usefulness",
 	value: number | null,
 ): string {
-	if (value == null) return "bg-muted-foreground/20";
+	if (value == null) {
+		return "bg-muted-foreground/20";
+	}
 
 	if (type === "difficulty") {
-		if (value >= 4) return "bg-destructive";
-		if (value >= 3) return "bg-chart-5";
+		if (value >= 4) {
+			return "bg-destructive";
+		}
+		if (value >= 3) {
+			return "bg-chart-5";
+		}
 		return "bg-primary";
 	}
-	if (value >= 4) return "bg-primary";
-	if (value >= 3) return "bg-chart-2";
+	if (value >= 4) {
+		return "bg-primary";
+	}
+	if (value >= 3) {
+		return "bg-chart-2";
+	}
 	return "bg-muted-foreground";
 }
 
-/**
- * Fractional scale bar: for 3.4/5, segments 1-3 are fully filled,
- * segment 4 is 40% filled, segment 5 is empty.
- */
 function ScaleBar({
 	value,
 	accent,
@@ -113,14 +127,14 @@ function ScaleBar({
 
 const REVEAL_MS = 700;
 
-// On arrival the score counts up from zero while the bar fills left to right.
-// It runs before paint, so the final value never flashes first.
 function useScoreReveal(value: number | null) {
 	const ref = useRef<HTMLDivElement>(null);
 	useLayoutEffect(() => {
 		const root = ref.current;
 		const text = root?.querySelector("[data-score]")?.firstChild;
-		if (!root || !text || value == null) return;
+		if (!root || !text || value == null) {
+			return;
+		}
 		if (
 			!globalThis.matchMedia?.("(prefers-reduced-motion: no-preference)")
 				.matches
@@ -142,7 +156,9 @@ function useScoreReveal(value: number | null) {
 		const tick = (now: number) => {
 			const progress = Math.min(1, (now - start) / REVEAL_MS);
 			text.nodeValue = (value * (1 - (1 - progress) ** 3)).toFixed(1);
-			if (progress < 1) frame = requestAnimationFrame(tick);
+			if (progress < 1) {
+				frame = requestAnimationFrame(tick);
+			}
 		};
 		text.nodeValue = (0).toFixed(1);
 		frame = requestAnimationFrame(tick);
@@ -205,7 +221,6 @@ export function CourseStatsHero({
 	usefulness,
 	ratingsCount,
 }: Readonly<CourseStatsHeroProps>) {
-	// Only scores in the valid range are meaningful; treat the rest as missing
 	const diff =
 		difficulty != null &&
 		difficulty >= DIFFICULTY_RANGE[0] &&

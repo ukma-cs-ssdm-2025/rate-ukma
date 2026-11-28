@@ -1,6 +1,6 @@
 import { LogOut } from "lucide-react";
 
-import type { AuthUser } from "@/lib/auth";
+import type { AuthUser } from "@/lib/auth/AuthContext";
 import { testIds } from "@/lib/test-ids";
 import { UserAvatar } from "../UserAvatar";
 import { Button } from "../ui/Button";
@@ -68,7 +68,7 @@ export function UserMenu({ user, logout }: Readonly<UserMenuProps>) {
 					className="cursor-pointer text-destructive"
 					onSelect={(event) => {
 						event.preventDefault();
-						logout();
+						void logout();
 					}}
 					data-testid={testIds.header.logoutButton}
 				>

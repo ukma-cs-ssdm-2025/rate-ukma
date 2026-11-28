@@ -5,12 +5,16 @@ import {
 	Department,
 	Faculty,
 	Offering,
+	OfferingTeachers,
 	type PageOf,
 	type PageRequest,
 	Programme,
 	ReviewCase,
+	type ReviewCasePageOf,
+	type ReviewCaseRequest,
 	Term,
 	toPage,
+	type YearPageRequest,
 } from "./lists.ts";
 
 const Request = Schema.Struct({ after: Schema.Int, limit: Schema.Int });
@@ -40,7 +44,14 @@ export class ListReader extends Context.Service<
 		programmes: Read<typeof Programme>;
 		courses: Read<typeof Course>;
 		offerings: Read<typeof Offering>;
-		reviewCases: Read<typeof ReviewCase>;
+		/** Each offering's linked teachers, of one academic year or all. */
+		offeringTeachers: (
+			request: YearPageRequest,
+		) => Effect.Effect<PageOf<typeof OfferingTeachers.Type>>;
+		/** Cases of one status and kind, or all, with how many match. */
+		reviewCases: (
+			request: ReviewCaseRequest,
+		) => Effect.Effect<ReviewCasePageOf>;
 	}
 >()("ukma-data/lists/ListReader") {
 	static readonly layer = Layer.effect(
@@ -56,6 +67,15 @@ export class ListReader extends Context.Service<
 					WHERE status = 'succeeded' AND source_part LIKE 'saz-courses:%'
 				`,
 			});
+
+			const countCases = (matching: Statement.Fragment) =>
+				SqlSchema.findOne({
+					Request: Schema.Void,
+					Result: Schema.Struct({ total: Schema.Int }),
+					execute: () => sql`
+						SELECT count(*)::int AS total FROM review_cases WHERE ${matching}
+					`,
+				})();
 
 			const reader = <A extends { readonly changeNo: number }>(
 				item: Schema.Decoder<A>,
@@ -161,17 +181,54 @@ export class ListReader extends Context.Service<
 						WHERE o.change_no > ${after} ORDER BY o.change_no LIMIT ${rows}
 					`,
 				),
-				reviewCases: reader(
-					ReviewCase.pipe(numbered),
-					(after, rows) => sql`
-						SELECT id, kind, subject_id AS "subjectId", candidates,
-							safe_answer AS "safeAnswer", status,
-							'run_' || run_id AS "runId", decision_id AS "decisionId",
-							opened_at AS "openedAt", change_no AS "changeNo"
-						FROM review_cases
-						WHERE change_no > ${after} ORDER BY change_no LIMIT ${rows}
-					`,
-				),
+				offeringTeachers: ({ year, ...request }) =>
+					reader(
+						OfferingTeachers.pipe(numbered),
+						(after, rows) => sql`
+							SELECT o.id, o.saz_code AS "sazCode",
+								o.academic_year AS "academicYear",
+								coalesce(i.instructors, '[]') AS instructors,
+								o.change_no AS "changeNo", o.removed_at AS "removedAt"
+							FROM offerings o
+							LEFT JOIN LATERAL (
+								SELECT jsonb_agg(jsonb_build_object(
+									'id', ins.id, 'lastName', ins.last_name,
+									'firstName', ins.first_name, 'middleName', ins.middle_name,
+									'email', ins.email, 'role', lower(oi.role)
+								) ORDER BY ins.last_name, ins.first_name, ins.id) AS instructors
+								FROM offering_instructors oi
+								JOIN instructors ins ON ins.id = oi.instructor_id
+								WHERE oi.offering_id = o.id
+							) i ON true
+							WHERE o.change_no > ${after}
+								${year === 0 ? sql`` : sql`AND o.academic_year = ${year}`}
+							ORDER BY o.change_no LIMIT ${rows}
+						`,
+					)(request),
+				reviewCases: ({ status, kind, ...request }) => {
+					const matching = sql.and([
+						sql`change_no > ${request.after}`,
+						...(status === undefined ? [] : [sql`status = ${status}`]),
+						...(kind === undefined ? [] : [sql`kind = ${kind}`]),
+					]);
+
+					const page = reader(
+						ReviewCase.pipe(numbered),
+						(_after, rows) => sql`
+							SELECT id, kind, subject_id AS "subjectId", candidates,
+								safe_answer AS "safeAnswer", status,
+								'run_' || run_id AS "runId", decision_id AS "decisionId",
+								opened_at AS "openedAt", change_no AS "changeNo"
+							FROM review_cases
+							WHERE ${matching} ORDER BY change_no LIMIT ${rows}
+						`,
+					)(request);
+
+					return Effect.all([page, countCases(matching)]).pipe(
+						Effect.map(([rows, { total }]) => ({ ...rows, total })),
+						Effect.orDie,
+					);
+				},
 			});
 		}),
 	);

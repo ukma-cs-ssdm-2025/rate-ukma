@@ -5,17 +5,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FeatureFlagsProvider } from "./FeatureFlagsContext";
 import {
-	type FeatureFlagName,
 	useFeatureFlag,
 	useFeatureFlags,
 	useFeatureFlagState,
 } from "./useFeatureFlag";
+import type { FeatureFlagName } from "./useFeatureFlag";
 
 const FLAGS_QUERY_KEY = ["/api/v1/flags/"];
 const mockUseFlagsList = vi.fn();
-// Fixture names, cast so the test does not depend on the live allowlist.
-const FE_EXAMPLE = "fe_example" as FeatureFlagName;
-const FE_MISSING = "fe_missing" as FeatureFlagName;
+const FE_EXAMPLE: FeatureFlagName = "fe_feed";
+const FE_MISSING: FeatureFlagName = "fe_rate_flow";
 
 const { authState } = vi.hoisted(() => ({
 	authState: {
@@ -31,7 +30,7 @@ vi.mock("../api/generated", () => ({
 	getFlagsListQueryKey: () => [...FLAGS_QUERY_KEY],
 }));
 
-vi.mock("@/lib/auth", () => ({
+vi.mock("@/lib/auth/useAuth", () => ({
 	useAuth: () => authState.current,
 }));
 
@@ -47,7 +46,6 @@ function lastQueryKey() {
 describe("feature flags", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		localStorage.clear(); // drop any ff:overrides leaked from other tests
 		authState.current = { status: "unauthenticated", user: null };
 		mockUseFlagsList.mockReturnValue({
 			data: { flags: { [FE_EXAMPLE]: true } },

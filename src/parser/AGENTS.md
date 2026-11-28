@@ -6,20 +6,24 @@ UKMA Data collects NaUKMA data from САЗ and smart.ukma on a schedule and serv
 
 - Node 24 runs `src/*.ts` directly by type stripping, so dev needs no build: `pnpm api`, `pnpm worker`, `pnpm migrate`, `pnpm reparse`, `pnpm crawl-smart`, `pnpm create-key`, `pnpm revoke-key`, `pnpm list-keys`.
 - Docker: `docker compose --profile dev` in `src` starts `parser-api` and `parser-worker`; before the worker, `parser-db-init` creates the `ukma_data` database and role on `parser-db` and `parser-migrate` applies migrations. `parser-db` is the parser's own Postgres 18 with its own volume, on `127.0.0.1:${PARSER_POSTGRES_PORT:-5433}`, as live runs; the Django app keeps `db-rateukma` on Postgres 15.
-- Settings: `DATABASE_URL` (every command), `PORT` (api, default 8080), `CORPORATE_EMAIL` and `CORPORATE_PASSWORD` (the university account, for the worker's САЗ crawl and `crawl-smart`), `SAZ_REQUEST_GAP` and `SMART_REQUEST_GAP` (default 1 second), `SAZ_REQUEST_TIMEOUT` and `SMART_REQUEST_TIMEOUT` (default 30 seconds, covering the response body), `CRAWL_INTERVAL` (from the start of one САЗ crawl to the start of the next, default 24 hours, at least 1 hour; the api reads it too, for the next crawl in `/v1/stats`) and `REMOVAL_THRESHOLD` (the share of a year's offerings one run may remove before the removals are held, default 0.05).
+- Settings: `DATABASE_URL` (every command), `PORT` (api, default 8080), `CORPORATE_EMAIL` and `CORPORATE_PASSWORD` (the university account, for the worker's САЗ crawl and `crawl-smart`), `SAZ_REQUEST_GAP` and `SMART_REQUEST_GAP` (default 1 second), `SAZ_REQUEST_TIMEOUT` and `SMART_REQUEST_TIMEOUT` (default 30 seconds, covering the response body), `CRAWL_INTERVAL` (from the start of one САЗ crawl to the start of the next, default 24 hours, at least 1 hour; the api reads it too, for the next crawl in `/v1/stats`), `OTEL_EXPORTER_OTLP_ENDPOINT` (api and worker, and the `reparse`, `crawl-smart` and key commands as `parser-cli`: export spans over OTLP/HTTP; unset, nothing leaves the process) and `REMOVAL_THRESHOLD` (the share of a year's offerings one run may remove before the removals are held, default 0.05).
 
 ## Layout
 
 - `src/main.ts`: the `api`, `worker`, `migrate`, `reparse` and `crawl-smart` commands. `reparse` rebuilds the parsed tables from stored snapshots and sends nothing to САЗ; `crawl-smart` stores the smart.ukma lists once.
 - `src/keys/`: API keys, their scopes, and the `create-key`, `revoke-key` and `list-keys` commands. `src/audit/Audit.ts` writes the audit log.
+- `src/students/commands.ts` and `src/courses/commands.ts`: the `cases list|show|decide` and `courses merge|unmerge` commands, on the services the review endpoints use. A write command is a dry run unless `--yes`: `ChangeLog.rehearse` runs the same write and rolls it back, and the command prints what it would change. Its audit row has no key, as for every command-line action.
 - `src/api/Api.ts` is the endpoint definition; `src/api/http.ts` holds the handlers and the server layer; `src/api/auth.ts` checks the key and scopes and writes one audit row per request whose key exists, a refused one with its reason.
+- A permission is a route's `RequiredScopes` (every listed scope) or `RequiredAnyScopes` (any one of them, e.g. `review:read` or `review:decide` to read cases); handlers never branch on the caller's scopes. Data a scope guards gets its own route.
+- `src/cli/output.ts`: shared output helpers for the command-line commands (one-line errors, relative times).
 - `src/lists/`: the read side of every list: wire schemas in camelCase, the `?after=&limit=` page and the SQL that reads it in change-number order.
 - `src/stats/`: the totals behind `/v1/stats`, counts only, never rows.
 - `docs/parser-service/openapi.json` is generated from `Api.ts` by `pnpm openapi`; `src/api/openapi.test.ts` fails when the committed file is stale.
-- `src/worker/`: the background loop (`crawlLoop.ts`), every `CRAWL_INTERVAL`: crawl (the two latest years and the older year crawled longest ago, `yearsToCrawl`), parse offerings and group them into courses (`src/courses/`), parse students (`src/students/`), then removals (`src/offerings/removals.ts`).
+- `src/worker/`: the background loop (`crawlLoop.ts`), every `CRAWL_INTERVAL`: crawl (the two latest years and the older year crawled longest ago, `yearsToCrawl`), parse offerings and group them into courses (`src/courses/`), parse students (`src/students/`), then removals (`src/offerings/removals.ts`). Beside it, once a day from the start of the last smart.ukma run, the same loop runs `crawl-smart` and parses the stored lists into `instructors` and `smart_disciplines` (`src/smart/parse.ts`), which `reparse` rebuilds too, then links teachers to САЗ offerings (`src/smart/matching.ts`, `offering_instructors`).
 - `src/changes/ChangeLog.ts`: the writers' turn, change numbers and the `changes` trail.
 - `src/microsoft/`: the cookie session and Microsoft password sign-in both clients use.
 - `src/smart/`: the smart.ukma client and its crawl. The sign-in redirect chain ends on `/get-user?accessToken=…&refreshToken=…`, read from the `Location` header and never requested so no span or log holds the tokens; the API on `smart.ukma.edu.ua` takes `Authorization: Bearer`, the access token lives 5 minutes, longer than a crawl of the four lists, and a held token that gets a 401 or 403 makes the client sign in again once.
+- `src/telemetry/telemetry.ts`: the OTLP trace export, server span names by route template, and the tracer wrapper that keeps URL paths and queries out of span attributes, events and exceptions; exports time out after 10 seconds, reply included.
 - `src/db/database.ts`: the Postgres layer and the migration list; migrations live in `src/db/migrations/`.
 
 ## Rules
@@ -28,11 +32,12 @@ UKMA Data collects NaUKMA data from САЗ and smart.ukma on a schedule and serv
 - A new migration is added by hand to the `migrations` record in `src/db/database.ts`; `database.test.ts` checks that its keys are `NNNN_name`, unique by number and in order. Its number only grows: an id at or below the highest applied one is skipped silently.
 - The image ships one esbuild bundle (`dist/main.js`), so no code reads files or folders under `src` at runtime.
 - `/health` stays keyless and unlogged; Kubernetes probes call it every few seconds.
-- Every other endpoint sits in a group with `.middleware(ApiKeyAuth)` and is annotated with `RequiredScopes`; without the annotation it refuses every key. A list handler calls `Caller.countRows`, so the audit row has the count and never the values.
+- Every other endpoint sits in a group with `.middleware(ApiKeyAuth)` and is annotated with `RequiredScopes` or `RequiredAnyScopes`; without one it refuses every key. A list handler calls `Caller.countRows`, so the audit row has the count and never the values.
 - A list endpoint takes `PageQuery` and returns `Page(item)`: rows above `after` ordered by `change_no`, removed rows included, so readers apply removals. Never page by time or offset (spec rule 5).
 - A write endpoint (start a run, decide a case) records its audit row inside its own transaction, so a failed audit write cannot leave work done behind a 500.
 - A token is a `Redacted` value everywhere but the one `create-key` print; never log it.
-- The container contract (one image, commands `api`/`worker`/`migrate`/`reparse`/`crawl-smart`/`create-key`/`revoke-key`/`list-keys`, `DATABASE_URL`, `PORT`, the university account, `/health`) is shared with infra. A change to it updates `deployment-infrastructure.md` in the same PR.
+- The container contract (one image, commands `api`/`worker`/`migrate`/`reparse`/`crawl-smart`/`create-key`/`revoke-key`/`list-keys`/`cases`/`courses`, `DATABASE_URL`, `PORT`, the university account, `/health`) is shared with infra. A change to it updates `deployment-infrastructure.md` in the same PR.
+- Review cases are decided from the console, not from Rate UKMA's /data page, which only counts them: [docs/runbooks/catalog-sync-console.md](../../docs/runbooks/catalog-sync-console.md).
 
 ## Conventions
 
@@ -69,6 +74,7 @@ Tests:
 Logs and PRs:
 
 - Log annotation keys and fields are snake_case (`run_id`, `source_part`), the same as the columns, so one key finds a run across records. Log a report object under one key instead of spreading its fields.
+- Span names are `<Module>.<function>` (PascalCase module, then the camelCase name the code uses, equal to the variable for `const x = Effect.fn("Module.x")`), such as `Crawl.finishRun` or `MicrosoftSession.signIn`; server spans keep their route, as `GET /v1/courses/:id`. They are fixed strings; span attributes hold only ids, counts, routes, hosts and outcomes, never names, emails or full URLs. A named function that only returns `Effect.gen` is `Effect.fn("name")` (`Effect.fnUntraced` only in a `*Store.ts`, test file or `testing.ts` helper, whose SQL spans cover it; elsewhere it needs an `oxlint-disable-next-line` with a reason); the `require-named-effect-fn` lint rule enforces the names and this.
 - Errors and logs carry ids, keys and counts, never personal data. A `CoursePageError` has a short stable `reason` to group by and the page label in `detail`.
 - One feature per PR, about 400 changed lines of code at most, not counting tests, fixtures and generated files. Tests ship in the same PR. Split a larger change by layer, such as the pure parser before its persistence.
 

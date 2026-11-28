@@ -5,20 +5,23 @@ import { PageHeader } from "@/components/PageHeader";
 import { buttonVariants } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { cn } from "@/lib/utils";
+import { STAFF_ONLY } from "../ukmaDataErrors";
+import { Term } from "./Term";
 
 const TABS = [
 	{ to: "/data", label: "Огляд", exact: true },
 	{ to: "/data/cases", label: "Справи", exact: false },
+	{ to: "/data/sync", label: "Оновлення з САЗ", exact: false },
 ] as const;
 
 export function DataSectionHeader() {
 	return (
 		<div className="space-y-4">
-			<PageHeader
-				title="UKMA Data"
-				description="Синхронізація з САЗ і справи, які сервіс не вирішив сам"
-			/>
-			<nav aria-label="Розділи UKMA Data" className="flex gap-1 border-b">
+			<PageHeader title="Дані САЗ" />
+			<p className="text-sm text-muted-foreground">
+				Рішення можна ухвалювати тут або в <Term name="console" />.
+			</p>
+			<nav aria-label="Розділи даних САЗ" className="flex gap-1 border-b">
 				{TABS.map((tab) => (
 					<Link
 						key={tab.to}
@@ -42,8 +45,8 @@ export function StaffOnlyState() {
 	return (
 		<ErrorState
 			icon={ShieldAlert}
-			title="Розділ лише для суперкористувачів"
-			description="Попросіть адміністратора Rate UKMA, якщо вам потрібен доступ."
+			title={STAFF_ONLY.title}
+			description={STAFF_ONLY.description}
 		/>
 	);
 }

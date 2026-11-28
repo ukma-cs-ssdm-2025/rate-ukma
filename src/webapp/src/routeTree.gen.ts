@@ -16,12 +16,15 @@ import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as FeedRouteImport } from './routes/feed'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MyRatingsRouteImport } from './routes/my-ratings'
+import { Route as PlanRouteImport } from './routes/plan'
 import { Route as CoursesCourseIdRouteImport } from './routes/courses.$courseId'
 import { Route as DataIndexRouteImport } from './routes/data.index'
+import { Route as DataSyncRouteImport } from './routes/data.sync'
 import { Route as LoginIndexRouteImport } from './routes/login.index'
 import { Route as LoginFailedRouteImport } from './routes/login.failed'
 import { Route as DataCasesIndexRouteImport } from './routes/data.cases.index'
 import { Route as DataCasesCaseIdRouteImport } from './routes/data.cases.$caseId'
+import { Route as DataSyncPreviewRouteImport } from './routes/data.sync_.preview'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -58,6 +61,11 @@ const MyRatingsRoute = MyRatingsRouteImport.update({
   path: '/my-ratings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlanRoute = PlanRouteImport.update({
+  id: '/plan',
+  path: '/plan',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CoursesCourseIdRoute = CoursesCourseIdRouteImport.update({
   id: '/courses/$courseId',
   path: '/courses/$courseId',
@@ -66,6 +74,11 @@ const CoursesCourseIdRoute = CoursesCourseIdRouteImport.update({
 const DataIndexRoute = DataIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => DataRoute,
+} as any)
+const DataSyncRoute = DataSyncRouteImport.update({
+  id: '/sync',
+  path: '/sync',
   getParentRoute: () => DataRoute,
 } as any)
 const LoginIndexRoute = LoginIndexRouteImport.update({
@@ -88,6 +101,11 @@ const DataCasesCaseIdRoute = DataCasesCaseIdRouteImport.update({
   path: '/cases/$caseId',
   getParentRoute: () => DataRoute,
 } as any)
+const DataSyncPreviewRoute = DataSyncPreviewRouteImport.update({
+  id: '/sync_/preview',
+  path: '/sync/preview',
+  getParentRoute: () => DataRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -97,11 +115,14 @@ export interface FileRoutesByFullPath {
   '/feed': typeof FeedRoute
   '/login': typeof LoginRouteWithChildren
   '/my-ratings': typeof MyRatingsRoute
+  '/plan': typeof PlanRoute
   '/courses/$courseId': typeof CoursesCourseIdRoute
+  '/data/sync': typeof DataSyncRoute
   '/login/failed': typeof LoginFailedRoute
   '/data/': typeof DataIndexRoute
   '/login/': typeof LoginIndexRoute
   '/data/cases/$caseId': typeof DataCasesCaseIdRoute
+  '/data/sync/preview': typeof DataSyncPreviewRoute
   '/data/cases/': typeof DataCasesIndexRoute
 }
 export interface FileRoutesByTo {
@@ -110,11 +131,14 @@ export interface FileRoutesByTo {
   '/explore': typeof ExploreRoute
   '/feed': typeof FeedRoute
   '/my-ratings': typeof MyRatingsRoute
+  '/plan': typeof PlanRoute
   '/courses/$courseId': typeof CoursesCourseIdRoute
+  '/data/sync': typeof DataSyncRoute
   '/login/failed': typeof LoginFailedRoute
   '/data': typeof DataIndexRoute
   '/login': typeof LoginIndexRoute
   '/data/cases/$caseId': typeof DataCasesCaseIdRoute
+  '/data/sync/preview': typeof DataSyncPreviewRoute
   '/data/cases': typeof DataCasesIndexRoute
 }
 export interface FileRoutesById {
@@ -126,11 +150,14 @@ export interface FileRoutesById {
   '/feed': typeof FeedRoute
   '/login': typeof LoginRouteWithChildren
   '/my-ratings': typeof MyRatingsRoute
+  '/plan': typeof PlanRoute
   '/courses/$courseId': typeof CoursesCourseIdRoute
+  '/data/sync': typeof DataSyncRoute
   '/login/failed': typeof LoginFailedRoute
   '/data/': typeof DataIndexRoute
   '/login/': typeof LoginIndexRoute
   '/data/cases/$caseId': typeof DataCasesCaseIdRoute
+  '/data/sync_/preview': typeof DataSyncPreviewRoute
   '/data/cases/': typeof DataCasesIndexRoute
 }
 export interface FileRouteTypes {
@@ -143,11 +170,14 @@ export interface FileRouteTypes {
     | '/feed'
     | '/login'
     | '/my-ratings'
+    | '/plan'
     | '/courses/$courseId'
+    | '/data/sync'
     | '/login/failed'
     | '/data/'
     | '/login/'
     | '/data/cases/$caseId'
+    | '/data/sync/preview'
     | '/data/cases/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -156,11 +186,14 @@ export interface FileRouteTypes {
     | '/explore'
     | '/feed'
     | '/my-ratings'
+    | '/plan'
     | '/courses/$courseId'
+    | '/data/sync'
     | '/login/failed'
     | '/data'
     | '/login'
     | '/data/cases/$caseId'
+    | '/data/sync/preview'
     | '/data/cases'
   id:
     | '__root__'
@@ -171,11 +204,14 @@ export interface FileRouteTypes {
     | '/feed'
     | '/login'
     | '/my-ratings'
+    | '/plan'
     | '/courses/$courseId'
+    | '/data/sync'
     | '/login/failed'
     | '/data/'
     | '/login/'
     | '/data/cases/$caseId'
+    | '/data/sync_/preview'
     | '/data/cases/'
   fileRoutesById: FileRoutesById
 }
@@ -187,6 +223,7 @@ export interface RootRouteChildren {
   FeedRoute: typeof FeedRoute
   LoginRoute: typeof LoginRouteWithChildren
   MyRatingsRoute: typeof MyRatingsRoute
+  PlanRoute: typeof PlanRoute
   CoursesCourseIdRoute: typeof CoursesCourseIdRoute
 }
 
@@ -241,6 +278,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MyRatingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/plan': {
+      id: '/plan'
+      path: '/plan'
+      fullPath: '/plan'
+      preLoaderRoute: typeof PlanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/courses/$courseId': {
       id: '/courses/$courseId'
       path: '/courses/$courseId'
@@ -253,6 +297,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/data/'
       preLoaderRoute: typeof DataIndexRouteImport
+      parentRoute: typeof DataRoute
+    }
+    '/data/sync': {
+      id: '/data/sync'
+      path: '/sync'
+      fullPath: '/data/sync'
+      preLoaderRoute: typeof DataSyncRouteImport
       parentRoute: typeof DataRoute
     }
     '/login/': {
@@ -283,18 +334,29 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DataCasesCaseIdRouteImport
       parentRoute: typeof DataRoute
     }
+    '/data/sync_/preview': {
+      id: '/data/sync_/preview'
+      path: '/sync/preview'
+      fullPath: '/data/sync/preview'
+      preLoaderRoute: typeof DataSyncPreviewRouteImport
+      parentRoute: typeof DataRoute
+    }
   }
 }
 
 interface DataRouteChildren {
+  DataSyncRoute: typeof DataSyncRoute
   DataIndexRoute: typeof DataIndexRoute
   DataCasesCaseIdRoute: typeof DataCasesCaseIdRoute
+  DataSyncPreviewRoute: typeof DataSyncPreviewRoute
   DataCasesIndexRoute: typeof DataCasesIndexRoute
 }
 
 const DataRouteChildren: DataRouteChildren = {
+  DataSyncRoute: DataSyncRoute,
   DataIndexRoute: DataIndexRoute,
   DataCasesCaseIdRoute: DataCasesCaseIdRoute,
+  DataSyncPreviewRoute: DataSyncPreviewRoute,
   DataCasesIndexRoute: DataCasesIndexRoute,
 }
 
@@ -320,6 +382,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeedRoute: FeedRoute,
   LoginRoute: LoginRouteWithChildren,
   MyRatingsRoute: MyRatingsRoute,
+  PlanRoute: PlanRoute,
   CoursesCourseIdRoute: CoursesCourseIdRoute,
 }
 export const routeTree = rootRouteImport

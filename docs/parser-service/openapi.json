@@ -55,7 +55,9 @@
 												"type": "string",
 												"enum": [
 													"catalog:read",
-													"review:decide"
+													"review:read",
+													"review:decide",
+													"instructors:read"
 												]
 											}
 										},
@@ -540,6 +542,81 @@
 				"summary": "Totals per academic year, merged courses, open review cases and the crawl schedule"
 			}
 		},
+		"/v1/offerings/instructors": {
+			"get": {
+				"tags": [
+					"instructors"
+				],
+				"operationId": "instructors.offeringTeachers",
+				"parameters": [
+					{
+						"name": "after",
+						"in": "query",
+						"schema": {
+							"type": "string",
+							"description": "The change number saved after the last sync; 0 for all rows, default 0"
+						},
+						"required": false
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"schema": {
+							"type": "string",
+							"description": "Rows per page, 1 to 1000, default 500"
+						},
+						"required": false
+					},
+					{
+						"name": "year",
+						"in": "query",
+						"schema": {
+							"type": "string",
+							"description": "The academic year's first calendar year, as 2031 for 2031-32; 0 for every year, default 0"
+						},
+						"required": false
+					}
+				],
+				"security": [
+					{
+						"bearer": []
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OfferingTeachersPage",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/OfferingTeachersPage"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Unauthorized",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Forbidden",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/effect_HttpApiError_ForbiddenEncoded"
+								}
+							}
+						}
+					}
+				},
+				"summary": "Each offering's smart.ukma teachers with their emails and roles"
+			}
+		},
 		"/v1/review-cases": {
 			"get": {
 				"tags": [
@@ -562,6 +639,35 @@
 						"schema": {
 							"type": "string",
 							"description": "Rows per page, 1 to 1000, default 500"
+						},
+						"required": false
+					},
+					{
+						"name": "status",
+						"in": "query",
+						"schema": {
+							"type": "string",
+							"enum": [
+								"open",
+								"decided",
+								"obsolete"
+							],
+							"description": "Only cases with this status"
+						},
+						"required": false
+					},
+					{
+						"name": "kind",
+						"in": "query",
+						"schema": {
+							"type": "string",
+							"enum": [
+								"course_match",
+								"instructor_match",
+								"student_match",
+								"removals_held"
+							],
+							"description": "Only cases of this kind"
 						},
 						"required": false
 					}
@@ -603,7 +709,175 @@
 						}
 					}
 				},
-				"summary": "Review cases with their safe answers"
+				"summary": "Review cases with their safe answers, optionally of one status and kind, with how many match"
+			}
+		},
+		"/v1/review-cases/{id}": {
+			"get": {
+				"tags": [
+					"review"
+				],
+				"operationId": "review.studentCase",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"schema": {
+							"type": "string"
+						},
+						"required": true
+					}
+				],
+				"security": [
+					{
+						"bearer": []
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "StudentCase",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/StudentCase"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Unauthorized",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Forbidden",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/effect_HttpApiError_ForbiddenEncoded"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "ReviewCaseNotFound",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ReviewCaseNotFoundEncoded"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "ReviewCaseRefused",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ReviewCaseRefusedEncoded"
+								}
+							}
+						}
+					}
+				},
+				"summary": "A `student_match` case with each person's name, programme, study year and status"
+			}
+		},
+		"/v1/review-cases/{id}/decide": {
+			"post": {
+				"tags": [
+					"review"
+				],
+				"operationId": "review.decideCase",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"schema": {
+							"type": "string"
+						},
+						"required": true
+					}
+				],
+				"security": [
+					{
+						"bearer": []
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "<No Content>"
+					},
+					"401": {
+						"description": "Unauthorized",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Forbidden",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/effect_HttpApiError_ForbiddenEncoded"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "ReviewCaseNotFound",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ReviewCaseNotFoundEncoded"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "ReviewCaseRefused",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ReviewCaseRefusedEncoded"
+								}
+							}
+						}
+					}
+				},
+				"summary": "Close an open `student_match` case: the record is the student it joined",
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"decision": {
+										"type": "string",
+										"enum": [
+											"same_person"
+										],
+										"description": "The record is the student it joined; the only decision for now"
+									}
+								},
+								"required": [
+									"decision"
+								],
+								"additionalProperties": false
+							}
+						}
+					},
+					"required": true
+				}
 			}
 		},
 		"/v1/courses/{id}/merge": {
@@ -841,6 +1115,243 @@
 				],
 				"additionalProperties": false
 			},
+			"ReviewCaseRefusedEncoded": {
+				"type": "object",
+				"properties": {
+					"_tag": {
+						"type": "string",
+						"enum": [
+							"ReviewCaseRefused"
+						]
+					},
+					"reason": {
+						"type": "string",
+						"enum": [
+							"not_student_match",
+							"not_open"
+						]
+					}
+				},
+				"required": [
+					"_tag",
+					"reason"
+				],
+				"additionalProperties": false
+			},
+			"ReviewCaseNotFoundEncoded": {
+				"type": "object",
+				"properties": {
+					"_tag": {
+						"type": "string",
+						"enum": [
+							"ReviewCaseNotFound"
+						]
+					},
+					"caseId": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"_tag",
+					"caseId"
+				],
+				"additionalProperties": false
+			},
+			"StudentCase": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"kind": {
+						"type": "string",
+						"enum": [
+							"student_match"
+						]
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"open",
+							"decided",
+							"obsolete"
+						]
+					},
+					"openedAt": {
+						"type": "string"
+					},
+					"record": {
+						"$ref": "#/components/schemas/CasePerson"
+					},
+					"joinedStudentId": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "The student the record joined: the safe answer"
+					},
+					"candidates": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/CasePerson_1"
+						},
+						"description": "Each matching student, from their newest other programme record"
+					}
+				},
+				"required": [
+					"id",
+					"kind",
+					"status",
+					"openedAt",
+					"record",
+					"joinedStudentId",
+					"candidates"
+				],
+				"additionalProperties": false
+			},
+			"CasePerson_1": {
+				"type": "object",
+				"properties": {
+					"studentId": {
+						"type": "string"
+					},
+					"recordId": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "The programme record the details come from"
+					},
+					"firstName": {
+						"type": "string"
+					},
+					"lastName": {
+						"type": "string"
+					},
+					"programme": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"studyYear": {
+						"anyOf": [
+							{
+								"type": "integer"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"status": {
+						"anyOf": [
+							{
+								"type": "string",
+								"enum": [
+									"active",
+									"inactive"
+								]
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": [
+					"studentId",
+					"recordId",
+					"firstName",
+					"lastName",
+					"programme",
+					"studyYear",
+					"status"
+				],
+				"additionalProperties": false
+			},
+			"CasePerson": {
+				"type": "object",
+				"properties": {
+					"studentId": {
+						"type": "string"
+					},
+					"recordId": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "The programme record the details come from"
+					},
+					"firstName": {
+						"type": "string"
+					},
+					"lastName": {
+						"type": "string"
+					},
+					"programme": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"studyYear": {
+						"anyOf": [
+							{
+								"type": "integer"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"status": {
+						"anyOf": [
+							{
+								"type": "string",
+								"enum": [
+									"active",
+									"inactive"
+								]
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": [
+					"studentId",
+					"recordId",
+					"firstName",
+					"lastName",
+					"programme",
+					"studyYear",
+					"status"
+				],
+				"additionalProperties": false,
+				"description": "The programme record that opened the case, as САЗ last listed it"
+			},
 			"ReviewCasePage": {
 				"type": "object",
 				"properties": {
@@ -867,13 +1378,18 @@
 							}
 						],
 						"description": "When САЗ was last read: the latest successful run finished"
+					},
+					"total": {
+						"type": "integer",
+						"description": "Cases numbered above `after` that match the filters, across every page"
 					}
 				},
 				"required": [
 					"items",
 					"cursor",
 					"hasMore",
-					"dataUpdatedAt"
+					"dataUpdatedAt",
+					"total"
 				],
 				"additionalProperties": false
 			},
@@ -947,6 +1463,136 @@
 					"decisionId",
 					"openedAt",
 					"changeNo"
+				],
+				"additionalProperties": false
+			},
+			"OfferingTeachersPage": {
+				"type": "object",
+				"properties": {
+					"items": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/OfferingTeachers"
+						}
+					},
+					"cursor": {
+						"type": "integer",
+						"description": "The last item's change number, or `after` when the page is empty"
+					},
+					"hasMore": {
+						"type": "boolean"
+					},
+					"dataUpdatedAt": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "When САЗ was last read: the latest successful run finished"
+					}
+				},
+				"required": [
+					"items",
+					"cursor",
+					"hasMore",
+					"dataUpdatedAt"
+				],
+				"additionalProperties": false
+			},
+			"OfferingTeachers": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"sazCode": {
+						"type": "string"
+					},
+					"academicYear": {
+						"type": "integer"
+					},
+					"instructors": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/OfferingInstructor"
+						}
+					},
+					"changeNo": {
+						"type": "integer"
+					},
+					"removedAt": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "Set when the row left its source; readers hide such rows"
+					}
+				},
+				"required": [
+					"id",
+					"sazCode",
+					"academicYear",
+					"instructors",
+					"changeNo",
+					"removedAt"
+				],
+				"additionalProperties": false
+			},
+			"OfferingInstructor": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"lastName": {
+						"type": "string"
+					},
+					"firstName": {
+						"type": "string"
+					},
+					"middleName": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"email": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"role": {
+						"type": "string",
+						"enum": [
+							"lecturer",
+							"practice_teacher",
+							"lecturer_and_practice_teacher"
+						]
+					}
+				},
+				"required": [
+					"id",
+					"lastName",
+					"firstName",
+					"middleName",
+					"email",
+					"role"
 				],
 				"additionalProperties": false
 			},
@@ -1931,8 +2577,12 @@
 			"description": "Reference lists, courses, offerings and their totals: `catalog:read`"
 		},
 		{
+			"name": "instructors",
+			"description": "Teachers linked to offerings, with emails: `instructors:read`"
+		},
+		{
 			"name": "review",
-			"description": "Review cases and course decisions: `review:decide`"
+			"description": "Review cases: `review:read` or `review:decide`; decisions: `review:decide`"
 		}
 	],
 	"servers": [

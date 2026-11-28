@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { testIds } from "@/lib/test-ids";
 import { getSearchParam } from "../shared/url-assertions";
@@ -6,28 +7,23 @@ import { getSearchParam } from "../shared/url-assertions";
 export class CoursesPage {
 	private readonly page: Page;
 
-	// Main
 	private readonly coursesTable: Locator;
 	private readonly courseTitleLinks: Locator;
 	private readonly searchInput: Locator;
 
-	// Sorting
 	private readonly difficultySortButton: Locator;
 	private readonly usefulnessSortButton: Locator;
 
-	// Filters
 	private readonly filtersDrawer: Locator;
 	private readonly filtersDrawerTrigger: Locator;
 	private readonly filtersDrawerCloseButton: Locator;
 	private readonly filtersResetButton: Locator;
 
-	// Pagination
 	private readonly paginationLabel: Locator;
 	private readonly paginationNextButton: Locator;
 	private readonly paginationPreviousButton: Locator;
 	private readonly paginationLastButton: Locator;
 
-	// Navigation
 	private readonly courseDetailsPagePattern: RegExp;
 
 	constructor(page: Page) {
@@ -280,8 +276,12 @@ export class CoursesPage {
 		}
 
 		const waitForLastPageResponse = this.page.waitForResponse((response) => {
-			if (response.request().method() !== "GET") return false;
-			if (!response.url().includes("/api/v1/courses/")) return false;
+			if (response.request().method() !== "GET") {
+				return false;
+			}
+			if (!response.url().includes("/api/v1/courses/")) {
+				return false;
+			}
 			try {
 				const url = new URL(response.url());
 				return url.searchParams.get("page") === String(totalPages);

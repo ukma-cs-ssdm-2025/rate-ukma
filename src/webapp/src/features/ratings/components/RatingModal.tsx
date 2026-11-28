@@ -10,20 +10,24 @@ import {
 	DialogTitle,
 } from "@/components/ui/Dialog";
 import { toast } from "@/components/ui/Toaster";
-import type { Instructor, RatingInstructor } from "@/lib/api/generated";
+import type {
+	Instructor,
+	RatingCreateRequest,
+	RatingInstructor,
+} from "@/lib/api/generated";
 import {
 	useCoursesRatingsCreate,
 	useCoursesRatingsPartialUpdate,
 } from "@/lib/api/generated";
-import { useAuth } from "@/lib/auth";
+import { useAuth } from "@/lib/auth/useAuth";
 import { testIds } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
-import { RatingForm, type RatingFormData } from "./RatingForm";
+import { RatingForm } from "./RatingForm";
+import type { RatingFormData } from "../ratingFormSchema";
 import { RatingContinuationContext } from "../RatingContinuationContext";
 import { useRatingFlowEnabled } from "../hooks/useRatingFlowEnabled";
 import { refreshRatingQueries } from "../refreshRatingQueries";
 
-// Module-level so the form isn't reset on every render.
 const ANONYMOUS_DEFAULTS: RatingFormData = {
 	difficulty: 0,
 	usefulness: 0,
@@ -71,7 +75,6 @@ export function RatingModal({
 	const flowEnabled = useRatingFlowEnabled();
 	const queryClient = useQueryClient();
 	const { user } = useAuth();
-	// Matches the backend byline, which is "last first".
 	const author = user
 		? {
 				name: [user.lastName, user.firstName].filter(Boolean).join(" "),
@@ -83,16 +86,17 @@ export function RatingModal({
 	const updateMutation = useCoursesRatingsPartialUpdate();
 
 	const handleSubmit = async (data: RatingFormData) => {
-		// A non-empty selection supersedes the legacy text; an empty one leaves it,
-		// rather than dropping the rating's only instructor.
-		const instructorPayload = {
-			instructor_ids: data.instructor_ids,
-			...(data.instructor_ids.length > 0 ? { instructor: "" } : {}),
-		};
+		const instructorPayload: Pick<
+			RatingCreateRequest,
+			"instructor" | "instructor_ids"
+		> = { instructor_ids: data.instructor_ids };
+		if (data.instructor_ids.length > 0) {
+			instructorPayload.instructor = "";
+		}
 		try {
 			if (isEditMode && existingRating?.id) {
 				await updateMutation.mutateAsync({
-					courseId: courseId,
+					courseId,
 					ratingId: existingRating.id,
 					data: {
 						difficulty: data.difficulty,
@@ -110,7 +114,7 @@ export function RatingModal({
 					return;
 				}
 				await createMutation.mutateAsync({
-					courseId: courseId,
+					courseId,
 					data: {
 						course_offering: offeringId,
 						difficulty: data.difficulty,
@@ -177,7 +181,6 @@ export function RatingModal({
 			<DialogContent
 				className={cn(
 					"group/rating-modal flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[500px]",
-					// Phones get the whole screen, rising as a sheet instead of zooming.
 					"max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0 max-sm:data-[state=closed]:slide-out-to-bottom max-sm:data-[state=closed]:zoom-out-100 max-sm:data-[state=open]:slide-in-from-bottom max-sm:data-[state=open]:zoom-in-100 motion-reduce:animate-none!",
 				)}
 				data-testid={testIds.rating.modal}
@@ -212,5 +215,3 @@ export function RatingModal({
 		</Dialog>
 	);
 }
-
-export type { RatingFormData } from "./RatingForm";

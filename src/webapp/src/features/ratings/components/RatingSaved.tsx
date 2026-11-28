@@ -6,7 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { DialogDescription, DialogTitle } from "@/components/ui/Dialog";
 import { Skeleton } from "@/components/ui/Skeleton";
-import type { RatingSuggestion } from "../hooks/useRatingSuggestions";
+import type { RatingSuggestion } from "@/lib/api/generated";
 import { RatingSuggestions } from "./RatingSuggestions";
 
 interface RatingSavedProps {
@@ -15,7 +15,6 @@ interface RatingSavedProps {
 	readonly isError: boolean;
 	readonly onSelect: (item: RatingSuggestion) => void;
 	readonly onClose: () => void;
-	/** Set when the rated course is not the page the user is on. */
 	readonly openCourse?: {
 		readonly courseId: string;
 		readonly name?: string;
@@ -24,8 +23,12 @@ interface RatingSavedProps {
 }
 
 function description({ suggestions, isLoading, isError }: RatingSavedProps) {
-	if (isLoading || suggestions.length > 0) return "Хочете оцінити ще одну?";
-	if (isError) return "Оцінку збережено.";
+	if (isLoading || suggestions.length > 0) {
+		return "Хочете оцінити ще одну?";
+	}
+	if (isError) {
+		return "Оцінку збережено.";
+	}
 	return "Ви вже оцінили все доступне.";
 }
 
@@ -55,15 +58,15 @@ function SavedCourse({
 				)}
 				aria-label={`Відкрити ${label}`}
 				onClick={(event) => {
-					// A new-tab click leaves this tab, and the thanks, where they are.
 					if (
 						event.button !== 0 ||
 						event.metaKey ||
 						event.ctrlKey ||
 						event.shiftKey ||
 						event.altKey
-					)
+					) {
 						return;
+					}
 					onOpen();
 				}}
 			>
@@ -85,7 +88,6 @@ export function RatingSaved(props: RatingSavedProps) {
 				)}
 			</div>
 			{props.openCourse && <SavedCourse {...props.openCourse} />}
-			{/* With the saved line above, the question opens its own block. */}
 			{(props.openCourse || hasNext) && (
 				<div className="space-y-3">
 					{props.openCourse && (

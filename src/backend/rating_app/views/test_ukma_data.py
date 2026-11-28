@@ -97,13 +97,16 @@ KEY = {
 }
 
 
-def _page(*items, has_more=False):
-    return {
+def _page(*items, has_more=False, total=None):
+    page = {
         "items": list(items),
         "cursor": items[-1]["changeNo"] if items else 0,
         "hasMore": has_more,
         "dataUpdatedAt": DATA_UPDATED_AT,
     }
+    if total is not None:
+        page["total"] = total
+    return page
 
 
 def _snake_keys(value):
@@ -213,6 +216,21 @@ def test_offerings_returns_snake_case_page_when_superuser(
 
 @pytest.mark.django_db
 @pytest.mark.integration
+def test_offerings_response_keys_are_snake_case_for_the_webapp(
+    superuser_client, ukma_data, offerings_url
+):
+    ukma_data.reply("/v1/offerings", _page(OFFERING))
+
+    body = superuser_client.get(offerings_url).json()
+
+    assert set(body) == {"items", "cursor", "has_more", "data_updated_at"}
+    assert set(body["items"][0]) == set(_snake_keys(OFFERING))
+    assert set(body["items"][0]["terms"][0]) == set(_snake_keys(OFFERING["terms"][0]))
+    assert set(body["items"][0]["programmes"][0]) == set(_snake_keys(OFFERING["programmes"][0]))
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
 @pytest.mark.parametrize(
     ("route", "upstream_path", "item", "field", "value"),
     [
@@ -233,7 +251,10 @@ def test_offerings_returns_snake_case_page_when_superuser(
 def test_list_returns_its_upstream_list_when_superuser(
     superuser_client, ukma_data, route, upstream_path, item, field, value
 ):
-    ukma_data.reply(upstream_path, _page(item))
+    ukma_data.reply(
+        upstream_path,
+        _page(item, total=1) if upstream_path == "/v1/review-cases" else _page(item),
+    )
 
     response = superuser_client.get(reverse(route))
 
@@ -312,6 +333,56 @@ def test_offerings_returns_400_when_page_param_invalid(
 
 @pytest.mark.django_db
 @pytest.mark.integration
+def test_review_cases_forwards_filters_and_returns_the_total(superuser_client, ukma_data):
+    ukma_data.reply("/v1/review-cases", _page(REVIEW_CASE, has_more=True, total=7))
+
+    response = superuser_client.get(
+        reverse("ukma-data-review-cases"),
+        {"status": "open", "kind": "course_match", "limit": 1},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 7
+    assert ukma_data.received[0]["query"] == {
+        "status": ["open"],
+        "kind": ["course_match"],
+        "limit": ["1"],
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_review_cases_sends_no_filter_when_none_is_given(superuser_client, ukma_data):
+    ukma_data.reply("/v1/review-cases", _page(REVIEW_CASE, total=1))
+
+    superuser_client.get(reverse("ukma-data-review-cases"))
+
+    assert ukma_data.received[0]["query"] == {}
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.parametrize(("param", "value"), [("status", "closed"), ("kind", "teacher")])
+def test_review_cases_returns_400_for_an_unknown_filter(superuser_client, ukma_data, param, value):
+    response = superuser_client.get(reverse("ukma-data-review-cases"), {param: value})
+
+    assert response.status_code == 400
+    assert list(response.json()["fields"]) == [param]
+    assert ukma_data.received == []
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_review_cases_returns_502_when_the_total_is_missing(superuser_client, ukma_data):
+    ukma_data.reply("/v1/review-cases", _page(REVIEW_CASE))
+
+    response = superuser_client.get(reverse("ukma-data-review-cases"))
+
+    assert response.status_code == 502
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
 def test_review_cases_returns_502_when_a_nested_number_is_not_finite(superuser_client, ukma_data):
     page = _page({**REVIEW_CASE, "safeAnswer": {"score": "OVERFLOW"}})
     body = json.dumps(page).replace('"OVERFLOW"', "1e400")
@@ -369,6 +440,21 @@ def test_offerings_returns_503_when_not_configured(
     assert response.status_code == 503
     assert "UKMA_DATA_URL and UKMA_DATA_API_KEY" in response.json()["detail"]
     assert ukma_data.received == []
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_review_cases_returns_403_when_upstream_refuses_the_key(superuser_client, ukma_data):
+    ukma_data.reply("/v1/review-cases", {"_tag": "Forbidden"}, status=403)
+
+    response = superuser_client.get(reverse("ukma-data-review-cases"))
+
+    assert response.status_code == 403
+    assert response.json() == {
+        "detail": "Ключ UKMA Data цього сервера не має доступу до цього розділу",
+        "status": 403,
+        "code": "ukma_data_forbidden",
+    }
 
 
 @pytest.mark.django_db

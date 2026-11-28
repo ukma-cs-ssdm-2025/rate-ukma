@@ -12,15 +12,23 @@ import {
 import { CourseDecisionRefused, CourseNotFound } from "../courses/decisions.ts";
 import { Scope } from "../keys/scopes.ts";
 import {
+	ReviewCaseNotFound,
+	ReviewCaseRefused,
+	StudentCase,
+} from "../students/cases.ts";
+import {
 	Course,
 	Department,
 	Faculty,
 	Offering,
+	OfferingTeachers,
 	Page,
 	PageQuery,
 	Programme,
-	ReviewCase,
+	ReviewCasePage,
+	ReviewCaseQuery,
 	Term,
+	YearPageQuery,
 } from "../lists/lists.ts";
 import { Stats } from "../stats/stats.ts";
 
@@ -37,11 +45,18 @@ export class Caller extends Context.Service<
 >()("ukma-data/api/Caller") {}
 
 /** The scopes an endpoint behind `ApiKeyAuth` needs, all of them. An endpoint
- *  without this annotation refuses every key. */
+ *  with neither this annotation nor `RequiredAnyScopes` refuses every key. */
 export class RequiredScopes extends Context.Service<
 	RequiredScopes,
 	ReadonlyArray<Scope>
 >()("ukma-data/api/RequiredScopes") {}
+
+/** The scopes an endpoint behind `ApiKeyAuth` needs at least one of, as a
+ *  reader may hold either the read or the decide scope. */
+export class RequiredAnyScopes extends Context.Service<
+	RequiredAnyScopes,
+	ReadonlyArray<Scope>
+>()("ukma-data/api/RequiredAnyScopes") {}
 
 /** `Authorization: Bearer ukd_...`. An unknown, revoked or expired key or a
  *  wrong secret gets 401; a valid key without a required scope gets 403.
@@ -126,35 +141,87 @@ export class CatalogApi extends HttpApiGroup.make("catalog")
 	.middleware(ApiKeyAuth)
 	.prefix("/v1") {}
 
+export class InstructorApi extends HttpApiGroup.make("instructors")
+	.add(
+		HttpApiEndpoint.get("offeringTeachers", "/offerings/instructors", {
+			query: YearPageQuery,
+			success: Page(OfferingTeachers, "OfferingTeachersPage"),
+		}).annotate(
+			OpenApi.Summary,
+			"Each offering's smart.ukma teachers with their emails and roles",
+		),
+	)
+	.annotate(
+		OpenApi.Description,
+		"Teachers linked to offerings, with emails: `instructors:read`",
+	)
+	.annotateEndpoints(RequiredScopes, ["instructors:read"])
+	.middleware(ApiKeyAuth)
+	.prefix("/v1") {}
+
 export class ReviewApi extends HttpApiGroup.make("review")
 	.add(
 		HttpApiEndpoint.get("reviewCases", "/review-cases", {
-			query: PageQuery,
-			success: Page(ReviewCase, "ReviewCasePage"),
-		}).annotate(OpenApi.Summary, "Review cases with their safe answers"),
+			query: ReviewCaseQuery,
+			success: ReviewCasePage,
+		})
+			.annotate(
+				OpenApi.Summary,
+				"Review cases with their safe answers, optionally of one status and kind, with how many match",
+			)
+			.annotate(RequiredAnyScopes, ["review:read", "review:decide"]),
+		HttpApiEndpoint.get("studentCase", "/review-cases/:id", {
+			params: { id: Schema.String },
+			success: StudentCase,
+			error: [ReviewCaseNotFound, ReviewCaseRefused],
+		})
+			.annotate(
+				OpenApi.Summary,
+				"A `student_match` case with each person's name, programme, study year and status",
+			)
+			.annotate(RequiredAnyScopes, ["review:read", "review:decide"]),
+		HttpApiEndpoint.post("decideCase", "/review-cases/:id/decide", {
+			params: { id: Schema.String },
+			payload: Schema.Struct({
+				decision: Schema.Literal("same_person").annotate({
+					description:
+						"The record is the student it joined; the only decision for now",
+				}),
+			}),
+			success: HttpApiSchema.NoContent,
+			error: [ReviewCaseNotFound, ReviewCaseRefused],
+		})
+			.annotate(
+				OpenApi.Summary,
+				"Close an open `student_match` case: the record is the student it joined",
+			)
+			.annotate(RequiredScopes, ["review:decide"]),
 		HttpApiEndpoint.post("mergeCourse", "/courses/:id/merge", {
 			params: { id: Schema.String },
 			payload: Schema.Struct({ into: Schema.String }),
 			success: HttpApiSchema.NoContent,
 			error: [CourseNotFound, CourseDecisionRefused],
-		}).annotate(
-			OpenApi.Summary,
-			"Merge a course into another of its level; the course rule keeps the decision",
-		),
+		})
+			.annotate(
+				OpenApi.Summary,
+				"Merge a course into another of its level; the course rule keeps the decision",
+			)
+			.annotate(RequiredScopes, ["review:decide"]),
 		HttpApiEndpoint.post("unmergeCourse", "/courses/:id/unmerge", {
 			params: { id: Schema.String },
 			success: HttpApiSchema.NoContent,
 			error: [CourseNotFound, CourseDecisionRefused],
-		}).annotate(
-			OpenApi.Summary,
-			"Undo a course's merge; it takes back the offerings of its title, department and level",
-		),
+		})
+			.annotate(
+				OpenApi.Summary,
+				"Undo a course's merge; it takes back the offerings of its title, department and level",
+			)
+			.annotate(RequiredScopes, ["review:decide"]),
 	)
 	.annotate(
 		OpenApi.Description,
-		"Review cases and course decisions: `review:decide`",
+		"Review cases: `review:read` or `review:decide`; decisions: `review:decide`",
 	)
-	.annotateEndpoints(RequiredScopes, ["review:decide"])
 	.middleware(ApiKeyAuth)
 	.prefix("/v1") {}
 
@@ -162,6 +229,7 @@ export class Api extends HttpApi.make("ukma-data")
 	.add(SystemApi)
 	.add(KeyApi)
 	.add(CatalogApi)
+	.add(InstructorApi)
 	.add(ReviewApi)
 	.annotateMerge(
 		OpenApi.annotations({

@@ -38,6 +38,20 @@ export interface PageRequest {
 	readonly limit: number;
 }
 
+/** `PageQuery` plus `?year=<first calendar year>`: one academic year's rows. */
+export const YearPageQuery = {
+	...PageQuery,
+	year: queryInt(
+		Schema.isGreaterThanOrEqualTo(0),
+		0,
+		"The academic year's first calendar year, as 2031 for 2031-32; 0 for every year",
+	),
+};
+
+export interface YearPageRequest extends PageRequest {
+	readonly year: number;
+}
+
 /** One page of a list in change-number order. A reader stores every page,
  *  then saves `cursor` once `hasMore` is false (spec rule 5). */
 export const Page = <S extends Schema.Top>(item: S, identifier: string) =>
@@ -137,8 +151,22 @@ const OfferingProgramme = Schema.Struct({
 	kind: Schema.Literals(["compulsory", "prof_oriented", "elective"]),
 }).annotate({ identifier: "OfferingProgramme" });
 
-/** One САЗ card. The card's teacher cell is left out: teacher data needs
- *  `instructors:read`. */
+/** A smart.ukma teacher the matching rule linked to an offering. */
+const OfferingInstructor = Schema.Struct({
+	id: Schema.String,
+	lastName: Schema.String,
+	firstName: Schema.String,
+	middleName: Schema.NullOr(Schema.String),
+	email: Schema.NullOr(Schema.String),
+	role: Schema.Literals([
+		"lecturer",
+		"practice_teacher",
+		"lecturer_and_practice_teacher",
+	]),
+}).annotate({ identifier: "OfferingInstructor" });
+
+/** One САЗ card. The card's teacher cell is left out; the smart.ukma
+ *  teachers linked to it are `OfferingTeachers`. */
 export const Offering = Schema.Struct({
 	id: Schema.String,
 	sazCode: Schema.String,
@@ -169,6 +197,17 @@ export const Offering = Schema.Struct({
 	removedAt,
 }).annotate({ identifier: "Offering" });
 
+/** An offering's smart.ukma teachers, linked by the matching rule. It takes
+ *  the offering's change number, which moves when its teachers change. */
+export const OfferingTeachers = Schema.Struct({
+	id: Schema.String,
+	sazCode: Schema.String,
+	academicYear: Schema.Int,
+	instructors: Schema.Array(OfferingInstructor),
+	changeNo,
+	removedAt,
+}).annotate({ identifier: "OfferingTeachers" });
+
 /** Offerings of one subject across years. */
 export const Course = Schema.Struct({
 	id: Schema.String,
@@ -189,20 +228,57 @@ export const Course = Schema.Struct({
 	removedAt,
 }).annotate({ identifier: "Course" });
 
+export const REVIEW_CASE_KINDS = [
+	"course_match",
+	"instructor_match",
+	"student_match",
+	"removals_held",
+] as const;
+
+export const REVIEW_CASE_STATUSES = ["open", "decided", "obsolete"] as const;
+
+const ReviewCaseKind = Schema.Literals(REVIEW_CASE_KINDS);
+
+const ReviewCaseStatus = Schema.Literals(REVIEW_CASE_STATUSES);
+
+/** `PageQuery` plus optional `?status=` and `?kind=`: only matching cases. */
+export const ReviewCaseQuery = {
+	...PageQuery,
+	status: Schema.optionalKey(
+		ReviewCaseStatus.annotate({ description: "Only cases with this status" }),
+	),
+	kind: Schema.optionalKey(
+		ReviewCaseKind.annotate({ description: "Only cases of this kind" }),
+	),
+};
+
+export interface ReviewCaseRequest extends PageRequest {
+	readonly status?: typeof ReviewCaseStatus.Type;
+	readonly kind?: typeof ReviewCaseKind.Type;
+}
+
 export const ReviewCase = Schema.Struct({
 	id: Schema.String,
-	kind: Schema.Literals([
-		"course_match",
-		"instructor_match",
-		"student_match",
-		"removals_held",
-	]),
+	kind: ReviewCaseKind,
 	subjectId: Schema.String,
 	candidates: Schema.Json.annotate({ description: "Ids only" }),
 	safeAnswer: Schema.Json.annotate({ description: "What was published" }),
-	status: Schema.Literals(["open", "decided", "obsolete"]),
+	status: ReviewCaseStatus,
 	runId: Schema.NullOr(Schema.String),
 	decisionId: Schema.NullOr(Schema.String),
 	openedAt: Schema.Date,
 	changeNo,
 }).annotate({ identifier: "ReviewCase" });
+
+/** A review-case page with the number of cases that match its filters. */
+export const ReviewCasePage = Schema.Struct({
+	...Page(ReviewCase, "ReviewCasePage").fields,
+	total: Schema.Int.annotate({
+		description:
+			"Cases numbered above `after` that match the filters, across every page",
+	}),
+}).annotate({ identifier: "ReviewCasePage" });
+
+export interface ReviewCasePageOf extends PageOf<typeof ReviewCase.Type> {
+	readonly total: number;
+}

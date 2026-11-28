@@ -1,14 +1,13 @@
 import { PenLine } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
-import { getSemesterDisplay } from "@/features/courses/courseFormatting";
+import { getSemesterDisplay } from "@/lib/semester-term";
 import { cn } from "@/lib/utils";
-import type { RatingSuggestion } from "../hooks/useRatingSuggestions";
+import type { RatingSuggestion } from "@/lib/api/generated";
 
 interface RatingSuggestionsProps {
 	readonly items: readonly RatingSuggestion[];
 	readonly onSelect: (item: RatingSuggestion) => void;
-	/** Tints the cards so a suggestion stands out on a busy page; the modal needs no help. */
 	readonly highlight?: boolean;
 	readonly className?: string;
 }

@@ -3,13 +3,13 @@ import { useEffect, useState } from "react";
 import { Menu } from "lucide-react";
 
 import { useTheme } from "@/components/ThemeProvider";
-import { NotificationBell } from "@/features/notifications/components/NotificationBell";
-import { useAuth } from "@/lib/auth";
+import { useAuth } from "@/lib/auth/useAuth";
 import { lockBodyScroll } from "@/lib/body-scroll-lock";
 import { testIds } from "@/lib/test-ids";
 import { HeaderNav } from "./HeaderNav";
+import { useHeaderNotifications } from "./HeaderNotificationsProvider";
 import { MobileMenu } from "./MobileMenu";
-import { navigationItems } from "./navigationData";
+import { useNavigationItems } from "./useNavigationItems";
 import { UserMenu } from "./UserMenu";
 import { Logo } from "../Logo";
 import { ModeToggle } from "../ModeToggle";
@@ -19,7 +19,9 @@ export default function Header() {
 	const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 	const { status, user, logout } = useAuth();
 	const { theme, setTheme } = useTheme();
+	const notifications = useHeaderNotifications();
 	const isAuthenticated = status === "authenticated";
+	const navigationItems = useNavigationItems();
 
 	useEffect(() => {
 		if (typeof document === "undefined") {
@@ -52,7 +54,7 @@ export default function Header() {
 	return (
 		<>
 			<header
-				className="border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60"
+				className="sticky top-0 z-40 border-b border-border/40 bg-background"
 				data-testid={testIds.header.root}
 			>
 				<div className="container mx-auto px-6 max-w-7xl flex h-16 items-center justify-between">
@@ -71,9 +73,9 @@ export default function Header() {
 							<ModeToggle />
 						</div>
 
-						{isAuthenticated && (
+						{isAuthenticated && notifications && (
 							<div className="hidden md:block">
-								<NotificationBell />
+								<notifications.Bell />
 							</div>
 						)}
 
