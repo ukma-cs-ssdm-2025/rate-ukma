@@ -59,7 +59,10 @@ REFUSAL_STATUS: dict[str, int] = {
     "no_proposed_changes": status.HTTP_422_UNPROCESSABLE_ENTITY,
 }
 
-INPUT_FIELDS = {"unknown preview token": "token", "client key conflict": "client_key"}
+INPUT_FIELDS: dict[decisions.SyncInputErrorCode, str] = {
+    "unknown_token": "token",
+    "client_key_conflict": "client_key",
+}
 
 
 @extend_schema(tags=["ukma-data"])

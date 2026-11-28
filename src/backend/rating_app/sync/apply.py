@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from functools import partial
 from time import monotonic
+from typing import Literal
 
 from django.contrib.auth.models import User
 from django.db import IntegrityError, connection, transaction
@@ -71,6 +72,7 @@ from rating_app.sync.handlers import (
     HandlerReport,
     handler_for,
 )
+from rating_app.sync.json_values import as_dict
 from rating_app.sync.kinds import KIND_BY_NAME, KIND_LISTS, NEVER_AUTO_KINDS
 from rating_app.sync.payloads import NewCoursePayload
 from rating_app.sync.policies import mode_for
@@ -98,10 +100,17 @@ _FACULTY_OR_DEPARTMENT_KINDS = frozenset(
 _IDENTITY_KINDS = frozenset({"new_course", "change_course"})
 
 
+SyncInputErrorCode = Literal[
+    "no_change_ids", "unknown_change_ids", "several_runs", "unknown_token", "client_key_conflict"
+]
+
+
 class SyncApplyInputError(ValueError):
     """The selection is empty, spans several runs, or reuses another key."""
 
-    def __init__(self, code: str) -> None:
+    code: SyncInputErrorCode
+
+    def __init__(self, code: SyncInputErrorCode) -> None:
         super().__init__(code)
         self.code = code
 
@@ -218,7 +227,7 @@ def approve(
             client_key=client_key, user=user, action=SyncApprovalAction.APPLY
         ).first()
         if existing is None:
-            raise SyncApplyInputError("client key conflict") from None
+            raise SyncApplyInputError("client_key_conflict") from None
         return existing
     with _source_lock(run.source) as held:
         if not held:
@@ -290,7 +299,7 @@ def reject(
             client_key=client_key, user=user, action=SyncApprovalAction.REJECT
         ).first()
         if existing is None:
-            raise SyncApplyInputError("client key conflict") from None
+            raise SyncApplyInputError("client_key_conflict") from None
         return existing
     with _source_lock(run.source) as held:
         if not held:
@@ -973,7 +982,7 @@ def _saz_code_taken(code: object) -> bool:
 
 def _move_target_lost(change: SyncChange, snapshot: RateUkmaSnapshot | None) -> bool:
     """A move applies only while its destination still carries the expected id."""
-    after = change.after if isinstance(change.after, dict) else {}
+    after = as_dict(change.after)
     target_id = after.get("to_course_id")
     expected = after.get("ukma_course_id")
     if not isinstance(target_id, str) or not isinstance(expected, str):
@@ -1352,7 +1361,7 @@ def selection_sha(change_ids: Iterable[int], excluded: Iterable[int] = ()) -> st
 def _selection_ids(change_ids: Iterable[int]) -> list[int]:
     ids = list(dict.fromkeys(change_ids))
     if not ids:
-        raise SyncApplyInputError("no change ids")
+        raise SyncApplyInputError("no_change_ids")
     return ids
 
 
@@ -1360,18 +1369,18 @@ def _selection_run(ids: list[int]) -> SyncRun:
     """Read only the selection's run, before the source lock is taken."""
     run_ids = set(SyncChange.objects.filter(pk__in=ids).values_list("run_id", flat=True))
     if not run_ids:
-        raise SyncApplyInputError("unknown change ids")
+        raise SyncApplyInputError("unknown_change_ids")
     if len(run_ids) != 1:
-        raise SyncApplyInputError("changes from several runs")
+        raise SyncApplyInputError("several_runs")
     return SyncRun.objects.get(pk=run_ids.pop())
 
 
 def _load_selection(ids: list[int]) -> list[SyncChange]:
     changes = list(SyncChange.objects.filter(pk__in=ids).select_related("run").order_by("pk"))
     if not changes:
-        raise SyncApplyInputError("unknown change ids")
+        raise SyncApplyInputError("unknown_change_ids")
     if len({change.run_id for change in changes}) != 1:
-        raise SyncApplyInputError("changes from several runs")
+        raise SyncApplyInputError("several_runs")
     return changes
 
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Iterable, Mapping
-from typing import Any, cast
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from django.utils import timezone
@@ -18,6 +18,7 @@ from rating_app.sync import fields as field_pairs
 from rating_app.sync.answers import ANSWERS_BY_KIND, MAPPING_KINDS
 from rating_app.sync.decisions import ChangeOutcome, DecisionResult
 from rating_app.sync.journal import JournalEntry
+from rating_app.sync.json_values import as_dict, as_list, as_text
 from rating_app.sync.questions import Question
 
 WIDTH = 100
@@ -185,57 +186,47 @@ def clip(text: str, width: int = VALUE_WIDTH) -> str:
     return text if len(text) <= width else text[: width - 1] + "…"
 
 
-def _dict(value: object) -> dict[str, Any]:
-    return cast(dict[str, Any], value) if isinstance(value, dict) else {}
-
-
-def _list(value: object) -> list[object]:
-    return cast(list[object], value) if isinstance(value, list) else []
-
-
-def _text(value: object) -> str | None:
-    return value if isinstance(value, str) and value else None
-
-
 def change_title(change: SyncChange) -> str:
     """The name a person recognises: a teacher, a course title, a faculty name."""
-    after, before = _dict(change.after), _dict(change.before)
-    display = _dict(after.get("display")) or _dict(before.get("display"))
-    teacher = _text(_dict(display.get("teacher")).get("name"))
-    course = _text(_dict(display.get("course")).get("title"))
-    ukma = _text(_dict(display.get("ukma_course")).get("title"))
+    after, before = as_dict(change.after), as_dict(change.before)
+    display = as_dict(after.get("display")) or as_dict(before.get("display"))
+    teacher = as_text(as_dict(display.get("teacher")).get("name"))
+    course = as_text(as_dict(display.get("course")).get("title"))
+    ukma = as_text(as_dict(display.get("ukma_course")).get("title"))
     courses = [
-        title for row in _list(display.get("courses")) if (title := _text(_dict(row).get("title")))
+        title
+        for row in as_list(display.get("courses"))
+        if (title := as_text(as_dict(row).get("title")))
     ]
-    for candidate in (teacher, course, _text(display.get("name")), ukma):
+    for candidate in (teacher, course, as_text(display.get("name")), ukma):
         if candidate is not None:
             return candidate
     if courses:
         return courses[0] if len(courses) == 1 else f"{courses[0]} та ще {len(courses) - 1}"
     title = (
-        _text(before.get("title"))
-        or _text(before.get("name"))
-        or _text(after.get("title"))
-        or _text(after.get("name"))
+        as_text(before.get("title"))
+        or as_text(before.get("name"))
+        or as_text(after.get("title"))
+        or as_text(after.get("name"))
     )
     if title is not None:
         return title
-    code = _text(after.get("saz_code"))
+    code = as_text(after.get("saz_code"))
     return f"САЗ {code}" if code else change.key
 
 
 def saz_codes(change: SyncChange) -> list[str]:
-    after = _dict(change.after)
-    code = _text(after.get("saz_code"))
+    after = as_dict(change.after)
+    code = as_text(after.get("saz_code"))
     if code:
         return [code]
-    display = _dict(after.get("display"))
-    return [str(item) for item in _list(_dict(display.get("course")).get("saz_codes"))][:3]
+    display = as_dict(after.get("display"))
+    return [str(item) for item in as_list(as_dict(display.get("course")).get("saz_codes"))][:3]
 
 
 def field_rows(change: SyncChange) -> list[tuple[str, str, str]]:
     """Each field the change sets, old and new value, as the review screen pairs them."""
-    pairs = field_pairs.value_pairs(_dict(change.after), _dict(change.before))
+    pairs = field_pairs.value_pairs(as_dict(change.after), as_dict(change.before))
     return [pair for pair in pairs if pair[0] != field_pairs.OTHER_FIELD]
 
 
@@ -268,7 +259,7 @@ def change_lines(change: SyncChange, *, max_fields: int = 6, with_state: bool = 
     if change.state != SyncChangeState.PROPOSED:
         lines.append(f"    стан: {state_text(change.state, change.state_reason)}")
     elif change.waiting_on:
-        lines.append(f"    чекає на зміни {_ids(_list(change.waiting_on))}")
+        lines.append(f"    чекає на зміни {_ids(as_list(change.waiting_on))}")
     return lines
 
 

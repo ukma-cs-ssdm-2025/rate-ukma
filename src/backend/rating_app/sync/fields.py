@@ -15,6 +15,7 @@ from typing import Any, cast
 from django.db.models import QuerySet
 
 from rating_app.models import SyncChange, SyncChangeGroup
+from rating_app.sync.json_values import as_dict, as_list
 from rating_app.sync.kinds import KIND_BY_NAME
 from rating_app.sync.matching import academic_year_of
 
@@ -86,14 +87,6 @@ CHANGE_KINDS: frozenset[str] = frozenset(
 FieldPair = tuple[str, str, str]
 
 
-def _dict(value: object) -> dict[str, Any]:
-    return cast(dict[str, Any], value) if isinstance(value, dict) else {}
-
-
-def _list(value: object) -> list[object]:
-    return cast(list[object], value) if isinstance(value, list) else []
-
-
 def value_text(value: object) -> str:
     if value is None:
         return ""
@@ -112,10 +105,10 @@ def _term_key(term: Mapping[str, Any]) -> tuple[str, str]:
 
 
 def _term_pairs(after_terms: object, before_terms: object) -> set[FieldPair]:
-    before = {_term_key(_dict(term)): _dict(term) for term in _list(before_terms)}
+    before = {_term_key(as_dict(term)): as_dict(term) for term in as_list(before_terms)}
     pairs: set[FieldPair] = set()
-    for row in _list(after_terms):
-        term = _dict(row)
+    for row in as_list(after_terms):
+        term = as_dict(row)
         old = before.get(_term_key(term))
         if old is None:
             continue
@@ -128,7 +121,7 @@ def _term_pairs(after_terms: object, before_terms: object) -> set[FieldPair]:
 
 
 def _semester_pairs(after: object, before: object) -> set[FieldPair]:
-    new, old = _dict(after), _dict(before)
+    new, old = as_dict(after), as_dict(before)
     pairs: set[FieldPair] = set()
     for name, key in (("year", "year"), ("term", "term")):
         new_value, old_value = value_text(new.get(key)), value_text(old.get(key))
@@ -190,7 +183,7 @@ def matches(pairs: Iterable[FieldPair], field: str | None, blanks: bool | None) 
 def change_pairs(changes: QuerySet[SyncChange]) -> dict[int, list[FieldPair]]:
     rows = changes.filter(kind__in=CHANGE_KINDS).values_list("id", "after", "before")
     return {
-        int(change_id): value_pairs(_dict(after), _dict(before))
+        int(change_id): value_pairs(as_dict(after), as_dict(before))
         for change_id, after, before in rows
     }
 
@@ -245,7 +238,7 @@ def field_rows(
 
 def semester_year(after: Mapping[str, Any]) -> int | None:
     """The academic year of the semester a change's row is in, when it has one."""
-    semester = _dict(after.get("semester"))
+    semester = as_dict(after.get("semester"))
     year = semester.get("year")
     if not isinstance(year, int):
         return None
@@ -255,7 +248,7 @@ def semester_year(after: Mapping[str, Any]) -> int | None:
 def year_ids(changes: QuerySet[SyncChange], year_from: int | None, year_to: int | None) -> set[int]:
     ids: set[int] = set()
     for change_id, after in changes.values_list("id", "after"):
-        year = semester_year(_dict(after))
+        year = semester_year(as_dict(after))
         if year is None:
             continue
         if year_from is not None and year < year_from:

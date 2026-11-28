@@ -9,11 +9,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any, cast
 
 from django.db.models import Count
 
 from rating_app.models import Course, CourseOffering, SyncChange
+from rating_app.sync.json_values import as_dict, as_text
 from rating_app.sync.view import semester_text
 
 MAX_IDS = 200
@@ -29,14 +29,6 @@ class Record:
     ratings: int
     course_id: str | None
     on_site: bool
-
-
-def _dict(value: object) -> dict[str, Any]:
-    return cast(dict[str, Any], value) if isinstance(value, dict) else {}
-
-
-def _text(value: object) -> str | None:
-    return value if isinstance(value, str) and value else None
 
 
 def _courses(ids: set[str]) -> dict[str, Record]:
@@ -90,13 +82,13 @@ def _proposed(ids: set[str]) -> dict[str, Record]:
         key = str(ukma_data_id)
         if key in found:
             continue
-        payload = _dict(after)
-        course = _dict(_dict(payload.get("display")).get("course"))
+        payload = as_dict(after)
+        course = as_dict(as_dict(payload.get("display")).get("course"))
         found[key] = Record(
             id=key,
             kind="course" if kind == "new_course" else "offering",
-            title=_text(payload.get("title")) or _text(course.get("title")),
-            place=_text(course.get("department")),
+            title=as_text(payload.get("title")) or as_text(course.get("title")),
+            place=as_text(course.get("department")),
             semester=semester_text(payload.get("semester")),
             ratings=0,
             course_id=None,

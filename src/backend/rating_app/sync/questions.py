@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import uuid
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import Any, cast
+from typing import Any
 
 from django.db.models import Count
 
@@ -19,6 +18,7 @@ from rating_app.models import (
     SyncChangeState,
     SyncRun,
 )
+from rating_app.sync.json_values import as_dict, as_id, as_list, as_uuids
 from rating_app.sync.matching import academic_year_of, normalise_title, same_title
 from rating_app.sync.review import MAPPING_KINDS, target_refs
 
@@ -35,54 +35,31 @@ class Question:
     offering: dict[str, Any] | None = None
 
 
-def _after(value: object) -> dict[str, Any]:
-    return cast(dict[str, Any], value) if isinstance(value, dict) else {}
-
-
-def _text(value: object) -> str | None:
-    if value is None:
-        return None
-    text = str(value)
-    return text or None
-
-
-def _uuids(values: Iterable[object]) -> set[uuid.UUID]:
-    ids: set[uuid.UUID] = set()
-    for value in values:
-        if value is None:
-            continue
-        try:
-            ids.add(uuid.UUID(str(value)))
-        except (ValueError, TypeError):
-            continue
-    return ids
-
-
 def ukma_course_id(change: SyncChange) -> str | None:
-    after = _after(change.after)
+    after = as_dict(change.after)
     if change.kind == "move_offering":
-        return _text(after.get("ukma_course_id"))
+        return as_id(after.get("ukma_course_id"))
     if change.kind == "relink_course":
-        return _text(after.get("ukma_data_id"))
-    return _text(change.ukma_data_id)
+        return as_id(after.get("ukma_data_id"))
+    return as_id(change.ukma_data_id)
 
 
 def _ukma_title(change: SyncChange) -> str | None:
-    display = _after(_after(change.after).get("display"))
-    return _text(_after(display.get("ukma_course")).get("title"))
+    display = as_dict(as_dict(change.after).get("display"))
+    return as_id(as_dict(display.get("ukma_course")).get("title"))
 
 
 def _ukma_department(change: SyncChange) -> str | None:
-    display = _after(_after(change.after).get("display"))
-    return _text(_after(display.get("ukma_course")).get("department"))
+    display = as_dict(as_dict(change.after).get("display"))
+    return as_id(as_dict(display.get("ukma_course")).get("department"))
 
 
 def _offering(change: SyncChange, moved: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
     """The semester a placement or a move is about: from САЗ for a placement, from
     the site's row for a move."""
-    after = _after(change.after)
+    after = as_dict(change.after)
     if change.kind == "place_offering":
-        semester = _after(after.get("semester"))
+        semester = as_dict(after.get("semester"))
         year = semester.get("year")
         if not isinstance(year, int):
             return None
@@ -97,7 +74,7 @@ def _offering(change: SyncChange, moved: dict[str, dict[str, Any]]) -> dict[str,
 
 
 def _moved_offerings(changes: Sequence[SyncChange]) -> dict[str, dict[str, Any]]:
-    ids = _uuids(change.target_id for change in changes if change.kind == "move_offering")
+    ids = as_uuids(change.target_id for change in changes if change.kind == "move_offering")
     return {
         str(offering_id): {"saz_code": code or "", "year": year, "term": term}
         for offering_id, code, year, term in CourseOffering.objects.filter(pk__in=ids).values_list(
@@ -107,11 +84,11 @@ def _moved_offerings(changes: Sequence[SyncChange]) -> dict[str, dict[str, Any]]
 
 
 def _display_flags(change: SyncChange) -> dict[str, dict[str, Any]]:
-    display = _after(_after(change.after).get("display"))
+    display = as_dict(as_dict(change.after).get("display"))
     flags: dict[str, dict[str, Any]] = {}
-    for row in cast(list[object], display.get("courses") or []):
-        payload = _after(row)
-        course_id = _text(payload.get("id"))
+    for row in as_list(display.get("courses")):
+        payload = as_dict(row)
+        course_id = as_id(payload.get("id"))
         if course_id is not None:
             flags[course_id] = payload
     return flags
@@ -127,7 +104,7 @@ def question_rows(run: SyncRun) -> list[Question]:
         return []
     answers = _answers([(change.kind, change.key) for change in changes])
     refs = {
-        change.pk: target_refs(change.kind, change.target_id, _after(change.after))
+        change.pk: target_refs(change.kind, change.target_id, as_dict(change.after))
         for change in changes
     }
     courses = _load_courses(
@@ -222,10 +199,10 @@ def _answers(keys: Sequence[tuple[str, str]]) -> dict[tuple[str, str], dict[str,
 def _load_courses(
     course_ids: Iterable[str], offering_ids: Iterable[str]
 ) -> dict[str, dict[str, Any]]:
-    course_uuids = _uuids(course_ids)
+    course_uuids = as_uuids(course_ids)
     if offering_ids:
         course_uuids |= set(
-            CourseOffering.objects.filter(pk__in=_uuids(offering_ids)).values_list(
+            CourseOffering.objects.filter(pk__in=as_uuids(offering_ids)).values_list(
                 "course_id", flat=True
             )
         )
@@ -346,7 +323,7 @@ def payload(question: Question) -> dict[str, Any]:
         "ukma_title": _ukma_title(change),
         "ukma_department": question.ukma_department,
         "offering": question.offering,
-        "move_into": _text(_after(change.after).get("to_course_id"))
+        "move_into": as_id(as_dict(change.after).get("to_course_id"))
         if change.kind == "move_offering"
         else None,
         "ratings": question.ratings,

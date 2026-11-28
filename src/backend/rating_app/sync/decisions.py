@@ -35,6 +35,7 @@ from rating_app.sync import apply, review
 from rating_app.sync import revert as revert_service
 
 SyncApplyInputError = apply.SyncApplyInputError
+SyncInputErrorCode = apply.SyncInputErrorCode
 
 REFUSAL_TEXT = {
     "lock_held": "Синхронізація саме триває (нічне читання або інше застосування). "
@@ -53,12 +54,12 @@ API_REFUSAL_TEXT = {
     "in_progress": "Рішення ще виконується. Перевірте Журнал, перш ніж повторювати.",
 }
 
-INPUT_ERROR_TEXT = {
-    "no change ids": "Не вибрано жодної зміни",
-    "unknown change ids": "Деяких вибраних змін не існує",
-    "changes from several runs": "Вибрані зміни належать різним читанням САЗ",
-    "unknown preview token": "Перегляд не знайдено. Перегляньте ще раз.",
-    "client key conflict": "Цей ключ уже використано для іншого рішення. Спробуйте ще раз.",
+INPUT_ERROR_TEXT: dict[apply.SyncInputErrorCode, str] = {
+    "no_change_ids": "Не вибрано жодної зміни",
+    "unknown_change_ids": "Деяких вибраних змін не існує",
+    "several_runs": "Вибрані зміни належать різним читанням САЗ",
+    "unknown_token": "Перегляд не знайдено. Перегляньте ще раз.",
+    "client_key_conflict": "Цей ключ уже використано для іншого рішення. Спробуйте ще раз.",
 }
 
 
@@ -159,7 +160,7 @@ def run_info(run: SyncRun) -> RunInfo:
 
 
 def input_error_text(exc: apply.SyncApplyInputError) -> str:
-    return INPUT_ERROR_TEXT.get(exc.code, "Некоректна вибірка змін")
+    return INPUT_ERROR_TEXT[exc.code]
 
 
 def refusal_text(reason: str, run: SyncRun | None) -> str:
@@ -263,7 +264,7 @@ def _preview(token: str | None, user: User) -> SyncPreview | None:
         return None
     preview = SyncPreview.objects.filter(token=token, user=user).first()
     if preview is None:
-        raise apply.SyncApplyInputError("unknown preview token")
+        raise apply.SyncApplyInputError("unknown_token")
     return preview
 
 

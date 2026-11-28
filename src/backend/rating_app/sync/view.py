@@ -11,13 +11,14 @@ from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
-from typing import Any, cast
+from typing import Any
 
 from django.db.models import QuerySet
 
 from rating_app.models import SyncChange
 from rating_app.sync import fields as field_pairs
 from rating_app.sync.console import change_title
+from rating_app.sync.json_values import as_dict, as_list, as_text
 from rating_app.sync.review import LINK_KINDS, link_course_is_exact
 
 TERM_WORDS = {"FALL": "Осінь", "SPRING": "Весна", "SUMMER": "Літо"}
@@ -71,20 +72,8 @@ class ChangeView:
     note: str | None = None
 
 
-def _dict(value: object) -> dict[str, Any]:
-    return cast(dict[str, Any], value) if isinstance(value, dict) else {}
-
-
-def _list(value: object) -> list[object]:
-    return cast(list[object], value) if isinstance(value, list) else []
-
-
-def _text(value: object) -> str | None:
-    return value if isinstance(value, str) and value else None
-
-
 def semester_text(value: object) -> str | None:
-    semester = _dict(value)
+    semester = as_dict(value)
     term = TERM_WORDS.get(str(semester.get("term") or ""))
     year = semester.get("year")
     if term is None or not isinstance(year, int):
@@ -144,21 +133,21 @@ def _first_difference(old: str, new: str) -> int:
 def _names(value: object) -> str:
     names = [
         name
-        for item in _list(value)
-        if (name := _text(_dict(item).get("name")) or _text(item)) is not None
+        for item in as_list(value)
+        if (name := as_text(as_dict(item).get("name")) or as_text(item)) is not None
     ]
     return ", ".join(names)
 
 
 def _place(display: Mapping[str, Any]) -> str | None:
-    course = _dict(display.get("course"))
-    return _text(course.get("department")) or _text(
-        _dict(display.get("ukma_course")).get("department")
+    course = as_dict(display.get("course"))
+    return as_text(course.get("department")) or as_text(
+        as_dict(display.get("ukma_course")).get("department")
     )
 
 
 def _changed_fields(change: SyncChange) -> list[FieldView]:
-    after, before = _dict(change.after), _dict(change.before)
+    after, before = as_dict(change.after), as_dict(change.before)
     rows: list[FieldView] = []
     for name, old, new in field_pairs.value_pairs(after, before):
         label = VISIBLE_FIELDS.get(name)
@@ -176,8 +165,8 @@ def _changed_fields(change: SyncChange) -> list[FieldView]:
 
 
 def _new_offering_fields(after: Mapping[str, Any]) -> list[FieldView]:
-    terms = _list(after.get("terms"))
-    last = _dict(terms[-1]) if terms else {}
+    terms = as_list(after.get("terms"))
+    last = as_dict(terms[-1]) if terms else {}
     rows = []
     for name in NEW_OFFERING_FIELDS:
         value = last.get(name, after.get(name))
@@ -190,9 +179,9 @@ def _new_offering_fields(after: Mapping[str, Any]) -> list[FieldView]:
 def _link_fields(change: SyncChange, after: Mapping[str, Any]) -> list[FieldView]:
     if change.kind != "link_course" or link_course_is_exact(dict(after)):
         return []
-    display = _dict(after.get("display"))
-    title = _text(_dict(display.get("ukma_course")).get("title"))
-    site = _text(_dict(display.get("course")).get("title")) or ""
+    display = as_dict(after.get("display"))
+    title = as_text(as_dict(display.get("ukma_course")).get("title"))
+    site = as_text(as_dict(display.get("course")).get("title")) or ""
     return [] if title is None else [FieldView("title", "Назва", site, title)]
 
 
@@ -214,8 +203,8 @@ def _note(change: SyncChange, after: Mapping[str, Any]) -> str | None:
 
 
 def change_view(change: SyncChange) -> ChangeView:
-    after, before = _dict(change.after), _dict(change.before)
-    display = _dict(after.get("display")) or _dict(before.get("display"))
+    after, before = as_dict(change.after), as_dict(change.before)
+    display = as_dict(after.get("display")) or as_dict(before.get("display"))
     semester = semester_text(before.get("semester")) or semester_text(after.get("semester"))
     if change.kind in LINK_KINDS:
         rows = _link_fields(change, after)

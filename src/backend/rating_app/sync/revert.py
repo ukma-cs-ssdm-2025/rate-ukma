@@ -49,6 +49,7 @@ from rating_app.sync.apply import LOCK_KEYS, clear_cache_on_commit
 from rating_app.sync.current_values import TargetMissingError, current_values
 from rating_app.sync.fields import FIELD_LABELS
 from rating_app.sync.handlers.mapping import recompute_aggregates
+from rating_app.sync.json_values import as_dict, as_list, as_uuid
 from rating_app.sync.kinds import KIND_BY_NAME
 from rating_app.sync.policies import mode_for
 from rating_app.sync.snapshot import RateUkmaSnapshot, load_rate_ukma_snapshot
@@ -377,8 +378,8 @@ def _changed_field(change: SyncChange, snapshot: RateUkmaSnapshot | None) -> str
 
 def _written(change: SyncChange) -> dict[str, Any]:
     """The values the apply wrote, keyed like the snapshot's ``current_values``."""
-    before = change.before if isinstance(change.before, dict) else {}
-    after = cast(dict[str, Any], change.after) if isinstance(change.after, dict) else {}
+    before = as_dict(change.before)
+    after = as_dict(change.after)
     written = {key: after[key] for key in before if key in after}
     if change.kind == "move_offering":
         written["from_course"] = after.get("to_course_id")
@@ -390,14 +391,8 @@ def _specialities_present(current: object, recorded: object) -> bool:
 
 
 def _speciality_pairs(value: object) -> set[tuple[str, str]]:
-    if not isinstance(value, list):
-        return set()
-    rows = cast(list[object], value)
-    return {
-        (str(row.get("name")), str(row.get("kind")))
-        for row in rows
-        if isinstance(row, dict) and row.get("name") is not None
-    }
+    rows = [as_dict(row) for row in as_list(value)]
+    return {(str(row["name"]), str(row.get("kind"))) for row in rows if row.get("name") is not None}
 
 
 def _later_touches(original: SyncApproval, changes: list[SyncChange]) -> dict[int, int]:
@@ -473,10 +468,10 @@ def _write_back(changes: list[SyncChange]) -> None:
     for change in changes:
         if kind_policy(change.kind)[0] != "write":
             continue
-        pk = _uuid(change.target_id)
+        pk = as_uuid(change.target_id)
         if pk is None:
             raise ValueError(f"revert_target_missing:{change.pk}")
-        before = change.before if isinstance(change.before, dict) else {}
+        before = as_dict(change.before)
         if change.kind == "link_faculty":
             Faculty.objects.filter(pk=pk).update(ukma_data_id=before.get("ukma_data_id"))
         elif change.kind == "link_department":
@@ -504,11 +499,9 @@ def _restore_course(pk: uuid.UUID, before: dict[str, Any]) -> None:
     values = {
         name: before[name] for name in _COURSE_FIELDS if name in before and before[name] is not None
     }
-    department = before.get("department")
-    if isinstance(department, dict) and department.get("id") is not None:
-        department_id = _uuid(str(department["id"]))
-        if department_id is not None:
-            values["department_id"] = department_id
+    department_id = as_uuid(as_dict(before.get("department")).get("id"))
+    if department_id is not None:
+        values["department_id"] = department_id
     if values:
         Course.objects.filter(pk=pk).update(**values)
 
@@ -549,8 +542,8 @@ def _restore_terms(offering_id: uuid.UUID, terms: list[object]) -> None:
 
 
 def _restore_specialities(change: SyncChange, offering_id: uuid.UUID) -> None:
-    after = change.after if isinstance(change.after, dict) else {}
-    before = change.before if isinstance(change.before, dict) else {}
+    after = as_dict(change.after)
+    before = as_dict(change.before)
     added = _speciality_pairs(after.get("specialities_added")) - _speciality_pairs(
         before.get("specialities_added")
     )
@@ -571,10 +564,8 @@ def _restore_specialities(change: SyncChange, offering_id: uuid.UUID) -> None:
 
 
 def _restore_move(pk: uuid.UUID, change: SyncChange) -> None:
-    before = change.before if isinstance(change.before, dict) else {}
-    after = change.after if isinstance(change.after, dict) else {}
-    source_id = _uuid(str(before.get("from_course") or ""))
-    left_id = _uuid(str(after.get("to_course_id") or ""))
+    source_id = as_uuid(as_dict(change.before).get("from_course"))
+    left_id = as_uuid(as_dict(change.after).get("to_course_id"))
     if source_id is None:
         raise ValueError(f"revert_move_source_missing:{change.pk}")
     CourseOffering.objects.filter(pk=pk).update(course_id=source_id)
@@ -605,15 +596,6 @@ def _semester(year: object, term: str) -> Semester:
         raise ValueError(f"revert_term_year:{year}") from None
     semester, _ = Semester.objects.get_or_create(year=year_value, term=term)
     return semester
-
-
-def _uuid(value: str | None) -> uuid.UUID | None:
-    if value is None:
-        return None
-    try:
-        return uuid.UUID(value)
-    except ValueError:
-        return None
 
 
 @contextmanager
