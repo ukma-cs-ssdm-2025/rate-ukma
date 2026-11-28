@@ -93,3 +93,12 @@ The owner found the group screens hard to read: raw payloads, САЗ code lists,
 - **Words, not payloads.** Each change carries `view` (`rating_app.sync.view`): its title, department, semester and only the fields a student sees, old and new, with terms and exam types in Ukrainian. Ids, САЗ codes and JSON stay out of the row.
 - **Narrow selections.** `preview`, `apply` and `reject` take `rated`, `match`, `changed_field` and `exclude_ids` with `group`, resolved by the same `selection.filter_ids` as the console; `pending` returns `changed_fields` counts for the field filter.
 - **Dry run on demand.** Opening a step lists rows from `pending`; the dry run runs only when the person presses «Застосувати».
+
+## Update 2026-11-28: Questions and Rules on /data, Parts of One Apply
+
+The console stays, but the last console-only decisions move to /data too, through the same `rating_app.sync.decisions`.
+
+- **Questions.** The «Питання» step answers each mapping question (`questions/{change_id}/answer/`), keeps every unrated question apart in one action (`questions/settle-unrated/`) and applies the answered ones with the usual preview and apply. The console's `catalog_sync answer` does the same.
+- **Rules.** «Правила» switches a kind between `auto` and `needs_approval` (`policies/{kind}/`) and lists who changed what, from the same `SyncPolicyChange` audit as the console.
+- **One apply, several parts.** The UI sends at most 5 000 changes per request, so a large apply is several approvals. The first request sends a fresh `batch_key` UUID and every following part repeats it; `SyncApproval.batch_key` stores it and the journal returns it, so «Журнал» shows one row for one action. Approvals from before this update have no key and show one row each; grouping by time was rejected because two people applying the same group minutes apart would merge.
+- **Typed counts.** An approval's `counts` is a typed object in the API (`SyncApprovalCountsSerializer`, extended for journal entries), not a free dictionary, so the webapp reads named fields from the generated client.

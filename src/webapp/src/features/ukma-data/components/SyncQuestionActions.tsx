@@ -28,8 +28,8 @@ export function SettleUnrated() {
 		},
 	});
 	return (
-		<div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-3 text-sm sm:px-5">
-			<p className="min-w-0 flex-1 text-muted-foreground">
+		<div className="flex flex-col items-start gap-3 rounded-xl border bg-card px-4 py-3 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:px-5">
+			<p className="min-w-0 text-muted-foreground sm:flex-1">
 				Питання без оцінок можна закрити разом: дисципліни лишаться окремо, як
 				зараз на сайті.
 			</p>
