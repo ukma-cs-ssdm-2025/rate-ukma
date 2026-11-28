@@ -8,12 +8,17 @@ import type {
 	UkmaDataReviewCase,
 	UkmaDataReviewCasesListParams,
 } from "@/lib/api/generated";
-import { formatCount, pluralForm } from "./syncFormat";
+import {
+	countWith,
+	DAYS,
+	formatCount,
+	pluralForm,
+	SEMESTERS,
+} from "./syncFormat";
 import type { PluralForms } from "./syncFormat";
 
 export const PAGE = { limit: 1000 } as const;
-export const NO_RETRY = { query: { retry: false } } as const;
-export const ROWS_PER_PAGE = 20;
+const ROWS_PER_PAGE = 20;
 
 export const caseKinds = Object.values(UkmaDataReviewCaseKindEnum);
 export const caseStatuses = Object.values(UkmaDataReviewCaseStatusEnum);
@@ -49,21 +54,10 @@ const STUDENTS_WITH = {
 	many: "студентами",
 } satisfies PluralForms;
 
-const SEMESTERS = {
-	one: "семестр",
-	few: "семестри",
-	many: "семестрів",
-} satisfies PluralForms;
-
-const DAYS = { one: "день", few: "дні", many: "днів" } satisfies PluralForms;
-
 export const READ_ONLY = "Тут лише перегляд: рішення змінюють спільні дані САЗ";
 
 export const DECIDED_ELSEWHERE =
 	"Рішення приймають на сторінці справи, де видно імена й назви. Вони змінюють спільні дані САЗ, тому кнопки працюють, лише коли ключ сервера має на це право.";
-
-const countWord = (count: number, forms: PluralForms): string =>
-	`${formatCount(count)} ${pluralForm(count, forms)}`;
 
 const idList = z.array(z.string());
 const candidateShape = z.union([
@@ -104,7 +98,7 @@ export function waitedFor(iso: string, now: number = Date.now()): string {
 	if (hours < 24) {
 		return "менше доби";
 	}
-	return countWord(Math.floor(hours / 24), DAYS);
+	return countWith(Math.floor(hours / 24), DAYS);
 }
 
 export function caseTitle(reviewCase: UkmaDataReviewCase): string {
@@ -113,7 +107,7 @@ export function caseTitle(reviewCase: UkmaDataReviewCase): string {
 		case "student_match":
 			return "Новий запис студента схожий на наявного";
 		case "removals_held":
-			return `САЗ більше не показує ${countWord(count, SEMESTERS)}${yearText(academicYear(reviewCase))}`;
+			return `САЗ більше не показує ${countWith(count, SEMESTERS)}${yearText(academicYear(reviewCase))}`;
 		case "course_match":
 			return "Семестр із САЗ схожий на кілька дисциплін";
 		case "instructor_match":
@@ -125,7 +119,7 @@ export function caseDetail(reviewCase: UkmaDataReviewCase): string {
 	const count = candidateIds(reviewCase).length;
 	switch (reviewCase.kind) {
 		case "student_match":
-			return `Збігся з ${countWord(count, STUDENTS_WITH)}`;
+			return `Збігся з ${countWith(count, STUDENTS_WITH)}`;
 		case "removals_held":
 			return "Сайт їх поки не прибирає";
 		case "course_match":
@@ -135,7 +129,7 @@ export function caseDetail(reviewCase: UkmaDataReviewCase): string {
 }
 
 export const openCasesLine = (count: number): string =>
-	`${countWord(count, CASES)} ${pluralForm(count, { one: "чекає", few: "чекають", many: "чекають" })} рішення`;
+	`${countWith(count, CASES)} ${pluralForm(count, { one: "чекає", few: "чекають", many: "чекають" })} рішення`;
 
 export interface CaseFilters {
 	kind: UkmaDataReviewCaseKindEnum | "all";

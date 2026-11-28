@@ -11,7 +11,7 @@ import type {
 } from "@/lib/api/generated";
 
 export const NOW = Date.parse("2030-09-10T12:00:00Z");
-export const API = "/api/v1/ukma-data";
+const API = "/api/v1/ukma-data";
 export const SYNC_URL = `${API}/sync`;
 export const STATUS_URL = `${API}/status/`;
 export const CASES_URL = `${API}/review-cases/`;

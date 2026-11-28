@@ -29,13 +29,11 @@ import {
 	journalEntryNumber,
 	journalNote,
 	journalTitle,
-	journalWho,
 	decisionErrorText,
 } from "../syncActions";
-import { countWith, formatCount } from "../syncFormat";
+import { countWith, formatCount, personName } from "../syncFormat";
 import { PAGE_SIZE } from "../syncLabels";
-import { NO_RETRY } from "../syncOverview";
-import { JOURNAL_QUERY_KEY } from "../syncQueries";
+import { JOURNAL_QUERY_KEY, NO_RETRY } from "../syncQueries";
 import { KeyCheckError, UnmergeAction } from "./CaseActions";
 import { SyncReviewRow } from "./SyncReviewRows";
 import { SyncRevertButton, SyncRevertDialog } from "./SyncRevertDialog";
@@ -166,7 +164,7 @@ function JournalRow({
 						) : null}
 					</p>
 					<p className="text-muted-foreground">
-						{journalWho(entry)}, <Ago iso={entry.when} />
+						{personName(entry.who)}, <Ago iso={entry.when} />
 						{number === "—" ? null : `, ${number}`}
 					</p>
 					{note.length > 0 ? (
@@ -237,7 +235,7 @@ function JournalBatch({
 						) : null}
 					</p>
 					<p className="text-muted-foreground">
-						{journalWho(head)}, <Ago iso={head.when} />
+						{personName(head.who)}, <Ago iso={head.when} />
 					</p>
 					{note.length > 0 ? (
 						<p className="text-muted-foreground">{note}</p>

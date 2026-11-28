@@ -15,12 +15,12 @@ type StudentField =
 	| "study_year"
 	| "status";
 
-export interface StudentColumn {
+interface StudentColumn {
 	key: string;
 	heading: string;
 }
 
-export interface StudentRow {
+interface StudentRow {
 	field: StudentField;
 	label: string;
 	values: readonly string[];

@@ -15,27 +15,29 @@ import {
 	getUkmaDataSyncRunExportQueryKey,
 	useUkmaDataSyncRunApprovalsList,
 } from "@/lib/api/generated";
-import { countWith, formatCount, PLANS, RATINGS } from "../syncFormat";
 import {
-	approvalCounts,
-	approvalTerm,
-	approverName,
-	NO_RETRY,
-} from "../syncOverview";
+	countWith,
+	formatCount,
+	personName,
+	PLANS,
+	RATINGS,
+} from "../syncFormat";
+import { approvalTerm } from "../syncOverview";
 import { Ago, Term } from "./Term";
 import { UkmaDataError } from "./UkmaDataError";
+import { NO_RETRY } from "../syncQueries";
 
 function countsLine(approval: SyncApprovalDetail): string {
-	const counts = approvalCounts(approval.counts);
+	const { counts } = approval;
 	const parts =
 		approval.action === "revert"
-			? [`відкочено ${formatCount(counts.reverted)}`]
+			? [`відкочено ${formatCount(counts.reverted ?? 0)}`]
 			: approval.action === "reject"
-				? [`відхилено ${formatCount(counts.rejected)}`]
+				? [`відхилено ${formatCount(counts.rejected ?? 0)}`]
 				: [
-						`застосовано ${formatCount(counts.applied)}`,
-						`неактуальні ${formatCount(counts.superseded)}`,
-						`чекають ${formatCount(counts.waiting)}`,
+						`застосовано ${formatCount(counts.applied ?? 0)}`,
+						`неактуальні ${formatCount(counts.superseded ?? 0)}`,
+						`чекають ${formatCount(counts.waiting ?? 0)}`,
 					];
 	if (approval.ratings_moved > 0 || approval.plans_moved > 0) {
 		parts.push(
@@ -61,7 +63,7 @@ function ApprovalItem({
 				</span>
 				<span className="break-words">{approval.selection}</span>
 				<span className="text-muted-foreground">
-					{approverName(approval.user_email)}, <Ago iso={approval.created_at} />
+					{personName(approval.user_email)}, <Ago iso={approval.created_at} />
 				</span>
 			</div>
 			<p className="text-muted-foreground tabular-nums">

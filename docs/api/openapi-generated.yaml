@@ -7926,6 +7926,31 @@ components:
         * `reject` - Reject
         * `revert` - Revert
         * `preview` - Preview
+    SyncApprovalCounts:
+      type: object
+      properties:
+        applied:
+          type: integer
+        rejected:
+          type: integer
+        reverted:
+          type: integer
+        skipped:
+          type: integer
+        waiting:
+          type: integer
+        superseded:
+          type: integer
+        remaining:
+          type: integer
+        blockers:
+          type: integer
+        deadline_seconds:
+          type: integer
+        plans_deduplicated:
+          type: integer
+        plans_deduplicated_by_move:
+          type: integer
     SyncApprovalDetail:
       type: object
       properties:
@@ -7943,7 +7968,8 @@ components:
           type: string
         outcome:
           $ref: '#/components/schemas/SyncApprovalOutcomeEnum'
-        counts: {}
+        counts:
+          $ref: '#/components/schemas/SyncApprovalCounts'
         error:
           type: string
         user_email:

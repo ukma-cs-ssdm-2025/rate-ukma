@@ -1,9 +1,9 @@
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useUkmaDataStudentCaseRetrieve } from "@/lib/api/generated";
 import { cn } from "@/lib/utils";
-import { NO_RETRY } from "../reviewCases";
 import { studentComparison } from "../studentCase";
 import { UkmaDataError } from "./UkmaDataError";
+import { NO_RETRY } from "../syncQueries";
 
 export function StudentCaseCompare({ caseId }: Readonly<{ caseId: string }>) {
 	const found = useUkmaDataStudentCaseRetrieve(caseId, NO_RETRY);

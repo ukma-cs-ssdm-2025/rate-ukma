@@ -1,11 +1,7 @@
-import axios from "axios";
-import * as z from "zod";
-
 import type { SyncJournalEntry, UkmaDataReviewCase } from "@/lib/api/generated";
+import { apiFailure } from "./ukmaDataErrors";
 
 const FALLBACK = "Не вдалося виконати дію. Спробуйте ще.";
-
-const errorBody = z.object({ detail: z.string().min(1) });
 
 export const DECIDE_LABEL = "Це та сама людина";
 
@@ -13,17 +9,14 @@ export const DECISION_FAILED_TEXT =
 	"UKMA Data не відповіла, тож рішення могло й не записатися. Перевірте, перш ніж повторювати.";
 
 export function caseActionError(error: unknown): string {
-	if (axios.isAxiosError(error)) {
-		const status = error.response?.status;
-		if (status === undefined || status >= 500) {
-			return DECISION_FAILED_TEXT;
-		}
-		const body = errorBody.safeParse(error.response?.data);
-		if (body.success) {
-			return body.data.detail;
-		}
+	const failure = apiFailure(error);
+	if (failure === null) {
+		return FALLBACK;
 	}
-	return FALLBACK;
+	if (failure.status === undefined || failure.status >= 500) {
+		return DECISION_FAILED_TEXT;
+	}
+	return failure.detail ?? FALLBACK;
 }
 
 interface Confirm {

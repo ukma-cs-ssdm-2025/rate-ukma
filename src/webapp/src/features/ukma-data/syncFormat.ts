@@ -29,12 +29,6 @@ export const RATINGS = {
 	many: "оцінок",
 } satisfies PluralForms;
 
-export const RATINGS_ACCUSATIVE = {
-	one: "оцінку",
-	few: "оцінки",
-	many: "оцінок",
-} satisfies PluralForms;
-
 export const PLANS = {
 	one: "план",
 	few: "плани",
@@ -47,17 +41,32 @@ export const CHANGES_ACCUSATIVE = {
 	many: "змін",
 } satisfies PluralForms;
 
-export const LINKS = {
-	one: "звʼязок",
-	few: "звʼязки",
-	many: "звʼязків",
+export const CHANGES = {
+	one: "зміна",
+	few: "зміни",
+	many: "змін",
 } satisfies PluralForms;
 
-export const COURSES = {
-	one: "дисципліна",
-	few: "дисципліни",
-	many: "дисциплін",
+export const SEMESTERS = {
+	one: "семестр",
+	few: "семестри",
+	many: "семестрів",
 } satisfies PluralForms;
+
+export const RECORDS = {
+	one: "запис",
+	few: "записи",
+	many: "записів",
+} satisfies PluralForms;
+
+export const DAYS = {
+	one: "день",
+	few: "дні",
+	many: "днів",
+} satisfies PluralForms;
+
+export const personName = (email: string | null): string =>
+	email === null ? "автоматично" : email.split("@")[0] || email;
 
 const FULL_DATE = new Intl.DateTimeFormat("uk-UA", {
 	day: "numeric",
@@ -80,7 +89,7 @@ function spanWords(minutes: number): string {
 		return `${hours} год`;
 	}
 	const days = Math.floor(hours / 24);
-	return `${days} ${pluralForm(days, { one: "день", few: "дні", many: "днів" })}`;
+	return countWith(days, DAYS);
 }
 
 export function timeAgo(iso: string, now: number = Date.now()): string {

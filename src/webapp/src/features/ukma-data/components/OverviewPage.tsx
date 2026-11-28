@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import axios from "axios";
 
 import { Skeleton } from "@/components/ui/Skeleton";
 import {
@@ -8,17 +7,17 @@ import {
 	useUkmaDataSyncRunsList,
 	useUkmaDataSyncSummary,
 } from "@/lib/api/generated";
-import { NO_RETRY } from "../syncOverview";
 import { formatCount } from "../syncFormat";
 import { failedRunLabel } from "../syncReasons";
+import { errorStatus } from "../ukmaDataErrors";
 import { OverviewApplied } from "./OverviewApplied";
 import { OverviewTech } from "./OverviewTech";
 import { OverviewWaiting } from "./OverviewWaiting";
 import { Ago, DataSection, Term } from "./Term";
 import { UkmaDataError } from "./UkmaDataError";
+import { NO_RETRY } from "../syncQueries";
 
-const isNotFound = (error: unknown): boolean =>
-	axios.isAxiosError(error) && error.response?.status === 404;
+const isNotFound = (error: unknown): boolean => errorStatus(error) === 404;
 
 function LatestFailure({
 	currentRunId,

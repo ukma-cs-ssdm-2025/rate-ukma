@@ -12,10 +12,10 @@ import {
 	DialogTitle,
 } from "@/components/ui/Dialog";
 import type { SyncJournalEntry, SyncRevertResponse } from "@/lib/api/generated";
+import { personName } from "../syncFormat";
 import { ukmaDataSyncRevert, useUkmaDataSyncRevert } from "@/lib/api/generated";
 import {
 	journalApplySummary,
-	journalWho,
 	revertFailureText,
 	revertIsRefused,
 	revertRefusal,
@@ -135,7 +135,7 @@ export function SyncRevertDialog({
 				<DialogHeader>
 					<DialogTitle>Відкотити рішення #{approvalId ?? "—"}?</DialogTitle>
 					<DialogDescription>
-						{journalApplySummary(entry)}, {journalWho(entry)},{" "}
+						{journalApplySummary(entry)}, {personName(entry.who)},{" "}
 						<Ago iso={entry.when} />
 					</DialogDescription>
 				</DialogHeader>

@@ -3,7 +3,7 @@ import type {
 	UkmaDataReviewCaseKindEnum,
 } from "@/lib/api/generated";
 import { academicYear, candidateIds, formatDateTime } from "./reviewCases";
-import { formatCount, pluralForm } from "./syncFormat";
+import { countWith, SEMESTERS } from "./syncFormat";
 import type { PluralForms } from "./syncFormat";
 
 export interface CaseSide {
@@ -16,9 +16,6 @@ export interface CaseOption {
 	name: string;
 	effect: string;
 }
-
-const countWord = (count: number, forms: PluralForms): string =>
-	`${formatCount(count)} ${pluralForm(count, forms)}`;
 
 const SIMILAR_STUDENTS = {
 	one: "наявний студент",
@@ -36,12 +33,6 @@ const SIMILAR_TEACHERS = {
 	one: "схожий викладач",
 	few: "схожі викладачі",
 	many: "схожих викладачів",
-} satisfies PluralForms;
-
-const SEMESTERS = {
-	one: "семестр",
-	few: "семестри",
-	many: "семестрів",
 } satisfies PluralForms;
 
 const NOW = "Зараз";
@@ -87,7 +78,7 @@ function openCaseSides(
 				},
 				{
 					label: "З ким зіставлено",
-					title: countWord(count, SIMILAR_STUDENTS),
+					title: countWith(count, SIMILAR_STUDENTS),
 					rows: [[NOW, "Приєднано до найближчого збігу"]],
 				},
 			];
@@ -96,7 +87,7 @@ function openCaseSides(
 			return [
 				{
 					label: "На сайті",
-					title: countWord(count, SEMESTERS),
+					title: countWith(count, SEMESTERS),
 					rows: [
 						["Навчальний рік", year === null ? "—" : `${year}–${year + 1}`],
 						[STATE, "Залишаються на сайті"],
@@ -118,7 +109,7 @@ function openCaseSides(
 				},
 				{
 					label: "З чим зіставлено",
-					title: countWord(count, SIMILAR_COURSES),
+					title: countWith(count, SIMILAR_COURSES),
 					rows: [[NOW, "Окрема дисципліна"]],
 				},
 			];
@@ -131,7 +122,7 @@ function openCaseSides(
 				},
 				{
 					label: "З ким зіставлено",
-					title: countWord(count, SIMILAR_TEACHERS),
+					title: countWith(count, SIMILAR_TEACHERS),
 					rows: [[NOW, "Семестр без цього викладача"]],
 				},
 			];

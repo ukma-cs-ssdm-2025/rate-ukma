@@ -5,6 +5,7 @@ import type {
 	SyncSummary,
 } from "@/lib/api/generated";
 import { CHANGES_ACCUSATIVE, countWith, formatCount } from "./syncFormat";
+import type { PluralForms } from "./syncFormat";
 import { kindParts } from "./syncOverview";
 
 export const REVIEW_STEPS = [
@@ -112,12 +113,6 @@ export interface InboxStep {
 	count: number;
 }
 
-const QUESTIONS_RATED = {
-	one: "з оцінками",
-	few: "з оцінками",
-	many: "з оцінками",
-};
-
 function stepOf(summary: SyncSummary, name: string) {
 	return summary.steps.find((step) => step.step === name);
 }
@@ -141,7 +136,7 @@ function questionsText(summary: SyncSummary): string {
 	if (rated === 0) {
 		return `Усі ${formatCount(other)} без оцінок.`;
 	}
-	return `${countWith(rated, QUESTIONS_RATED)}, ${formatCount(other)} без оцінок.`;
+	return `${formatCount(rated)} з оцінками, ${formatCount(other)} без оцінок.`;
 }
 
 function linksText(summary: SyncSummary): string {
@@ -230,7 +225,11 @@ export function previewLines(preview: SyncPreviewResponse): PreviewLines {
 	return { main, notes };
 }
 
-const PARTS = { one: "частину", few: "частини", many: "частин" };
+const PARTS = {
+	one: "частину",
+	few: "частини",
+	many: "частин",
+} satisfies PluralForms;
 
 export function batchDoneText(
 	progress: Readonly<{ applied: number; parts: number }>,

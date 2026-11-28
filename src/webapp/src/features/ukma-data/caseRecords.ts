@@ -1,15 +1,8 @@
 import type { UkmaDataRecord, UkmaDataReviewCase } from "@/lib/api/generated";
 import { academicYear, candidateIds } from "./reviewCases";
-import { countWith, formatCount } from "./syncFormat";
-import type { PluralForms } from "./syncFormat";
+import { countWith, formatCount, SEMESTERS } from "./syncFormat";
 
-export const MAX_RECORDS = 200;
-
-const SEMESTERS = {
-	one: "семестр",
-	few: "семестри",
-	many: "семестрів",
-} satisfies PluralForms;
+const MAX_RECORDS = 200;
 
 export interface RecordsSummary {
 	heading: string;

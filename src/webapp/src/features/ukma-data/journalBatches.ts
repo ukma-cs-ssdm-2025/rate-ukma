@@ -8,7 +8,6 @@ export type JournalItem =
 			parts: readonly SyncJournalEntry[];
 	  };
 
-/** Applied parts of one «Застосувати всі» share a batch key. */
 function continues(newer: SyncJournalEntry, older: SyncJournalEntry): boolean {
 	return (
 		newer.batch_key !== null &&

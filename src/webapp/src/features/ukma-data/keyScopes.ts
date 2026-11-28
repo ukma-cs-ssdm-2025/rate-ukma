@@ -4,7 +4,7 @@ export interface ScopeNeed {
 	accepted: readonly string[];
 }
 
-export const SCOPE_NEEDS: readonly ScopeNeed[] = [
+const SCOPE_NEEDS: readonly ScopeNeed[] = [
 	{ area: "зміни з САЗ", scope: "catalog:read", accepted: ["catalog:read"] },
 	{
 		area: "справи",

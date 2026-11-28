@@ -2,8 +2,10 @@ import { Link } from "@tanstack/react-router";
 
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useUkmaDataSyncRunApprovalsList } from "@/lib/api/generated";
-import { approvalTerm, approverName, NO_RETRY } from "../syncOverview";
+import { approvalTerm } from "../syncOverview";
 import { Ago, DataSection, Term } from "./Term";
+import { personName } from "../syncFormat";
+import { NO_RETRY } from "../syncQueries";
 
 const SHOWN = 5;
 
@@ -46,7 +48,7 @@ export function OverviewApplied({ runId }: Readonly<{ runId: number }>) {
 									{approval.selection}
 								</span>
 								<span className="shrink-0 text-muted-foreground">
-									{approverName(approval.user_email)},{" "}
+									{personName(approval.user_email)},{" "}
 									<Ago iso={approval.created_at} />
 								</span>
 							</li>

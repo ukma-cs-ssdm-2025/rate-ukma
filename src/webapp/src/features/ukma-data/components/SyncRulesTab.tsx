@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Switch } from "@/components/ui/Switch";
 import type { SyncChangeGroupEnum, SyncPolicy } from "@/lib/api/generated";
+import { personName } from "../syncFormat";
 import {
 	useUkmaDataSyncPoliciesList,
 	useUkmaDataSyncPolicyChangesList,
@@ -14,8 +15,7 @@ import {
 import { kindLabel } from "../sync";
 import { actionFailure } from "../syncActions";
 import { GROUP_LABELS } from "../syncLabels";
-import { invalidateSyncQueries } from "../syncQueries";
-import { approverName, NO_RETRY } from "../syncOverview";
+import { NO_RETRY, invalidateSyncQueries } from "../syncQueries";
 import { Ago, DataSection, Term } from "./Term";
 import { UkmaDataError } from "./UkmaDataError";
 
@@ -41,7 +41,7 @@ function PolicyChanges() {
 					{kindLabel(change.kind)}: {MODE_WORDS[change.old_mode]} →{" "}
 					{MODE_WORDS[change.new_mode]}.{" "}
 					<span className="text-muted-foreground">
-						{approverName(change.user_email)}, <Ago iso={change.changed_at} />
+						{personName(change.user_email)}, <Ago iso={change.changed_at} />
 					</span>
 				</li>
 			))}

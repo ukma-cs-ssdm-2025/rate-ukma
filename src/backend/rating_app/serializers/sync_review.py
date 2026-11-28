@@ -19,6 +19,7 @@ from rating_app.models.sync import (
 from rating_app.serializers.sync import (
     SyncRunSerializer,
 )
+from rating_app.serializers.sync_actions import SyncApprovalCountsSerializer
 
 
 class SyncSummaryStepSerializer(serializers.Serializer):
@@ -177,7 +178,7 @@ class SyncApprovalDetailSerializer(serializers.Serializer):
     group = serializers.CharField(allow_blank=True)
     kind = serializers.CharField(allow_blank=True)
     outcome = serializers.ChoiceField(choices=SyncApprovalOutcome.choices)
-    counts = serializers.JSONField()
+    counts = SyncApprovalCountsSerializer()
     error = serializers.CharField(allow_blank=True)
     user_email = serializers.EmailField(allow_null=True)
     created_at = serializers.DateTimeField()

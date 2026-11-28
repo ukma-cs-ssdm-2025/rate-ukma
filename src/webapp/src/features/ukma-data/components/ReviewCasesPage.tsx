@@ -14,7 +14,6 @@ import {
 	caseListParams,
 	DECIDED_ELSEWHERE,
 	filterCases,
-	NO_RETRY,
 	openCasesLine,
 	pageSlice,
 	rangeText,
@@ -29,6 +28,7 @@ import {
 import { KeyCheckError } from "./CaseActions";
 import { DataSection } from "./Term";
 import { UkmaDataError } from "./UkmaDataError";
+import { NO_RETRY } from "../syncQueries";
 
 export function ReviewCasesPage() {
 	const [filters, setParams] = useCaseFilterParams();

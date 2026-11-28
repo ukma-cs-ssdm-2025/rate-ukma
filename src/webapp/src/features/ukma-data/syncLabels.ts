@@ -45,7 +45,7 @@ export const ANSWER_LABELS = {
 	relink: "перепривʼязати",
 } satisfies Record<keyof SyncSummaryAnswers, string>;
 
-export const SYNC_KINDS = [
+const SYNC_KINDS = [
 	"new_faculty",
 	"link_faculty",
 	"change_faculty",
@@ -142,24 +142,6 @@ export const SKIP_REASON_LABELS = {
 	unknown_programme: "Невідома програма",
 	identity_collision: "Дві дисципліни з однаковою назвою й кафедрою",
 } satisfies Record<SkipReason, string>;
-
-export const SUPERSEDED_REASONS = [
-	"replaced",
-	"stale",
-	"exists",
-	"identity_collision",
-	"dependency_rejected",
-] as const;
-
-export type SupersededReason = (typeof SUPERSEDED_REASONS)[number];
-
-export const SUPERSEDED_REASON_LABELS = {
-	replaced: "замінено новішою зміною",
-	stale: "дані в Rate UKMA уже інші",
-	exists: "запис уже існує",
-	identity_collision: "дві дисципліни з однаковою назвою й кафедрою",
-	dependency_rejected: "відхилено зміну, від якої вона залежить",
-} satisfies Record<SupersededReason, string>;
 
 export const FAILED_RUN_REASONS = [
 	"short_read",

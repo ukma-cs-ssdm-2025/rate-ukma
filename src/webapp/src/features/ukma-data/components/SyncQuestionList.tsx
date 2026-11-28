@@ -20,10 +20,9 @@ import {
 } from "@/lib/api/generated";
 import { kindLabel } from "../sync";
 import { actionFailure } from "../syncActions";
-import { invalidateSyncQueries } from "../syncQueries";
+import { NO_RETRY, invalidateSyncQueries } from "../syncQueries";
 import { ApplyAnswers, SettleUnrated } from "./SyncQuestionActions";
 import { countWith, RATINGS } from "../syncFormat";
-import { NO_RETRY } from "../syncOverview";
 import { Ago } from "./Term";
 import { UkmaDataError } from "./UkmaDataError";
 

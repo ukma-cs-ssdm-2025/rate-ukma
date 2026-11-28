@@ -30,8 +30,8 @@ import {
 	unmergeCourseId,
 } from "../caseActions";
 import { recordTitle, titleRepeats } from "../caseRecords";
-import { candidateIds, NO_RETRY, READ_ONLY } from "../reviewCases";
-import { JOURNAL_QUERY_KEY } from "../syncQueries";
+import { candidateIds, READ_ONLY } from "../reviewCases";
+import { JOURNAL_QUERY_KEY, NO_RETRY } from "../syncQueries";
 import { useCaseRecords } from "./CaseRecords";
 
 type Pending =
@@ -43,9 +43,7 @@ interface Result {
 	text: string;
 }
 
-export function invalidateCaseQueries(
-	queryClient: ReturnType<typeof useQueryClient>,
-) {
+function invalidateCaseQueries(queryClient: ReturnType<typeof useQueryClient>) {
 	void queryClient.invalidateQueries({
 		queryKey: getUkmaDataReviewCasesListQueryKey(),
 	});

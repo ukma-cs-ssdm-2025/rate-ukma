@@ -280,7 +280,7 @@ class SyncRevertResponseSerializer(serializers.Serializer):
     skipped = serializers.IntegerField(min_value=0)
 
 
-class SyncJournalCountsSerializer(serializers.Serializer):
+class SyncApprovalCountsSerializer(serializers.Serializer):
     applied = serializers.IntegerField(required=False)
     rejected = serializers.IntegerField(required=False)
     reverted = serializers.IntegerField(required=False)
@@ -292,6 +292,9 @@ class SyncJournalCountsSerializer(serializers.Serializer):
     deadline_seconds = serializers.IntegerField(required=False)
     plans_deduplicated = serializers.IntegerField(required=False)
     plans_deduplicated_by_move = serializers.IntegerField(required=False)
+
+
+class SyncJournalCountsSerializer(SyncApprovalCountsSerializer):
     kind = serializers.ChoiceField(choices=KIND_CHOICES, required=False)
     old_mode = serializers.ChoiceField(choices=SyncPolicyMode.choices, required=False)
     new_mode = serializers.ChoiceField(choices=SyncPolicyMode.choices, required=False)

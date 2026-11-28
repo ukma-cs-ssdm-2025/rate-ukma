@@ -8,10 +8,9 @@ import type {
 	SyncRevertResponse,
 } from "@/lib/api/generated";
 import { DECISION_FAILED_TEXT } from "./caseActions";
-import { errorStatus } from "./ukmaDataErrors";
+import { apiFailure, errorStatus } from "./ukmaDataErrors";
 import { kindLabel } from "./sync";
-import { countWith, formatCount } from "./syncFormat";
-import type { PluralForms } from "./syncFormat";
+import { countWith, formatCount, RECORDS } from "./syncFormat";
 import { ANSWER_LABELS } from "./syncLabels";
 import { GROUP_ORDER } from "./syncOverview";
 import { TERMS } from "./syncTerms";
@@ -45,66 +44,40 @@ export interface ActionFailure {
 	journal: boolean;
 }
 
-interface ErrorBody {
-	readonly code?: unknown;
-	readonly detail?: unknown;
-}
-
 const LOST_STATUSES = new Set([502, 504]);
 
-function errorBody(error: unknown): ErrorBody | null {
-	if (!axios.isAxiosError<ErrorBody>(error)) {
-		return null;
-	}
-	const data = error.response?.data;
-	return typeof data === "object" && data !== null ? data : null;
-}
-
-function detailText(body: ErrorBody | null): string | null {
-	return typeof body?.detail === "string" && body.detail.length > 0
-		? body.detail
-		: null;
-}
+const GENERIC_FAILURE = "Не вдалося виконати дію. Спробуйте ще.";
 
 export function actionFailure(error: unknown): ActionFailure {
-	if (axios.isAxiosError(error)) {
-		const status = error.response?.status;
-		if (
-			error.code === "ECONNABORTED" ||
-			status === undefined ||
-			LOST_STATUSES.has(status)
-		) {
-			return {
-				kind: "lost",
-				code: null,
-				text: LOST_ANSWER_TEXT,
-				retry: false,
-				journal: true,
-			};
-		}
-		const body = errorBody(error);
-		const code = body?.code;
-		if (typeof code === "string" && isRefusalCode(code)) {
-			return {
-				kind: "refused",
-				code,
-				text: REFUSAL_TEXT[code],
-				retry: code === "selection_changed",
-				journal: code === "failed" || code === "in_progress",
-			};
-		}
+	const failure = apiFailure(error);
+	if (
+		failure !== null &&
+		(failure.timedOut ||
+			failure.status === undefined ||
+			LOST_STATUSES.has(failure.status))
+	) {
 		return {
-			kind: "error",
+			kind: "lost",
 			code: null,
-			text: detailText(body) ?? "Не вдалося виконати дію. Спробуйте ще.",
-			retry: true,
-			journal: false,
+			text: LOST_ANSWER_TEXT,
+			retry: false,
+			journal: true,
+		};
+	}
+	const code = failure?.code;
+	if (code != null && isRefusalCode(code)) {
+		return {
+			kind: "refused",
+			code,
+			text: REFUSAL_TEXT[code],
+			retry: code === "selection_changed",
+			journal: code === "failed" || code === "in_progress",
 		};
 	}
 	return {
 		kind: "error",
 		code: null,
-		text: "Не вдалося виконати дію. Спробуйте ще.",
+		text: failure?.detail ?? GENERIC_FAILURE,
 		retry: true,
 		journal: false,
 	};
@@ -121,17 +94,8 @@ const modeName = (value: SyncPolicyModeEnum | null): string =>
 const isAnswer = (value: string): value is keyof typeof ANSWER_LABELS =>
 	Object.hasOwn(ANSWER_LABELS, value);
 
-export const journalWho = (entry: SyncJournalEntry): string =>
-	entry.who === null ? "автоматично" : entry.who.split("@")[0] || entry.who;
-
 const autoSuffix = (entry: SyncJournalEntry): string =>
 	entry.who === null ? " (автоматично)" : "";
-
-const RECORDS = {
-	one: "запис",
-	few: "записи",
-	many: "записів",
-} satisfies PluralForms;
 
 const APPLY_VERBS = {
 	link: "Звʼязано з САЗ",

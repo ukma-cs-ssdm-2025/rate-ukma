@@ -10,8 +10,7 @@ import {
 } from "@/lib/api/generated";
 import { actionFailure } from "../syncActions";
 import { formatCount } from "../syncFormat";
-import { NO_RETRY } from "../syncOverview";
-import { invalidateSyncQueries } from "../syncQueries";
+import { NO_RETRY, invalidateSyncQueries } from "../syncQueries";
 import { SyncApplyBar } from "./SyncApplyBar";
 
 export function SettleUnrated() {

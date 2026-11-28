@@ -2,9 +2,9 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import type { UkmaDataRecord, UkmaDataReviewCase } from "@/lib/api/generated";
 import { useUkmaDataRecordsList } from "@/lib/api/generated";
 import { caseRecordIds, recordsSummary } from "../caseRecords";
-import { NO_RETRY } from "../reviewCases";
 import { countWith, RATINGS } from "../syncFormat";
 import { UkmaDataError } from "./UkmaDataError";
+import { NO_RETRY } from "../syncQueries";
 
 export function useCaseRecords(reviewCase: UkmaDataReviewCase) {
 	const ids = caseRecordIds(reviewCase);
