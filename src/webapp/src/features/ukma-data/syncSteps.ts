@@ -4,7 +4,12 @@ import type {
 	SyncSelectionGroupEnum,
 	SyncSummary,
 } from "@/lib/api/generated";
-import { CHANGES_ACCUSATIVE, countWith, formatCount } from "./syncFormat";
+import {
+	CHANGES_ACCUSATIVE,
+	countWith,
+	formatCount,
+	PARTS,
+} from "./syncFormat";
 import { kindParts } from "./syncOverview";
 
 export const REVIEW_STEPS = [
@@ -13,6 +18,7 @@ export const REVIEW_STEPS = [
 	"new",
 	"changes",
 	"changes_rated",
+	"changes_quiet",
 	"questions",
 	"removed",
 ] as const;
@@ -23,6 +29,7 @@ export interface ReviewSlice {
 	group: SyncSelectionGroupEnum;
 	rated: boolean | null;
 	match: MatchEnum | null;
+	quiet: boolean | null;
 }
 
 interface StepCopy {
@@ -36,18 +43,24 @@ interface StepCopy {
 const slice = (
 	group: SyncSelectionGroupEnum,
 	extra: Partial<Omit<ReviewSlice, "group">> = {},
-): ReviewSlice => ({ group, rated: null, match: null, ...extra });
+): ReviewSlice => ({
+	group,
+	rated: null,
+	match: null,
+	quiet: null,
+	...extra,
+});
 
 export const STEP_COPY = {
 	links: {
-		title: "Звʼязки без змін на сайті",
+		title: "Зв'язки без змін на сайті",
 		hint: "Записи отримають id з САЗ. Студенти нічого не помітять.",
 		column: "Що це",
 		slice: slice("link", { match: "exact" }),
 		decidable: true,
 	},
 	links_check: {
-		title: "Звʼязки, які варто перевірити",
+		title: "Зв'язки, які варто перевірити",
 		hint: "Назва на сайті й у САЗ різна, перевірте, що це та сама дисципліна.",
 		column: "Назва на сайті й у САЗ",
 		slice: slice("link", { match: "review" }),
@@ -55,28 +68,35 @@ export const STEP_COPY = {
 	},
 	new: {
 		title: "Нові записи",
-		hint: "Зʼявляться на сайті: нові семестри, дисципліни, кафедри.",
-		column: "Що зʼявиться",
+		hint: "З'являться на сайті: нові семестри, дисципліни, кафедри.",
+		column: "Що з'явиться",
 		slice: slice("new"),
 		decidable: true,
 	},
 	changes: {
 		title: "Зміни на сторінках без оцінок",
-		hint: "Назва, кафедра чи кредити зміняться там, де ще ніхто не оцінював.",
+		hint: "Студенти побачать нові значення там, де ще ніхто не оцінював.",
 		column: "Що зміниться",
-		slice: slice("change", { rated: false }),
+		slice: slice("change", { rated: false, quiet: false }),
 		decidable: true,
 	},
 	changes_rated: {
 		title: "Зміни на сторінках з оцінками",
 		hint: "Студенти це помітять. Перевірте незвичні значення.",
 		column: "Що зміниться",
-		slice: slice("change", { rated: true }),
+		slice: slice("change", { rated: true, quiet: false }),
+		decidable: true,
+	},
+	changes_quiet: {
+		title: "Зміни, яких студенти не побачать",
+		hint: "Змінився лише стан дисципліни: викладається вона чи вже завершена. На сайті цього не видно.",
+		column: "Що зміниться",
+		slice: slice("change", { quiet: true }),
 		decidable: true,
 	},
 	questions: {
 		title: "Питання",
-		hint: "Чи це одна дисципліна, куди належить семестр. Відповіді поки в консолі.",
+		hint: "Чи це одна дисципліна, куди належить семестр. Дайте відповідь, потім застосуйте відповіді.",
 		column: "Питання",
 		slice: slice("mapping"),
 		decidable: false,
@@ -96,12 +116,6 @@ export interface InboxStep {
 	text: string;
 	count: number;
 }
-
-const QUESTIONS_RATED = {
-	one: "з оцінками",
-	few: "з оцінками",
-	many: "з оцінками",
-};
 
 function stepOf(summary: SyncSummary, name: string) {
 	return summary.steps.find((step) => step.step === name);
@@ -124,9 +138,35 @@ function questionsText(summary: SyncSummary): string {
 	const other =
 		countOf(summary, "other_questions") + (asked?.count ?? 0) - rated;
 	if (rated === 0) {
-		return `Усі ${formatCount(other)} без оцінок. Відповіді поки в консолі.`;
+		return `Усі ${formatCount(other)} без оцінок.`;
 	}
-	return `${countWith(rated, QUESTIONS_RATED)}, ${formatCount(other)} без оцінок. Відповіді поки в консолі.`;
+	return `${formatCount(rated)} з оцінками, ${formatCount(other)} без оцінок.`;
+}
+
+function linksText(summary: SyncSummary): string {
+	const links = stepOf(summary, "exact_links");
+	const rated = links?.rated ?? 0;
+	if (rated === 0) {
+		return STEP_COPY.links.hint;
+	}
+	const why =
+		rated === links?.count
+			? "Чекають на вас, бо на всіх цих сторінках є оцінки."
+			: `Чекають на вас, бо на ${formatCount(rated)} з них є оцінки.`;
+	return `${STEP_COPY.links.hint} ${why}`;
+}
+
+function stepText(summary: SyncSummary, step: ReviewStep): string {
+	switch (step) {
+		case "links":
+			return linksText(summary);
+		case "new":
+			return newText(summary);
+		case "questions":
+			return questionsText(summary);
+		default:
+			return STEP_COPY[step].hint;
+	}
 }
 
 export function inboxSteps(summary: SyncSummary): InboxStep[] {
@@ -138,6 +178,7 @@ export function inboxSteps(summary: SyncSummary): InboxStep[] {
 		new: countOf(summary, "new_rows"),
 		changes: (changes?.count ?? 0) - rated,
 		changes_rated: rated,
+		changes_quiet: countOf(summary, "quiet_changes"),
 		questions:
 			countOf(summary, "rated_questions") + countOf(summary, "other_questions"),
 		removed: countOf(summary, "removed"),
@@ -148,12 +189,7 @@ export function inboxSteps(summary: SyncSummary): InboxStep[] {
 					{
 						step,
 						title: STEP_COPY[step].title,
-						text:
-							step === "new"
-								? newText(summary)
-								: step === "questions"
-									? questionsText(summary)
-									: STEP_COPY[step].hint,
+						text: stepText(summary, step),
 						count: counts[step],
 					},
 				]
@@ -192,8 +228,6 @@ export function previewLines(preview: SyncPreviewResponse): PreviewLines {
 	}
 	return { main, notes };
 }
-
-const PARTS = { one: "частину", few: "частини", many: "частин" };
 
 export function batchDoneText(
 	progress: Readonly<{ applied: number; parts: number }>,

@@ -1,7 +1,7 @@
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { SyncSummary } from "@/lib/api/generated";
-import { formatCount } from "../syncFormat";
-import { changesText, skippedReasons } from "../syncOverview";
+import { CHANGES, countWith, formatCount } from "../syncFormat";
+import { skippedReasons } from "../syncOverview";
 import { inboxSteps } from "../syncSteps";
 import { SyncStepList } from "./SyncStepList";
 import { DataSection, Term } from "./Term";
@@ -40,7 +40,7 @@ export function OverviewWaiting({
 			{loading ? <Skeleton className="h-40 rounded-xl" /> : null}
 			{summary === null && !loading ? (
 				<p className="text-sm text-muted-foreground">
-					Поки нічого не чекає: зміни зʼявляться після першого читання САЗ.
+					Поки нічого не чекає: зміни з'являться після першого читання САЗ.
 				</p>
 			) : null}
 			{summary !== null && total === 0 ? (
@@ -51,7 +51,7 @@ export function OverviewWaiting({
 			{steps.length > 0 ? <SyncStepList steps={steps} /> : null}
 			{summary !== null && total > 0 ? (
 				<p className="text-sm text-muted-foreground">
-					Разом {changesText(total)}.
+					Разом {countWith(total, CHANGES)}.
 				</p>
 			) : null}
 			{summary === null ? null : <Skipped summary={summary} />}

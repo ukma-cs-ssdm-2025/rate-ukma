@@ -1,39 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import { approval, rejection, summary } from "./components/dataTestData";
-import { timeAgo } from "./syncFormat";
-import {
-	approvalCounts,
-	approvalTerm,
-	approverName,
-	groupCounts,
-	kindParts,
-	skippedReasons,
-} from "./syncOverview";
+import { personName, timeAgo } from "./syncFormat";
+import { approvalTerm, kindParts, skippedReasons } from "./syncOverview";
 
 const NOW = Date.parse("2030-09-10T12:00:00Z");
-
-describe("groupCounts", () => {
-	it("sums the review steps into the five groups, in reading order", () => {
-		const groups = groupCounts(summary);
-
-		expect(
-			groups.map((group) => [group.group, group.count, group.rated]),
-		).toEqual([
-			["new", 812, 0],
-			["link", 301, 0],
-			["change", 150, 4],
-			["mapping", 18, 3],
-			["removed", 3, 0],
-		]);
-		expect(groups[3]?.kinds).toEqual({ merge_courses: 15, place_offering: 3 });
-	});
-});
 
 describe("kindParts", () => {
 	it("names each kind in plain words, largest first", () => {
 		expect(kindParts({ new_course: 40, new_offering: 772 })).toBe(
-			"курси в семестрі 772, курси 40",
+			"семестри дисциплін 772, дисципліни 40",
 		);
 	});
 });
@@ -54,20 +30,13 @@ describe("approval words", () => {
 		expect(approvalTerm({ ...approval, outcome: "refused" })).toBeNull();
 	});
 
-	it("calls a revert «відкочено» and counts what it put back", () => {
-		const revert = {
-			...approval,
-			action: "revert" as const,
-			counts: { reverted: 3 },
-		};
-
-		expect(approvalTerm(revert)).toBe("reverted");
-		expect(approvalCounts(revert.counts).reverted).toBe(3);
+	it("calls a revert «відкочено»", () => {
+		expect(approvalTerm({ ...approval, action: "revert" })).toBe("reverted");
 	});
 
-	it("names the approver by the email's local part, or auto", () => {
-		expect(approverName("o.testenko@ukma.edu.ua")).toBe("o.testenko");
-		expect(approverName(null)).toBe("авто");
+	it("names a person by the email's local part, or says automatic", () => {
+		expect(personName("o.testenko@ukma.edu.ua")).toBe("o.testenko");
+		expect(personName(null)).toBe("автоматично");
 	});
 });
 

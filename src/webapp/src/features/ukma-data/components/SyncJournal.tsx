@@ -24,23 +24,21 @@ import {
 	useUkmaDataStatusRetrieve,
 } from "@/lib/api/generated";
 import { undoneMergeIds } from "../caseActions";
+import { journalItems } from "../journalBatches";
 import {
 	journalEntryNumber,
 	journalNote,
 	journalTitle,
 	decisionErrorText,
 } from "../syncActions";
-import { formatCount } from "../syncFormat";
+import { countWith, formatCount, PARTS, personName } from "../syncFormat";
 import { PAGE_SIZE } from "../syncLabels";
-import { NO_RETRY } from "../syncOverview";
-import { JOURNAL_QUERY_KEY } from "../syncQueries";
+import { JOURNAL_QUERY_KEY, NO_RETRY } from "../syncQueries";
 import { KeyCheckError, UnmergeAction } from "./CaseActions";
 import { SyncReviewRow } from "./SyncReviewRows";
 import { SyncRevertButton, SyncRevertDialog } from "./SyncRevertDialog";
 import { Ago } from "./Term";
 import { UkmaDataError } from "./UkmaDataError";
-
-const CHANGES_PAGE = 20;
 
 function JournalChanges({
 	runId,
@@ -51,7 +49,7 @@ function JournalChanges({
 		queryFn: ({ pageParam, signal }) =>
 			ukmaDataSyncRunChangesList(
 				runId,
-				{ approval: approvalId, page: pageParam, page_size: CHANGES_PAGE },
+				{ approval: approvalId, page: pageParam, page_size: PAGE_SIZE },
 				signal,
 			),
 		initialPageParam: 1,
@@ -87,7 +85,7 @@ function JournalChanges({
 	if (items.length === 0) {
 		return (
 			<p className="border-t bg-muted/40 px-4 py-3 text-sm text-muted-foreground sm:px-5">
-				Немає записів, повʼязаних із цим рішенням.
+				Немає записів, пов'язаних із цим рішенням.
 			</p>
 		);
 	}
@@ -95,13 +93,7 @@ function JournalChanges({
 		<div className="border-t bg-muted/40">
 			<ul aria-label="Записи рішення" className="divide-y">
 				{items.map((change) => (
-					<SyncReviewRow
-						key={change.id}
-						change={change}
-						selectable={false}
-						included
-						onToggle={() => undefined}
-					/>
+					<SyncReviewRow key={change.id} change={change} selection={null} />
 				))}
 			</ul>
 			<div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 text-sm text-muted-foreground sm:px-5">
@@ -164,8 +156,8 @@ function JournalRow({
 						) : null}
 					</p>
 					<p className="text-muted-foreground">
-						{entry.who ?? "автоматично"}, <Ago iso={entry.when} />
-						{number === "—" ? null : `, ${number}`}
+						{personName(entry.who)}, <Ago iso={entry.when} />
+						{number === null ? null : `, ${number}`}
 					</p>
 					{note.length > 0 ? (
 						<p className="text-muted-foreground">{note}</p>
@@ -204,6 +196,72 @@ function JournalRow({
 			</div>
 			{open && entry.run_id !== null && entry.approval_id !== null ? (
 				<JournalChanges runId={entry.run_id} approvalId={entry.approval_id} />
+			) : null}
+		</li>
+	);
+}
+
+function JournalBatch({
+	head,
+	parts,
+	onRevert,
+	decideEnabled,
+}: Readonly<{
+	head: SyncJournalEntry;
+	parts: readonly SyncJournalEntry[];
+	onRevert: (entry: SyncJournalEntry) => void;
+	decideEnabled: boolean;
+}>) {
+	const [open, setOpen] = useState(false);
+	const note = journalNote(head);
+	return (
+		<li className="text-sm">
+			<div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-3 sm:px-5">
+				<div className="min-w-0 flex-1 space-y-0.5">
+					<p className="break-words">
+						{journalTitle(head)}, за {countWith(parts.length, PARTS)}
+						{head.reverted ? (
+							<span className="text-muted-foreground">, відкочено</span>
+						) : null}
+					</p>
+					<p className="text-muted-foreground">
+						{personName(head.who)}, <Ago iso={head.when} />
+					</p>
+					{note.length > 0 ? (
+						<p className="text-muted-foreground">{note}</p>
+					) : null}
+				</div>
+				<Button
+					variant="ghost"
+					size="sm"
+					className="shrink-0 self-start sm:self-center"
+					aria-expanded={open}
+					onClick={() => setOpen((current) => !current)}
+				>
+					Частини
+					<ChevronDown
+						className={cn(
+							"transition-transform duration-200",
+							open && "rotate-180",
+						)}
+					/>
+				</Button>
+			</div>
+			{open ? (
+				<ul
+					aria-label="Частини застосування"
+					className="divide-y border-t bg-muted/40"
+				>
+					{parts.map((part) => (
+						<JournalRow
+							key={part.id}
+							entry={part}
+							onRevert={onRevert}
+							decideEnabled={decideEnabled}
+							undone={false}
+						/>
+					))}
+				</ul>
 			) : null}
 		</li>
 	);
@@ -267,15 +325,25 @@ export function SyncJournal() {
 						aria-label="Журнал"
 						className="divide-y rounded-xl border bg-card"
 					>
-						{entries.map((entry) => (
-							<JournalRow
-								key={`${entry.kind}-${entry.id}`}
-								entry={entry}
-								onRevert={setReverting}
-								decideEnabled={decideEnabled}
-								undone={undone.has(entry.id)}
-							/>
-						))}
+						{journalItems(entries).map((item) =>
+							item.kind === "batch" ? (
+								<JournalBatch
+									key={`batch-${item.head.id}`}
+									head={item.head}
+									parts={item.parts}
+									onRevert={setReverting}
+									decideEnabled={decideEnabled}
+								/>
+							) : (
+								<JournalRow
+									key={`${item.entry.kind}-${item.entry.id}`}
+									entry={item.entry}
+									onRevert={setReverting}
+									decideEnabled={decideEnabled}
+									undone={undone.has(item.entry.id)}
+								/>
+							),
+						)}
 					</ul>
 					{journal.hasNextPage ? (
 						<div className="flex justify-end">
@@ -285,7 +353,7 @@ export function SyncJournal() {
 								onClick={() => void journal.fetchNextPage()}
 								disabled={journal.isFetchingNextPage}
 							>
-								Ще 20
+								Ще {PAGE_SIZE}
 							</Button>
 						</div>
 					) : null}

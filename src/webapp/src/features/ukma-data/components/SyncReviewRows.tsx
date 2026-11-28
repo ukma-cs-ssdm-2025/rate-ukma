@@ -20,7 +20,7 @@ function linkNoun(kind: string): string | null {
 		case "link_course":
 			return "Дисципліна";
 		case "link_offering":
-			return "Дисципліна в семестрі";
+			return "Семестр дисципліни";
 		default:
 			return null;
 	}
@@ -108,18 +108,25 @@ function FieldChange({
 
 function WhatChanges({ change }: Readonly<{ change: SyncChange }>) {
 	const link = change.group === "link";
-	if (change.view.rows.length > 0) {
+	const { note, rows } = change.view;
+	if (rows.length > 0) {
 		return (
-			<ul className="space-y-1.5">
-				{change.view.rows.map((row) => (
-					<FieldChange
-						key={`${row.field}-${row.after}`}
-						row={row}
-						link={link}
-					/>
-				))}
-			</ul>
+			<div className="space-y-1.5">
+				{note ? <p>{note}</p> : null}
+				<ul className="space-y-1.5">
+					{rows.map((row) => (
+						<FieldChange
+							key={`${row.field}-${row.after}`}
+							row={row}
+							link={link}
+						/>
+					))}
+				</ul>
+			</div>
 		);
+	}
+	if (note) {
+		return <p>{note}</p>;
 	}
 	const noun = link ? linkNoun(change.kind) : null;
 	return (
@@ -180,20 +187,21 @@ export function SyncReviewSkeleton() {
 	);
 }
 
+export interface RowSelection {
+	included: boolean;
+	locked: boolean;
+	onToggle: (id: number, included: boolean) => void;
+}
+
 export function SyncReviewRow({
 	change,
-	selectable,
-	included,
-	locked = false,
-	onToggle,
+	selection,
 }: Readonly<{
 	change: SyncChange;
-	selectable: boolean;
-	included: boolean;
-	locked?: boolean;
-	onToggle: (id: number, included: boolean) => void;
+	selection: RowSelection | null;
 }>) {
 	const id = `change-${change.id}`;
+	const included = selection?.included ?? true;
 	return (
 		<li
 			className={cn(
@@ -203,14 +211,16 @@ export function SyncReviewRow({
 			)}
 		>
 			<span className="flex h-5 items-center">
-				{selectable ? (
+				{selection === null ? null : (
 					<Checkbox
 						aria-labelledby={id}
-						checked={included}
-						disabled={locked}
-						onCheckedChange={(value) => onToggle(change.id, value === true)}
+						checked={selection.included}
+						disabled={selection.locked}
+						onCheckedChange={(value) =>
+							selection.onToggle(change.id, value === true)
+						}
 					/>
-				) : null}
+				)}
 			</span>
 			<div className="min-w-0 flex-1 space-y-1 sm:contents">
 				<div className="min-w-0">
@@ -234,7 +244,7 @@ export function SyncReviewRow({
 				{change.ratings > 0 ? (
 					<p className="text-muted-foreground tabular-nums sm:text-right sm:text-foreground">
 						<span className="sm:hidden">
-							{countWith(change.ratings, RATINGS)}
+							{countWith(change.ratings, RATINGS)} у дисципліни
 						</span>
 						<span className="hidden sm:inline">{change.ratings}</span>
 					</p>

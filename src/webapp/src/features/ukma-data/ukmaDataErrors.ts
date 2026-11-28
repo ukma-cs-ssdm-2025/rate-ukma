@@ -1,28 +1,42 @@
 import axios from "axios";
+import * as z from "zod";
 
-export const UKMA_DATA_FORBIDDEN = "ukma_data_forbidden";
+const UKMA_DATA_FORBIDDEN = "ukma_data_forbidden";
 
 export type UkmaErrorKind = "forbidden" | "staff" | "down" | "unset" | "other";
 
-interface ErrorBody {
-	readonly code?: unknown;
+const errorBody = z.object({
+	code: z.string().optional(),
+	detail: z.string().min(1).optional(),
+});
+
+export interface ApiFailure {
+	status: number | undefined;
+	timedOut: boolean;
+	code: string | null;
+	detail: string | null;
 }
 
-function responseCode(error: unknown): string | undefined {
-	if (!axios.isAxiosError<ErrorBody>(error)) {
-		return undefined;
+export function apiFailure(error: unknown): ApiFailure | null {
+	if (!axios.isAxiosError(error)) {
+		return null;
 	}
-	const code = error.response?.data?.code;
-	return typeof code === "string" ? code : undefined;
+	const body = errorBody.safeParse(error.response?.data);
+	return {
+		status: error.response?.status,
+		timedOut: error.code === "ECONNABORTED",
+		code: body.success ? (body.data.code ?? null) : null,
+		detail: body.success ? (body.data.detail ?? null) : null,
+	};
 }
 
 export const errorStatus = (error: unknown): number | undefined =>
-	axios.isAxiosError(error) ? error.response?.status : undefined;
+	apiFailure(error)?.status;
 
 export function ukmaErrorKind(error: unknown): UkmaErrorKind {
 	switch (errorStatus(error)) {
 		case 403:
-			return responseCode(error) === UKMA_DATA_FORBIDDEN
+			return apiFailure(error)?.code === UKMA_DATA_FORBIDDEN
 				? "forbidden"
 				: "staff";
 		case 502:

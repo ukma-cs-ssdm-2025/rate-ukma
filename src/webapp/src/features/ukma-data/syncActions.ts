@@ -8,10 +8,9 @@ import type {
 	SyncRevertResponse,
 } from "@/lib/api/generated";
 import { DECISION_FAILED_TEXT } from "./caseActions";
-import { errorStatus } from "./ukmaDataErrors";
+import { apiFailure, errorStatus } from "./ukmaDataErrors";
 import { kindLabel } from "./sync";
-import { countWith, formatCount } from "./syncFormat";
-import type { PluralForms } from "./syncFormat";
+import { countWith, formatCount, RECORDS } from "./syncFormat";
 import { ANSWER_LABELS } from "./syncLabels";
 import { GROUP_ORDER } from "./syncOverview";
 import { TERMS } from "./syncTerms";
@@ -45,77 +44,51 @@ export interface ActionFailure {
 	journal: boolean;
 }
 
-interface ErrorBody {
-	readonly code?: unknown;
-	readonly detail?: unknown;
-}
-
 const LOST_STATUSES = new Set([502, 504]);
 
-function errorBody(error: unknown): ErrorBody | null {
-	if (!axios.isAxiosError<ErrorBody>(error)) {
-		return null;
-	}
-	const data = error.response?.data;
-	return typeof data === "object" && data !== null ? data : null;
-}
-
-function detailText(body: ErrorBody | null): string | null {
-	return typeof body?.detail === "string" && body.detail.length > 0
-		? body.detail
-		: null;
-}
+const GENERIC_FAILURE = "Не вдалося виконати дію. Спробуйте ще.";
 
 export function actionFailure(error: unknown): ActionFailure {
-	if (axios.isAxiosError(error)) {
-		const status = error.response?.status;
-		if (
-			error.code === "ECONNABORTED" ||
-			status === undefined ||
-			LOST_STATUSES.has(status)
-		) {
-			return {
-				kind: "lost",
-				code: null,
-				text: LOST_ANSWER_TEXT,
-				retry: false,
-				journal: true,
-			};
-		}
-		const body = errorBody(error);
-		const code = body?.code;
-		if (typeof code === "string" && isRefusalCode(code)) {
-			return {
-				kind: "refused",
-				code,
-				text: REFUSAL_TEXT[code],
-				retry: code === "selection_changed",
-				journal: code === "failed" || code === "in_progress",
-			};
-		}
+	const failure = apiFailure(error);
+	if (
+		failure !== null &&
+		(failure.timedOut ||
+			failure.status === undefined ||
+			LOST_STATUSES.has(failure.status))
+	) {
 		return {
-			kind: "error",
+			kind: "lost",
 			code: null,
-			text: detailText(body) ?? "Не вдалося виконати дію. Спробуйте ще.",
-			retry: true,
-			journal: false,
+			text: LOST_ANSWER_TEXT,
+			retry: false,
+			journal: true,
+		};
+	}
+	const code = failure?.code;
+	if (code != null && isRefusalCode(code)) {
+		return {
+			kind: "refused",
+			code,
+			text: REFUSAL_TEXT[code],
+			retry: code === "selection_changed",
+			journal: code === "failed" || code === "in_progress",
 		};
 	}
 	return {
 		kind: "error",
 		code: null,
-		text: "Не вдалося виконати дію. Спробуйте ще.",
+		text: failure?.detail ?? GENERIC_FAILURE,
 		retry: true,
 		journal: false,
 	};
 }
 
 const MODE_LABELS = {
-	auto: TERMS.auto.label,
-	needs_approval: TERMS.needs_approval.label,
+	auto: TERMS.auto.label.toLowerCase(),
+	needs_approval: TERMS.needs_approval.label.toLowerCase(),
 } satisfies Record<SyncPolicyModeEnum, string>;
 
-const modeName = (value: SyncPolicyModeEnum | null): string =>
+export const modeName = (value: SyncPolicyModeEnum | null): string =>
 	value === null ? "—" : MODE_LABELS[value];
 
 const isAnswer = (value: string): value is keyof typeof ANSWER_LABELS =>
@@ -124,14 +97,8 @@ const isAnswer = (value: string): value is keyof typeof ANSWER_LABELS =>
 const autoSuffix = (entry: SyncJournalEntry): string =>
 	entry.who === null ? " (автоматично)" : "";
 
-const RECORDS = {
-	one: "запис",
-	few: "записи",
-	many: "записів",
-} satisfies PluralForms;
-
 const APPLY_VERBS = {
-	link: "Звʼязано з САЗ",
+	link: "Зв'язано з САЗ",
 	new: "Додано на сайт",
 	change: "Оновлено на сайті",
 	mapping: "Застосовано відповіді",
@@ -139,7 +106,7 @@ const APPLY_VERBS = {
 } satisfies Record<(typeof GROUP_ORDER)[number], string>;
 
 const REJECT_VERBS = {
-	link: "Відкладено звʼязки",
+	link: "Відкладено зв'язки",
 	new: "Відкладено нові записи",
 	change: "Відкладено зміни",
 	mapping: "Відкладено питання",
@@ -173,7 +140,7 @@ const JOURNAL_TITLES = {
 		const answer = entry.counts.answer;
 		const head = `Відповідь: ${kindLabel(entry.counts.kind ?? "—")}`;
 		return answer !== undefined && isAnswer(answer)
-			? `${head} — ${ANSWER_LABELS[answer]}`
+			? `${head}, ${ANSWER_LABELS[answer]}`
 			: head;
 	},
 	decision: (entry) => decisionTitle(entry),
@@ -204,14 +171,14 @@ const DECISION_TITLES = {
 } as const;
 
 const DECISION_ERRORS = {
-	same_course: "Не можна об'єднати курс сам із собою.",
-	course_merged: "Цей курс уже об'єднано з іншим.",
-	target_merged: "Курс, з яким об'єднують, уже об'єднано з іншим.",
-	level_mismatch: "Курси різного рівня: об'єднати можна лише однакові.",
-	not_merged: "Цей курс не об'єднано, тож роз'єднувати нічого.",
+	same_course: "Не можна об'єднати дисципліну саму із собою.",
+	course_merged: "Цю дисципліну вже об'єднано з іншою.",
+	target_merged: "Дисципліну, з якою об'єднують, уже об'єднано з іншою.",
+	level_mismatch: "Дисципліни різного рівня: об'єднати можна лише однакові.",
+	not_merged: "Цю дисципліну не об'єднано, тож роз'єднувати нічого.",
 	not_student_match: "Це не справа про студента.",
 	not_open: "Справу вже закрито або вона неактуальна.",
-	not_found: "UKMA Data не знає такої справи або курсу.",
+	not_found: "UKMA Data не знає такої справи або дисципліни.",
 	forbidden: "Ключ UKMA Data цього сервера не має доступу до цього розділу.",
 } satisfies Record<string, string>;
 
@@ -238,7 +205,7 @@ function decisionTitle(entry: SyncJournalEntry): string {
 	if (entry.outcome === "done") {
 		return head;
 	}
-	return `${head} — ${entry.outcome === "refused" ? "відмова" : "помилка"}`;
+	return `${head}, ${entry.outcome === "refused" ? "відмова" : "помилка"}`;
 }
 
 export const journalTitle = (entry: SyncJournalEntry): string =>
@@ -248,8 +215,8 @@ export function journalApplySummary(entry: SyncJournalEntry): string {
 	return `${verbFor(APPLY_VERBS, entry.group, "Застосовано")}: ${countWith(entry.counts.applied ?? 0, RECORDS)}`;
 }
 
-export const journalEntryNumber = (entry: SyncJournalEntry): string =>
-	entry.approval_id === null ? "—" : `рішення #${entry.approval_id}`;
+export const journalEntryNumber = (entry: SyncJournalEntry): string | null =>
+	entry.approval_id === null ? null : `рішення #${entry.approval_id}`;
 
 export const revertSummary = (result: Readonly<{ reverted: number }>): string =>
 	`Повернеться ${formatCount(result.reverted)}: поля отримають попередні значення. Нічого не видаляється.`;

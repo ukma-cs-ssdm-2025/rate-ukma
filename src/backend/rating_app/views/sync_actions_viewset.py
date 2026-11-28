@@ -59,7 +59,10 @@ REFUSAL_STATUS: dict[str, int] = {
     "no_proposed_changes": status.HTTP_422_UNPROCESSABLE_ENTITY,
 }
 
-INPUT_FIELDS = {"unknown preview token": "token", "client key conflict": "client_key"}
+INPUT_FIELDS: dict[decisions.SyncInputErrorCode, str] = {
+    "unknown_token": "token",
+    "client_key_conflict": "client_key",
+}
 
 
 @extend_schema(tags=["ukma-data"])
@@ -147,6 +150,7 @@ class SyncActionsViewSet(SyncViewSetBase):
                 kind=kind,
                 excluded=selection.excluded_ids(data),
                 client_key=data["client_key"],
+                batch_key=data.get("batch_key"),
                 max_changes=MAX_CHANGES,
                 deadline_seconds=DEADLINE_SECONDS,
                 preview_token=str(data["token"]),
@@ -275,6 +279,10 @@ class SyncActionsViewSet(SyncViewSetBase):
             "rated": data.get("rated"),
             "match": data.get("match"),
             "changed_field": data.get("changed_field"),
+            "quiet": data.get("quiet"),
+            "q": data.get("q"),
+            "year_from": data.get("year_from"),
+            "year_to": data.get("year_to"),
             "exclude_ids": data.get("exclude_ids") or [],
         }
         ids = selection.filter_ids(run, str(run.source), filters)

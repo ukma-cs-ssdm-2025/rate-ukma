@@ -21,7 +21,6 @@ import {
 	caseDetail,
 	caseListParams,
 	caseTitle,
-	NO_RETRY,
 	PAGE,
 	sortCases,
 	STATUS_LABELS,
@@ -29,6 +28,7 @@ import {
 import { CaseOutcome, CaseSides, CaseTechDetails } from "./CaseDetails";
 import { useCaseFilterParams, useCaseSearch } from "./ReviewCaseList";
 import { UkmaDataError } from "./UkmaDataError";
+import { NO_RETRY } from "../syncQueries";
 
 const STATUS_VARIANTS = {
 	open: "soft",
@@ -94,7 +94,7 @@ function CaseBody({
 				>
 					Усі справи
 				</Link>
-				<h1 className="mt-1 text-xl font-semibold">{caseTitle(reviewCase)}</h1>
+				<h1 className="mt-1 text-xl font-medium">{caseTitle(reviewCase)}</h1>
 				<p className="text-sm text-muted-foreground">
 					Справа {index + 1} з {order.length}
 				</p>

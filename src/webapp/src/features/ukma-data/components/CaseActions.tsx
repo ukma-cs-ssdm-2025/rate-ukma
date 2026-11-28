@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -12,10 +12,9 @@ import {
 } from "@/components/ui/Tooltip";
 import type { SyncJournalEntry, UkmaDataReviewCase } from "@/lib/api/generated";
 import {
-	getUkmaDataReviewCasesListQueryKey,
-	getUkmaDataStatusRetrieveQueryKey,
 	useUkmaDataCourseMerge,
 	useUkmaDataCourseUnmerge,
+	useUkmaDataRecordsList,
 	useUkmaDataReviewCaseDecide,
 } from "@/lib/api/generated";
 import {
@@ -24,32 +23,20 @@ import {
 	decideConfirm,
 	mergeConfirm,
 	mergeLabel,
+	ONLY_IN_SERVICE,
 	unmergeConfirm,
 	unmergeCourseId,
 } from "../caseActions";
+import { recordTitle, titleRepeats } from "../caseRecords";
 import { candidateIds, READ_ONLY } from "../reviewCases";
-import { JOURNAL_QUERY_KEY } from "../syncQueries";
+import { invalidateCaseQueries, NO_RETRY } from "../syncQueries";
+import { useCaseRecords } from "./CaseRecords";
+import { ResultLine } from "./ResultLine";
+import type { ActionResult } from "./ResultLine";
 
 type Pending =
 	| { kind: "decide"; reviewCase: UkmaDataReviewCase }
 	| { kind: "merge"; reviewCase: UkmaDataReviewCase; into: string };
-
-interface Result {
-	ok: boolean;
-	text: string;
-}
-
-export function invalidateCaseQueries(
-	queryClient: ReturnType<typeof useQueryClient>,
-) {
-	void queryClient.invalidateQueries({
-		queryKey: getUkmaDataReviewCasesListQueryKey(),
-	});
-	void queryClient.invalidateQueries({
-		queryKey: getUkmaDataStatusRetrieveQueryKey(),
-	});
-	void queryClient.invalidateQueries({ queryKey: [JOURNAL_QUERY_KEY] });
-}
 
 function Guarded({
 	enabled,
@@ -69,32 +56,6 @@ function Guarded({
 				{READ_ONLY}
 			</TooltipContent>
 		</Tooltip>
-	);
-}
-
-function ResultLine({ result }: Readonly<{ result: Result | null }>) {
-	const ref = useRef<HTMLParagraphElement>(null);
-	useEffect(() => {
-		if (result) {
-			ref.current?.focus();
-		}
-	}, [result]);
-	if (!result) {
-		return null;
-	}
-	return (
-		<p
-			ref={ref}
-			role={result.ok ? "status" : "alert"}
-			tabIndex={-1}
-			className={
-				result.ok
-					? "max-w-72 text-sm whitespace-normal"
-					: "max-w-72 text-sm whitespace-normal text-destructive"
-			}
-		>
-			<span aria-hidden="true">{result.ok ? "✓" : "✗"}</span> {result.text}
-		</p>
 	);
 }
 
@@ -119,7 +80,7 @@ export function KeyCheckError({
 	);
 }
 
-type CaseResult = Result & { caseId: string };
+type CaseResult = ActionResult & { caseId: string };
 
 export function CaseActions({
 	reviewCase,
@@ -134,6 +95,10 @@ export function CaseActions({
 	const busy = decide.isPending || merge.isPending;
 	const candidates =
 		reviewCase.kind === "course_match" ? candidateIds(reviewCase) : [];
+	const records = useCaseRecords(reviewCase).data?.items;
+	const name = (id: string) => recordTitle(records, id);
+	const fullName = (id: string) => recordTitle(records, id, true);
+	const repeats = titleRepeats(records, [reviewCase.subject_id, ...candidates]);
 
 	const confirm = () => {
 		if (!pending || busy) {
@@ -173,15 +138,23 @@ export function CaseActions({
 	};
 
 	if (reviewCase.status !== "open") {
-		return <ResultLine result={result} />;
+		return <ResultLine className="max-w-72" result={result} />;
 	}
 	if (
 		reviewCase.kind !== "student_match" &&
 		reviewCase.kind !== "course_match"
 	) {
-		return null;
+		return <p className="text-muted-foreground">{ONLY_IN_SERVICE}</p>;
 	}
-	const dialog = pending === null ? null : confirmText(pending);
+	const dialog =
+		pending === null
+			? null
+			: pending.kind === "decide"
+				? decideConfirm(pending.reviewCase)
+				: mergeConfirm(
+						fullName(pending.reviewCase.subject_id),
+						fullName(pending.into),
+					);
 	return (
 		<div className="flex flex-col gap-2">
 			<div className="flex flex-wrap gap-2">
@@ -203,13 +176,13 @@ export function CaseActions({
 								disabled={!decideEnabled || busy}
 								onClick={() => setPending({ kind: "merge", reviewCase, into })}
 							>
-								{mergeLabel(into)}
+								{mergeLabel(repeats ? fullName(into) : name(into))}
 							</Button>
 						</Guarded>
 					))
 				)}
 			</div>
-			<ResultLine result={result} />
+			<ResultLine className="max-w-72" result={result} />
 			<ConfirmDialog
 				open={pending !== null}
 				onOpenChange={(open) => {
@@ -226,12 +199,6 @@ export function CaseActions({
 	);
 }
 
-function confirmText(pending: Pending) {
-	return pending.kind === "decide"
-		? decideConfirm(pending.reviewCase)
-		: mergeConfirm(pending.reviewCase, pending.into);
-}
-
 export function UnmergeAction({
 	entry,
 	decideEnabled,
@@ -239,12 +206,16 @@ export function UnmergeAction({
 	const queryClient = useQueryClient();
 	const unmerge = useUkmaDataCourseUnmerge();
 	const [open, setOpen] = useState(false);
-	const [result, setResult] = useState<Result | null>(null);
+	const [result, setResult] = useState<ActionResult | null>(null);
 	const targetId = unmergeCourseId(entry);
+	const records = useUkmaDataRecordsList(
+		{ ids: targetId ?? "" },
+		{ query: { ...NO_RETRY.query, enabled: targetId !== null } },
+	).data?.items;
 	if (targetId === null) {
 		return null;
 	}
-	const confirm = unmergeConfirm(targetId);
+	const confirm = unmergeConfirm(recordTitle(records, targetId));
 	return (
 		<div className="flex flex-col items-end gap-1">
 			<Guarded enabled={decideEnabled}>
@@ -257,7 +228,7 @@ export function UnmergeAction({
 					Роз'єднати
 				</Button>
 			</Guarded>
-			<ResultLine result={result} />
+			<ResultLine className="max-w-72" result={result} />
 			<ConfirmDialog
 				open={open}
 				onOpenChange={setOpen}

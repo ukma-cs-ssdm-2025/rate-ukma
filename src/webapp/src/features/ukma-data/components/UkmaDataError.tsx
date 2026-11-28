@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 
 import { useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
 import { AlertTriangle, CloudOff, Settings, ShieldAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -11,7 +10,7 @@ import {
 	getAuthSessionRetrieveQueryKey,
 } from "@/lib/api/generated";
 import { notifySessionExpired } from "@/lib/auth/sessionExpiry";
-import { errorCopy, ukmaErrorKind } from "../ukmaDataErrors";
+import { errorCopy, errorStatus, ukmaErrorKind } from "../ukmaDataErrors";
 import type { UkmaErrorKind } from "../ukmaDataErrors";
 
 const ICONS = {
@@ -22,7 +21,7 @@ const ICONS = {
 	other: AlertTriangle,
 } satisfies Record<UkmaErrorKind, LucideIcon>;
 
-export function useStaffRecheck(kind: UkmaErrorKind) {
+function useStaffRecheck(kind: UkmaErrorKind) {
 	const queryClient = useQueryClient();
 	useEffect(() => {
 		if (kind !== "staff") {
@@ -36,11 +35,7 @@ export function useStaffRecheck(kind: UkmaErrorKind) {
 				}
 			})
 			.catch((sessionError: unknown) => {
-				if (
-					active &&
-					axios.isAxiosError(sessionError) &&
-					sessionError.response?.status === 401
-				) {
+				if (active && errorStatus(sessionError) === 401) {
 					notifySessionExpired();
 				}
 			});

@@ -3,7 +3,7 @@ import type {
 	UkmaDataReviewCaseKindEnum,
 } from "@/lib/api/generated";
 import { academicYear, candidateIds, formatDateTime } from "./reviewCases";
-import { formatCount, pluralForm } from "./syncFormat";
+import { countWith, SEMESTERS, yearSpan } from "./syncFormat";
 import type { PluralForms } from "./syncFormat";
 
 export interface CaseSide {
@@ -16,9 +16,6 @@ export interface CaseOption {
 	name: string;
 	effect: string;
 }
-
-const countWord = (count: number, forms: PluralForms): string =>
-	`${formatCount(count)} ${pluralForm(count, forms)}`;
 
 const SIMILAR_STUDENTS = {
 	one: "наявний студент",
@@ -38,19 +35,13 @@ const SIMILAR_TEACHERS = {
 	many: "схожих викладачів",
 } satisfies PluralForms;
 
-const SEMESTERS = {
-	one: "семестр",
-	few: "семестри",
-	many: "семестрів",
-} satisfies PluralForms;
-
 const NOW = "Зараз";
 const STATE = "Стан";
 const WHILE_OPEN = "Поки справа була відкрита";
 const INTERIM_LABELS = new Set([NOW, STATE]);
 
 export const DIFFERENT_PEOPLE =
-	"Якщо це різні люди — залиште справу відкритою; сервіс даних САЗ запитає ще раз, коли з'являться нові дані.";
+	"Якщо це різні люди, залиште справу відкритою: UKMA Data запитає ще раз, коли з'являться нові дані.";
 
 export function caseSides(
 	reviewCase: UkmaDataReviewCase,
@@ -87,11 +78,8 @@ function openCaseSides(
 				},
 				{
 					label: "З ким зіставлено",
-					title: countWord(count, SIMILAR_STUDENTS),
-					rows: [
-						[NOW, "Приєднано до найближчого збігу"],
-						["Імена", "Видно в сервісі даних САЗ"],
-					],
+					title: countWith(count, SIMILAR_STUDENTS),
+					rows: [[NOW, "Приєднано до найближчого збігу"]],
 				},
 			];
 		case "removals_held": {
@@ -99,9 +87,9 @@ function openCaseSides(
 			return [
 				{
 					label: "На сайті",
-					title: countWord(count, SEMESTERS),
+					title: countWith(count, SEMESTERS),
 					rows: [
-						["Навчальний рік", year === null ? "—" : `${year}–${year + 1}`],
+						["Навчальний рік", year === null ? "—" : yearSpan(year)],
 						[STATE, "Залишаються на сайті"],
 					],
 				},
@@ -121,7 +109,7 @@ function openCaseSides(
 				},
 				{
 					label: "З чим зіставлено",
-					title: countWord(count, SIMILAR_COURSES),
+					title: countWith(count, SIMILAR_COURSES),
 					rows: [[NOW, "Окрема дисципліна"]],
 				},
 			];
@@ -134,7 +122,7 @@ function openCaseSides(
 				},
 				{
 					label: "З ким зіставлено",
-					title: countWord(count, SIMILAR_TEACHERS),
+					title: countWith(count, SIMILAR_TEACHERS),
 					rows: [[NOW, "Семестр без цього викладача"]],
 				},
 			];
@@ -154,10 +142,13 @@ const OPTIONS = {
 	],
 	course_match: [
 		{
-			name: "Приєднати",
+			name: "Об'єднати",
 			effect: "семестр з'явиться на сторінці вибраної дисципліни.",
 		},
-		{ name: "Окремо", effect: "лишається окремою дисципліною." },
+		{
+			name: "Не об'єднувати",
+			effect: "семестр лишається окремою дисципліною.",
+		},
 	],
 	instructor_match: [
 		{ name: "Той самий викладач", effect: "його покажуть на семестрі." },
@@ -181,7 +172,7 @@ export function caseMeanwhile(reviewCase: UkmaDataReviewCase): string {
 		case "open":
 			return `Поки рішення немає, ${MEANWHILE[reviewCase.kind]}`;
 		case "decided":
-			return "Справу вирішено в сервісі даних САЗ; вище — що показували, поки вона була відкрита.";
+			return "Справу вирішено в UKMA Data. Вище те, що показували, поки вона була відкрита.";
 		case "obsolete":
 			return "Справа більше не актуальна: дані в САЗ змінились, і питання зникло.";
 	}

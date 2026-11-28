@@ -12,9 +12,6 @@ answer matches the question it settles without reading the whole catalog.
 
 from __future__ import annotations
 
-import uuid
-from typing import Any, cast
-
 from django.contrib.auth.models import User
 from django.db import transaction
 from django.utils import timezone
@@ -33,6 +30,7 @@ from rating_app.models import (
     SyncSource,
 )
 from rating_app.sync.catalog.mapping import premise_holds
+from rating_app.sync.json_values import as_dict, as_id, as_list, as_uuid
 
 MAPPING_KINDS = frozenset({"merge_courses", "move_offering", "place_offering", "relink_course"})
 
@@ -183,9 +181,9 @@ def _refs(
         case "merge_courses":
             return None, None, into_course if answer == MappingAnswer.MERGE else None
         case "move_offering":
-            source = _resolve_course(_text(_after(change).get("from_course")))
+            source = _resolve_course(as_id(as_dict(change.after).get("from_course")))
             offering = _resolve_offering(change.target_id)
-            into = _resolve_course(_text(_after(change).get("to_course_id")))
+            into = _resolve_course(as_id(as_dict(change.after).get("to_course_id")))
             return source, offering, into if answer == MappingAnswer.MOVE else None
         case "relink_course":
             return _resolve_course(change.target_id), None, None
@@ -200,71 +198,51 @@ def _into_course(change: SyncChange, answer: str, into: str | None) -> Course | 
     if answer not in {MappingAnswer.MERGE, MappingAnswer.PLACE}:
         return None
     if into is None or into not in _course_ids(change):
-        raise MappingAnswerError("Оберіть курс із запропонованих")
+        raise MappingAnswerError("Оберіть дисципліну із запропонованих")
     course = _resolve_course(into)
     if course is None:
-        raise MappingAnswerError("Курс не знайдено")
+        raise MappingAnswerError("Дисципліну не знайдено")
     return course
 
 
-def _after(change: SyncChange) -> dict[str, Any]:
-    return cast(dict[str, Any], change.after or {})
-
-
-def _text(value: object) -> str | None:
-    if value is None:
-        return None
-    text = str(value)
-    return text or None
-
-
 def _course_ids(change: SyncChange) -> list[str]:
-    after = _after(change)
+    after = as_dict(change.after)
     match change.kind:
         case "merge_courses":
-            courses = after.get("courses")
-            rows = cast(list[Any], courses) if isinstance(courses, list) else []
-            raw = [row.get("id") for row in rows if isinstance(row, dict)]
+            raw = [as_dict(row).get("id") for row in as_list(after.get("courses"))]
         case "move_offering":
             raw = [after.get("from_course"), after.get("to_course_id")]
         case "relink_course":
             raw = [change.target_id]
         case "place_offering":
-            candidates = after.get("candidates")
-            raw = cast(list[Any], candidates) if isinstance(candidates, list) else []
+            raw = as_list(after.get("candidates"))
         case _:
             raw = []
-    return sorted({text for value in raw if (text := _text(value)) is not None})
+    return sorted({text for value in raw if (text := as_id(value)) is not None})
 
 
 def _ukma_course_id(change: SyncChange) -> str | None:
-    after = _after(change)
+    after = as_dict(change.after)
     match change.kind:
         case "move_offering":
-            return _text(after.get("ukma_course_id"))
+            return as_id(after.get("ukma_course_id"))
         case "relink_course":
-            return _text(after.get("ukma_data_id"))
+            return as_id(after.get("ukma_data_id"))
         case _:
-            return _text(change.ukma_data_id)
+            return as_id(change.ukma_data_id)
 
 
 def _merge_source(change: SyncChange) -> object:
-    after = _after(change)
+    after = as_dict(change.after)
     if "merge_source" in after:
         return after["merge_source"]
-    display = after.get("display")
-    if not isinstance(display, dict):
-        return None
-    ukma_course = cast(dict[str, Any], display).get("ukma_course")
-    if not isinstance(ukma_course, dict):
-        return None
-    return ukma_course.get("merge_source")
+    return as_dict(as_dict(after.get("display")).get("ukma_course")).get("merge_source")
 
 
 def _saz_code(change: SyncChange) -> str | None:
-    after = _after(change)
+    after = as_dict(change.after)
     if change.kind == "place_offering":
-        return _text(after.get("saz_code"))
+        return as_id(after.get("saz_code"))
     if change.kind != "move_offering":
         return None
     offering = _resolve_offering(change.target_id)
@@ -272,37 +250,28 @@ def _saz_code(change: SyncChange) -> str | None:
 
 
 def _ratings_for_courses(course_ids: list[str]) -> int:
-    ids = [value for value in (_uuid(course_id) for course_id in course_ids) if value is not None]
+    ids = [value for value in (as_uuid(course_id) for course_id in course_ids) if value is not None]
     if not ids:
         return 0
     return Rating.objects.filter(course_offering__course_id__in=ids).count()
 
 
 def _ratings_for_offering(offering_id: str | None) -> int:
-    offering = _uuid(offering_id)
+    offering = as_uuid(offering_id)
     if offering is None:
         return 0
     return Rating.objects.filter(course_offering_id=offering).count()
 
 
-def _uuid(value: str | None) -> uuid.UUID | None:
-    if value is None:
-        return None
-    try:
-        return uuid.UUID(value)
-    except (ValueError, TypeError):
-        return None
-
-
 def _resolve_course(value: str | None) -> Course | None:
-    course_id = _uuid(value)
+    course_id = as_uuid(value)
     if course_id is None:
         return None
     return Course.objects.filter(pk=course_id).first()
 
 
 def _resolve_offering(value: str | None) -> CourseOffering | None:
-    offering_id = _uuid(value)
+    offering_id = as_uuid(value)
     if offering_id is None:
         return None
     return CourseOffering.objects.filter(pk=offering_id).first()

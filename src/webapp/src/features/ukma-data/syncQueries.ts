@@ -1,7 +1,14 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-export const SYNC_API_ROOT = "/api/v1/ukma-data/sync";
-export const PREVIEW_QUERY_KEY = "ukma-data-sync-preview";
+import {
+	getUkmaDataReviewCasesListQueryKey,
+	getUkmaDataStatusRetrieveQueryKey,
+} from "@/lib/api/generated";
+
+export const NO_RETRY = { query: { retry: false } } as const;
+
+const SYNC_API_ROOT = "/api/v1/ukma-data/sync";
+const PREVIEW_QUERY_KEY = "ukma-data-sync-preview";
 export const PREVIEW_ROWS_QUERY_KEY = "ukma-data-sync-preview-rows";
 export const JOURNAL_QUERY_KEY = "ukma-data-sync-journal";
 export const REVERT_CHECK_QUERY_KEY = "ukma-data-sync-revert-check";
@@ -21,4 +28,14 @@ export function invalidateSyncQueries(queryClient: QueryClient): void {
 	void queryClient.invalidateQueries({
 		queryKey: [PREVIEW_ROWS_QUERY_KEY],
 	});
+}
+
+export function invalidateCaseQueries(queryClient: QueryClient): void {
+	void queryClient.invalidateQueries({
+		queryKey: getUkmaDataReviewCasesListQueryKey(),
+	});
+	void queryClient.invalidateQueries({
+		queryKey: getUkmaDataStatusRetrieveQueryKey(),
+	});
+	void queryClient.invalidateQueries({ queryKey: [JOURNAL_QUERY_KEY] });
 }

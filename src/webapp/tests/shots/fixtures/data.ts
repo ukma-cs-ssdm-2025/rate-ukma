@@ -681,7 +681,7 @@ export const RATING_COMMENTS = {
 			parent_id: null,
 			rating_id: "rating-0",
 			content:
-				"А як із навантаженням наприкінці семестру? Кажуть, останні дві домашки дуже обʼємні.",
+				"А як із навантаженням наприкінці семестру? Кажуть, останні дві домашки дуже об'ємні.",
 			user_id: null,
 			user_name: null,
 			user_avatar_url: null,
@@ -707,7 +707,7 @@ export const COMMENT_REPLIES = {
 			parent_id: "comment-c1",
 			rating_id: "rating-0",
 			content:
-				"Так, останні дві домашки обʼємні, але їх можна здавати частинами. Раджу починати заздалегідь.",
+				"Так, останні дві домашки об'ємні, але їх можна здавати частинами. Раджу починати заздалегідь.",
 			user_id: 12,
 			user_name: "Остап Л.",
 			user_avatar_url: null,

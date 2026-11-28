@@ -1,24 +1,13 @@
 import type {
-	SyncChange,
 	SyncDecisionCounts,
-	SyncDecisionResponse,
 	SyncJournalEntry,
 	SyncPreviewResponse,
 	SyncRunAge,
 } from "@/lib/api/generated";
-import { SYNC_URL, titleChange } from "./dataTestData";
+import { SYNC_URL } from "./dataTestData";
 
-export const PREVIEW_URL = `${SYNC_URL}/preview/`;
-export const APPLY_URL = `${SYNC_URL}/apply/`;
-export const REJECT_URL = `${SYNC_URL}/reject/`;
 export const REVERT_URL = `${SYNC_URL}/revert/`;
 export const JOURNAL_URL = `${SYNC_URL}/journal/`;
-
-export const changesFrom = (count: number): SyncChange[] =>
-	Array.from({ length: count }, (_, index) => ({
-		...titleChange,
-		id: 48_121 + index,
-	}));
 
 export const decisionCounts = (
 	overrides: Partial<SyncDecisionCounts> = {},
@@ -34,7 +23,7 @@ export const decisionCounts = (
 	...overrides,
 });
 
-export const previewRun: SyncRunAge = {
+const previewRun: SyncRunAge = {
 	id: 7,
 	source: "catalog",
 	finished_at: "2030-09-10T09:00:00Z",
@@ -42,7 +31,7 @@ export const previewRun: SyncRunAge = {
 	age_hours: 3,
 };
 
-export const linkCounts = decisionCounts({
+const linkCounts = decisionCounts({
 	applied: 1532,
 	total: 1532,
 	by_kind: [
@@ -63,37 +52,6 @@ export const previewFixture = (
 	...overrides,
 });
 
-export const overCapCounts = decisionCounts({
-	applied: 5000,
-	total: 5000,
-	remaining: 19_290,
-	by_kind: [{ kind: "link_offering", count: 5000 }],
-});
-
-export const overCapPreview = previewFixture({
-	counts: overCapCounts,
-	detail: "Застосується 5 000 змін.",
-});
-
-export const decisionResponse = (
-	overrides: Partial<SyncDecisionResponse> = {},
-): SyncDecisionResponse => ({
-	decision_id: 74,
-	action: "apply",
-	outcome: "applied",
-	detail: "Застосовано 1 532 зміни. Рішення #74.",
-	counts: decisionCounts({ applied: 1532, total: 1532 }),
-	run: previewRun,
-	...overrides,
-});
-
-export const rejectedResponse: SyncDecisionResponse = decisionResponse({
-	decision_id: 75,
-	action: "reject",
-	detail: "Відхилено 1 532 зміни. Рішення #75.",
-	counts: decisionCounts({ rejected: 1532, total: 1532 }),
-});
-
 export const journalApply: SyncJournalEntry = {
 	id: 74,
 	kind: "apply",
@@ -106,6 +64,7 @@ export const journalApply: SyncJournalEntry = {
 	run_id: 7,
 	reverts_id: null,
 	group: "change",
+	batch_key: null,
 	revertible: true,
 	revert_reason: "",
 	reverted: false,
@@ -129,6 +88,7 @@ export const journalRevert: SyncJournalEntry = {
 	run_id: 7,
 	reverts_id: 74,
 	group: "change",
+	batch_key: null,
 	revertible: false,
 	revert_reason: "",
 	reverted: false,
@@ -146,6 +106,7 @@ export const journalRejected: SyncJournalEntry = {
 	run_id: 7,
 	reverts_id: null,
 	group: "new",
+	batch_key: null,
 	revertible: false,
 	revert_reason: "",
 	reverted: false,
@@ -163,6 +124,7 @@ export const journalAuto: SyncJournalEntry = {
 	run_id: 7,
 	reverts_id: null,
 	group: "link",
+	batch_key: null,
 	revertible: false,
 	revert_reason:
 		"Цей тип застосовується автоматично. Спершу переведіть його в «Потребує рішення» (catalog_sync policy).",
@@ -185,6 +147,7 @@ export const journalPolicy: SyncJournalEntry = {
 	run_id: 7,
 	reverts_id: null,
 	group: null,
+	batch_key: null,
 	revertible: false,
 	revert_reason: "",
 	reverted: false,
@@ -202,6 +165,7 @@ export const journalAnswer: SyncJournalEntry = {
 	run_id: 7,
 	reverts_id: null,
 	group: null,
+	batch_key: null,
 	revertible: false,
 	revert_reason: "",
 	reverted: false,
@@ -219,6 +183,7 @@ export const journalDecisionMerge: SyncJournalEntry = {
 	run_id: 7,
 	reverts_id: null,
 	group: null,
+	batch_key: null,
 	revertible: false,
 	revert_reason: "",
 	reverted: false,

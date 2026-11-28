@@ -19,6 +19,7 @@ from rating_app.models.sync import (
 from rating_app.serializers.sync import (
     SyncRunSerializer,
 )
+from rating_app.serializers.sync_actions import SyncApprovalCountsSerializer
 
 
 class SyncSummaryStepSerializer(serializers.Serializer):
@@ -39,6 +40,7 @@ class SyncSummaryAnswersSerializer(serializers.Serializer):
     keep = serializers.IntegerField()
     place = serializers.IntegerField()
     move = serializers.IntegerField()
+    relink = serializers.IntegerField()
 
 
 class SyncNotProposedSerializer(serializers.Serializer):
@@ -176,7 +178,7 @@ class SyncApprovalDetailSerializer(serializers.Serializer):
     group = serializers.CharField(allow_blank=True)
     kind = serializers.CharField(allow_blank=True)
     outcome = serializers.ChoiceField(choices=SyncApprovalOutcome.choices)
-    counts = serializers.JSONField()
+    counts = SyncApprovalCountsSerializer()
     error = serializers.CharField(allow_blank=True)
     user_email = serializers.EmailField(allow_null=True)
     created_at = serializers.DateTimeField()
@@ -194,3 +196,23 @@ class SyncApprovalListResponseSerializer(serializers.Serializer):
     total_pages = serializers.IntegerField()
     next_page = serializers.IntegerField(allow_null=True, min_value=1)
     previous_page = serializers.IntegerField(allow_null=True, min_value=1)
+
+
+class SyncQuestionAnswerRequestSerializer(serializers.Serializer):
+    answer = serializers.ChoiceField(choices=MappingAnswer.choices)
+    into = serializers.UUIDField(
+        required=False,
+        allow_null=True,
+        default=None,
+        help_text="The page to merge into or place on; one of the question's courses",
+    )
+
+
+class SyncQuestionAnswerResponseSerializer(serializers.Serializer):
+    detail = serializers.CharField()
+    decision_id = serializers.IntegerField(allow_null=True)
+
+
+class SyncQuestionSettleResponseSerializer(serializers.Serializer):
+    detail = serializers.CharField()
+    count = serializers.IntegerField()

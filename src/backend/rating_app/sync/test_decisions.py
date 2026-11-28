@@ -497,5 +497,5 @@ def test_preview_token_refuses_a_changed_selection(
 def test_preview_rejects_an_unknown_token(admin, catalog_run, sync_change_factory):
     change = sync_change_factory(run=catalog_run)
 
-    with pytest.raises(apply.SyncApplyInputError, match="unknown preview token"):
+    with pytest.raises(apply.SyncApplyInputError, match="unknown_token"):
         decisions.approve([change.pk], admin, dry_run=True, preview_token="missing")

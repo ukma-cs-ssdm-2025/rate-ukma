@@ -1,11 +1,7 @@
-import axios from "axios";
-import * as z from "zod";
-
 import type { SyncJournalEntry, UkmaDataReviewCase } from "@/lib/api/generated";
+import { apiFailure } from "./ukmaDataErrors";
 
 const FALLBACK = "Не вдалося виконати дію. Спробуйте ще.";
-
-const errorBody = z.object({ detail: z.string().min(1) });
 
 export const DECIDE_LABEL = "Це та сама людина";
 
@@ -13,17 +9,14 @@ export const DECISION_FAILED_TEXT =
 	"UKMA Data не відповіла, тож рішення могло й не записатися. Перевірте, перш ніж повторювати.";
 
 export function caseActionError(error: unknown): string {
-	if (axios.isAxiosError(error)) {
-		const status = error.response?.status;
-		if (status === undefined || status >= 500) {
-			return DECISION_FAILED_TEXT;
-		}
-		const body = errorBody.safeParse(error.response?.data);
-		if (body.success) {
-			return body.data.detail;
-		}
+	const failure = apiFailure(error);
+	if (failure === null) {
+		return FALLBACK;
 	}
-	return FALLBACK;
+	if (failure.status === undefined || failure.status >= 500) {
+		return DECISION_FAILED_TEXT;
+	}
+	return failure.detail ?? FALLBACK;
 }
 
 interface Confirm {
@@ -33,6 +26,9 @@ interface Confirm {
 
 export const mergeLabel = (into: string): string => `Об'єднати з ${into}`;
 
+export const ONLY_IN_SERVICE =
+	"Це рішення поки можна прийняти лише в самій UKMA Data: вона ще не дає зробити це звідси.";
+
 export function decideConfirm(reviewCase: UkmaDataReviewCase): Confirm {
 	return {
 		title: "Це та сама людина?",
@@ -40,13 +36,10 @@ export function decideConfirm(reviewCase: UkmaDataReviewCase): Confirm {
 	};
 }
 
-export function mergeConfirm(
-	reviewCase: UkmaDataReviewCase,
-	into: string,
-): Confirm {
+export function mergeConfirm(subject: string, into: string): Confirm {
 	return {
-		title: `Об'єднати семестр ${reviewCase.subject_id} з дисципліною ${into}?`,
-		description: `Семестр ${reviewCase.subject_id} приєднається до дисципліни ${into}. Це змінює спільні дані САЗ.`,
+		title: `Об'єднати ${subject} з ${into}?`,
+		description: `Семестри ${subject} перейдуть до ${into}, і САЗ показуватиме їх як одну дисципліну. Це змінює спільні дані САЗ.`,
 	};
 }
 
@@ -81,9 +74,9 @@ export function undoneMergeIds(
 	return undone;
 }
 
-export function unmergeConfirm(targetId: string): Confirm {
+export function unmergeConfirm(target: string): Confirm {
 	return {
-		title: `Роз'єднати курс ${targetId}?`,
-		description: `Курс ${targetId} знову стане окремим. Це змінює спільні дані САЗ.`,
+		title: `Роз'єднати ${target}?`,
+		description: `${target} знову стане окремою дисципліною зі своїми семестрами. Це змінює спільні дані САЗ.`,
 	};
 }

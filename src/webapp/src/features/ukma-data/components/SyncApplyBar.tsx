@@ -38,7 +38,7 @@ function ApplyDialog({
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	selection: SyncPreviewRequest;
-	onDone: () => void;
+	onDone?: () => void;
 }>) {
 	const [stage, setStage] = useState<Stage>({
 		kind: "checking",
@@ -55,9 +55,13 @@ function ApplyDialog({
 		stopped: boolean,
 	) => {
 		setStage({ kind: "done", response, progress, stopped });
-		onDone();
+		onDone?.();
 	};
-	const applyPart = (checked: SyncPreviewResponse, progress: Progress) => {
+	const applyPart = (
+		checked: SyncPreviewResponse,
+		progress: Progress,
+		batchKey: string,
+	) => {
 		setStage({ kind: "applying", progress });
 		apply.mutate(
 			{
@@ -65,6 +69,7 @@ function ApplyDialog({
 					...selection,
 					token: checked.token,
 					client_key: crypto.randomUUID(),
+					batch_key: batchKey,
 				},
 			},
 			{
@@ -92,7 +97,7 @@ function ApplyDialog({
 								} else if (stopAfterPart.current) {
 									finish(response, next, true);
 								} else {
-									applyPart(result, next);
+									applyPart(result, next, batchKey);
 								}
 							},
 							onError: (error) =>
@@ -164,7 +169,11 @@ function ApplyDialog({
 							onClick={() => {
 								stopAfterPart.current = false;
 								setStopping(false);
-								applyPart(stage.preview, { applied: 0, parts: 0, planned });
+								applyPart(
+									stage.preview,
+									{ applied: 0, parts: 0, planned },
+									crypto.randomUUID(),
+								);
 							}}
 						>
 							{stage.preview.counts.remaining > 0
@@ -211,6 +220,8 @@ export function SyncApplyBar({
 	selected,
 	total,
 	disabled = false,
+	canReject = true,
+	countText,
 	onDecided,
 }: Readonly<{
 	selection: SyncPreviewRequest;
@@ -218,7 +229,9 @@ export function SyncApplyBar({
 	selected: number;
 	total: number;
 	disabled?: boolean;
-	onDecided: () => void;
+	canReject?: boolean;
+	countText?: string;
+	onDecided?: () => void;
 }>) {
 	const [applyOpen, setApplyOpen] = useState(false);
 	const [rejectOpen, setRejectOpen] = useState(false);
@@ -228,7 +241,7 @@ export function SyncApplyBar({
 		mutation: {
 			onSuccess: () => {
 				setRejectError(null);
-				onDecided();
+				onDecided?.();
 			},
 			onError: (error) => setRejectError(actionFailure(error).text),
 			onSettled: () => invalidateSyncQueries(queryClient),
@@ -242,29 +255,32 @@ export function SyncApplyBar({
 					className="min-w-0 text-sm whitespace-nowrap tabular-nums"
 					aria-live="polite"
 				>
-					{selected === total ? (
-						<>
-							<span className="hidden sm:inline">Вибрано </span>
-							<span className="sm:hidden">Усі </span>
-							<span className="hidden sm:inline">всі </span>
-							{formatCount(total)}
-						</>
-					) : (
-						<>
-							<span className="hidden sm:inline">Вибрано </span>
-							{formatCount(selected)} з {formatCount(total)}
-						</>
-					)}
+					{countText ??
+						(selected === total ? (
+							<>
+								<span className="hidden sm:inline">Вибрано </span>
+								<span className="sm:hidden">Усі </span>
+								<span className="hidden sm:inline">всі </span>
+								{formatCount(total)}
+							</>
+						) : (
+							<>
+								<span className="hidden sm:inline">Вибрано </span>
+								{formatCount(selected)} з {formatCount(total)}
+							</>
+						))}
 				</p>
 				<div className="ml-auto flex shrink-0 gap-2">
-					<Button
-						variant="ghost"
-						disabled={nothing || reject.isPending}
-						onClick={() => setRejectOpen(true)}
-					>
-						{reject.isPending ? <Spinner /> : null}
-						Не зараз
-					</Button>
+					{canReject ? (
+						<Button
+							variant="ghost"
+							disabled={nothing || reject.isPending}
+							onClick={() => setRejectOpen(true)}
+						>
+							{reject.isPending ? <Spinner /> : null}
+							Не зараз
+						</Button>
+					) : null}
 					<Button disabled={nothing} onClick={() => setApplyOpen(true)}>
 						Застосувати
 					</Button>

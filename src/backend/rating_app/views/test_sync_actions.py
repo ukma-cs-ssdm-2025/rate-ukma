@@ -110,8 +110,10 @@ def _token(client, run, *, group="change", change_ids=None):
     return str(response.json()["token"])
 
 
-def _apply(client, run, token, key, *, group="change", change_ids=None):
+def _apply(client, run, token, key, *, group="change", change_ids=None, batch_key=None):
     body: dict[str, object] = {"run": run.pk, "token": token, "client_key": str(key)}
+    if batch_key is not None:
+        body["batch_key"] = str(batch_key)
     if change_ids is None:
         body["group"] = group
     else:
@@ -221,6 +223,37 @@ def test_preview_returns_a_token_counts_and_the_run_age(
     assert change.state == SyncChangeState.PROPOSED
     assert course.title == "Тестова дисципліна А"
     assert not SyncApproval.objects.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_preview_of_quiet_changes_counts_only_changes_no_student_sees(
+    superuser_client,
+    free_sync_locks,
+    catalog_run,
+    course_factory,
+    make_change,
+    sync_change_factory,
+):
+    make_change(course_factory(title="Тестова дисципліна А"))
+    course = course_factory(title="Тестова дисципліна Б", status="FINISHED")
+    sync_change_factory(
+        run=catalog_run,
+        source=SyncSource.CATALOG,
+        group="change",
+        kind="change_course",
+        key=str(course.pk),
+        target_id=str(course.pk),
+        before={"status": "FINISHED"},
+        after={"status": "ACTIVE"},
+    )
+
+    quiet = _preview(superuser_client, catalog_run, quiet=True)
+    rest = _preview(superuser_client, catalog_run, quiet=False)
+
+    assert quiet.status_code == 200, quiet.json()
+    assert quiet.json()["counts"]["applied"] == 1
+    assert rest.json()["counts"]["applied"] == 1
 
 
 @pytest.mark.django_db
@@ -345,6 +378,26 @@ def test_the_cap_reports_over_cap_changes_only_as_remaining(
     assert applied.json()["counts"] == body["counts"]
     assert replay.json()["counts"] == body["counts"]
     assert SyncApproval.objects.count() == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_the_parts_of_one_apply_share_its_batch_key_in_the_journal(
+    superuser_client, free_sync_locks, monkeypatch, catalog_run, course_factory, make_change
+):
+    monkeypatch.setattr("rating_app.views.sync_actions_viewset.MAX_CHANGES", 1)
+    for _ in range(2):
+        make_change(course_factory(title="Тестова дисципліна А"))
+    batch = uuid.uuid4()
+
+    for _ in range(2):
+        token = _preview(superuser_client, catalog_run).json()["token"]
+        applied = _apply(superuser_client, catalog_run, token, uuid.uuid4(), batch_key=batch)
+        assert applied.status_code == 200, applied.json()
+    items = superuser_client.get(reverse(JOURNAL)).json()["items"]
+
+    assert [item["batch_key"] for item in items] == [str(batch), str(batch)]
+    assert [item["counts"].get("remaining", 0) for item in items] == [0, 1]
 
 
 @pytest.mark.django_db
@@ -1236,6 +1289,24 @@ def test_preview_narrows_a_group_to_one_changed_field(
     assert title.status_code == 200
     assert title.json()["counts"]["applied"] == 1
     assert credits.status_code == 422
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_preview_narrows_a_group_to_the_searched_rows(
+    superuser_client, free_sync_locks, catalog_run, course_factory, make_change
+):
+    make_change(course_factory(title="Тестова дисципліна А"), new_title="Перша тестова назва")
+    make_change(course_factory(title="Тестова дисципліна Б"), new_title="Друга тестова назва")
+
+    found = _preview(superuser_client, catalog_run, q="перша")
+    missing = _preview(superuser_client, catalog_run, q="немає такої")
+    no_semester = _preview(superuser_client, catalog_run, year_from=2029, year_to=2029)
+
+    assert found.status_code == 200
+    assert found.json()["counts"]["applied"] == 1
+    assert missing.status_code == 422
+    assert no_semester.status_code == 422
 
 
 @pytest.mark.django_db

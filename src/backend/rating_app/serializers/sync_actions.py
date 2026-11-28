@@ -125,6 +125,33 @@ class SyncActionSelectionSerializer(serializers.Serializer):
         max_length=50,
         help_text="With `group=change`: rows that change this field",
     )
+    quiet = serializers.BooleanField(
+        required=False,
+        allow_null=True,
+        default=None,
+        help_text="With `group=change`: rows no student sees (`true`) or the rest (`false`)",
+    )
+    q = serializers.CharField(
+        required=False,
+        allow_null=True,
+        default=None,
+        max_length=200,
+        help_text="With `group`: rows whose title, department or САЗ code match",
+    )
+    year_from = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        default=None,
+        min_value=2000,
+        help_text="With `group`: semesters from this academic year (Осінь 2025 = 2025)",
+    )
+    year_to = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        default=None,
+        min_value=2000,
+        help_text="With `group`: semesters up to this academic year",
+    )
     exclude_ids = serializers.ListField(
         child=serializers.IntegerField(min_value=1),
         required=False,
@@ -148,6 +175,11 @@ class SyncApplyRequestSerializer(SyncActionSelectionSerializer):
     client_key = serializers.UUIDField(
         help_text="Idempotency key; a retry with the same key returns the first result. "
         "Each new attempt needs a new key."
+    )
+    batch_key = serializers.UUIDField(
+        required=False,
+        help_text="Shared by every part of one action that applies a large selection in "
+        "parts, so the journal shows the parts as one line",
     )
 
 
@@ -248,7 +280,7 @@ class SyncRevertResponseSerializer(serializers.Serializer):
     skipped = serializers.IntegerField(min_value=0)
 
 
-class SyncJournalCountsSerializer(serializers.Serializer):
+class SyncApprovalCountsSerializer(serializers.Serializer):
     applied = serializers.IntegerField(required=False)
     rejected = serializers.IntegerField(required=False)
     reverted = serializers.IntegerField(required=False)
@@ -260,6 +292,9 @@ class SyncJournalCountsSerializer(serializers.Serializer):
     deadline_seconds = serializers.IntegerField(required=False)
     plans_deduplicated = serializers.IntegerField(required=False)
     plans_deduplicated_by_move = serializers.IntegerField(required=False)
+
+
+class SyncJournalCountsSerializer(SyncApprovalCountsSerializer):
     kind = serializers.ChoiceField(choices=KIND_CHOICES, required=False)
     old_mode = serializers.ChoiceField(choices=SyncPolicyMode.choices, required=False)
     new_mode = serializers.ChoiceField(choices=SyncPolicyMode.choices, required=False)
@@ -282,6 +317,9 @@ class SyncJournalEntrySerializer(serializers.Serializer):
     run_id = serializers.IntegerField(allow_null=True)
     reverts_id = serializers.IntegerField(allow_null=True)
     group = serializers.ChoiceField(choices=SyncChangeGroup.choices, allow_null=True)
+    batch_key = serializers.UUIDField(
+        allow_null=True, help_text="Parts of one apply action share it"
+    )
     revertible = serializers.BooleanField()
     revert_reason = serializers.CharField(allow_blank=True)
     reverted = serializers.BooleanField()

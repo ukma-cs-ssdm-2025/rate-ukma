@@ -15,7 +15,7 @@ export const SOURCE_LABELS = {
 } satisfies Record<Source, string>;
 
 export const GROUP_LABELS = {
-	link: "Звʼязки",
+	link: "Зв'язки",
 	new: "Нові записи",
 	change: "Зміни полів",
 	mapping: "Питання",
@@ -37,14 +37,15 @@ export const RUN_STATUS_LABELS = {
 } satisfies Record<RunStatus, string>;
 
 export const ANSWER_LABELS = {
-	merge: "обʼєднати",
-	keep_apart: "залишити окремо",
-	keep: "залишити",
-	place: "розмістити",
+	merge: "об'єднати",
+	keep_apart: "лишити окремо",
+	keep: "лишити як є",
+	place: "прикріпити",
 	move: "перенести",
+	relink: "переприв'язати",
 } satisfies Record<keyof SyncSummaryAnswers, string>;
 
-export const SYNC_KINDS = [
+const SYNC_KINDS = [
 	"new_faculty",
 	"link_faculty",
 	"change_faculty",
@@ -72,26 +73,26 @@ export type SyncKind = (typeof SYNC_KINDS)[number];
 
 export const KIND_LABELS = {
 	new_faculty: "Новий факультет",
-	link_faculty: "Звʼязок факультету",
+	link_faculty: "Зв'язок факультету",
 	change_faculty: "Зміна факультету",
 	new_department: "Нова кафедра",
-	link_department: "Звʼязок кафедри",
+	link_department: "Зв'язок кафедри",
 	change_department: "Зміна кафедри",
-	new_course: "Новий курс",
-	link_course: "Звʼязок курсу",
-	change_course: "Зміна курсу",
-	new_offering: "Новий курс у семестрі",
-	link_offering: "Звʼязок курсу в семестрі",
-	change_offering: "Зміна курсу в семестрі",
+	new_course: "Нова дисципліна",
+	link_course: "Зв'язок дисципліни",
+	change_course: "Зміна дисципліни",
+	new_offering: "Новий семестр дисципліни",
+	link_offering: "Зв'язок семестру",
+	change_offering: "Зміна семестру",
 	teacher_created: "Новий викладач",
 	teacher_link_added: "Доданий викладач",
 	teacher_link_removed: "Прибраний викладач",
-	relink_course: "Перепривʼязка курсу",
-	place_offering: "Курс у семестрі без курсу",
-	move_offering: "Перенесення курсу в семестрі",
-	merge_courses: "Обʼєднання курсів",
-	removed_course: "Курс зник з САЗ",
-	removed_offering: "Курс у семестрі зник з САЗ",
+	relink_course: "Переприв'язка дисципліни",
+	place_offering: "Семестр без дисципліни",
+	move_offering: "Перенесення семестру",
+	merge_courses: "Об'єднання дисциплін",
+	removed_course: "Дисципліна зникла з САЗ",
+	removed_offering: "Семестр зник з САЗ",
 } satisfies Record<SyncKind, string>;
 
 export const KIND_TAB_LABELS = {
@@ -101,21 +102,21 @@ export const KIND_TAB_LABELS = {
 	new_department: "Кафедри",
 	link_department: "Кафедри",
 	change_department: "Кафедри",
-	new_course: "Курси",
-	link_course: "Курси",
-	change_course: "Курси",
-	new_offering: "Курси в семестрі",
-	link_offering: "Курси в семестрі",
-	change_offering: "Курси в семестрі",
+	new_course: "Дисципліни",
+	link_course: "Дисципліни",
+	change_course: "Дисципліни",
+	new_offering: "Семестри дисциплін",
+	link_offering: "Семестри дисциплін",
+	change_offering: "Семестри дисциплін",
 	teacher_created: "Нові викладачі",
 	teacher_link_added: "Додані викладачі",
 	teacher_link_removed: "Прибрані викладачі",
-	relink_course: "Перепривʼязки",
-	place_offering: "Курси в семестрі без курсу",
+	relink_course: "Переприв'язки",
+	place_offering: "Семестри без дисципліни",
 	move_offering: "Перенесення",
-	merge_courses: "Обʼєднання",
-	removed_course: "Курси",
-	removed_offering: "Курси в семестрі",
+	merge_courses: "Об'єднання",
+	removed_course: "Дисципліни",
+	removed_offering: "Семестри дисциплін",
 } satisfies Record<SyncKind, string>;
 
 export const SKIP_REASONS = [
@@ -142,24 +143,6 @@ export const SKIP_REASON_LABELS = {
 	identity_collision: "Дві дисципліни з однаковою назвою й кафедрою",
 } satisfies Record<SkipReason, string>;
 
-export const SUPERSEDED_REASONS = [
-	"replaced",
-	"stale",
-	"exists",
-	"identity_collision",
-	"dependency_rejected",
-] as const;
-
-export type SupersededReason = (typeof SUPERSEDED_REASONS)[number];
-
-export const SUPERSEDED_REASON_LABELS = {
-	replaced: "замінено новішою зміною",
-	stale: "дані в Rate UKMA уже інші",
-	exists: "запис уже існує",
-	identity_collision: "дві дисципліни з однаковою назвою й кафедрою",
-	dependency_rejected: "відхилено зміну, від якої вона залежить",
-} satisfies Record<SupersededReason, string>;
-
 export const FAILED_RUN_REASONS = [
 	"short_read",
 	"stalled_read",
@@ -179,17 +162,17 @@ export const FIELD_LABELS = new Map<string, string>([
 	["title", "Назва"],
 	["email", "Пошта"],
 	["last_name", "Прізвище"],
-	["first_name", "Імʼя"],
+	["first_name", "Ім'я"],
 	["middle_name", "По батькові"],
 	["saz_code", "Код САЗ"],
 	["semester", "Семестр"],
 	["exam_type", "Форма контролю"],
 	["study_year", "Рік навчання"],
-	["max_students", "Макс. студентів"],
+	["max_students", "Максимум студентів"],
 	["max_groups", "Максимум груп"],
 	["group_size_min", "Мінімум у групі"],
 	["group_size_max", "Максимум у групі"],
-	["terms", "Терміни"],
+	["terms", "Семестри"],
 	["specialities", "Спеціальності"],
 	["specialities_added", "Додані спеціальності"],
 	["ukma_data_id", "Ідентифікатор у даних САЗ"],
@@ -204,19 +187,19 @@ export const FIELD_LABELS = new Map<string, string>([
 	["credits", "Кредити"],
 	["weekly_hours", "Годин на тиждень"],
 	["lecture_count", "Лекцій"],
-	["practice_count", "Практик"],
-	["practice_type", "Тип практик"],
+	["practice_count", "Практичних"],
+	["practice_type", "Тип практичних"],
 	["candidates", "Кандидати"],
-	["course_id", "Курс"],
-	["course_ukma_id", "Курс (дані САЗ)"],
-	["merge_source", "Джерело обʼєднання"],
-	["courses", "Курси"],
-	["from_course", "З курсу"],
-	["to_course_id", "На курс"],
-	["to_course_ukma_id", "На курс (дані САЗ)"],
+	["course_id", "Дисципліна"],
+	["course_ukma_id", "Дисципліна (дані САЗ)"],
+	["merge_source", "Джерело об'єднання"],
+	["courses", "Дисципліни"],
+	["from_course", "З дисципліни"],
+	["to_course_id", "До дисципліни"],
+	["to_course_ukma_id", "До дисципліни (дані САЗ)"],
 	["teacher_email", "Пошта викладача"],
 	["role", "Роль"],
 	["instructor_id", "Викладач"],
-	["links", "Звʼязки"],
+	["links", "Зв'язки"],
 	["removed_at", "Зникли з САЗ"],
 ]);
