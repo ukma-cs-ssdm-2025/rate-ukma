@@ -37,7 +37,7 @@ jobs:
     if: github.ref_name == github.event.repository.default_branch
     with:
       # Only web app commits count towards v versions, so parser commits can't raise the bump level.
-      # Must cover every path that can set code_changed below, or that push reuses the last version.
+      # Must cover every web app path that can set code_changed below, or that push reuses the last version.
       change_path: >-
         src/backend src/webapp docs/api/openapi-generated.yaml
         infra/nginx infra/deploy/.env.*

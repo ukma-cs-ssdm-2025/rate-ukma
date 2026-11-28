@@ -107,7 +107,7 @@ sudo docker exec "$container" uv run python manage.py manage_cache --clear
 
 ## After the Run
 
-- Run the staging E2E suite: Actions → **E2E on Staging** → Run workflow (`gh workflow run e2e-staging.yml`). Do not rerun the e2e job of a Staging Build: that reruns the jobs after it and starts the live pipeline. If it is red because of the copy, restore staging from the dump you took before (below) instead of changing tests.
+- Run the staging E2E suite: Actions → **E2E on Staging** → Run workflow (`gh workflow run e2e-staging.yml`). Do not rerun the e2e job of a RateUKMA WebApp Staging Build: that reruns the jobs after it and starts the live pipeline. If it is red because of the copy, restore staging from the dump you took before (below) instead of changing tests.
 - To restore from a dump taken with `pg_dump -Fc`: stop `backend` and `scheduler`, `pg_restore --clean --if-exists -U postgres -d rateukma` the dump inside `rate_ukma_postgres`, start them, and clear the cache (`manage_cache --clear`).
 - If ssh dropped during the swap, `backend` and `scheduler` may be stopped: `sudo docker compose --profile prod start backend scheduler` in `/opt/rateukma/src`, then check which database is `rateukma` (`\l` in psql).
 
