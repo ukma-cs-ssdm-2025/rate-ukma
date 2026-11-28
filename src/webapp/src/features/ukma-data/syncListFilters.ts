@@ -1,3 +1,5 @@
+import { yearSpan } from "./syncFormat";
+
 const YEARS_BACK = 10;
 
 export function academicYears(now: Date = new Date()): number[] {
@@ -6,7 +8,7 @@ export function academicYears(now: Date = new Date()): number[] {
 	return Array.from({ length: YEARS_BACK }, (_, index) => current + 1 - index);
 }
 
-export const yearLabel = (year: number): string => `${year}–${year + 1} н. р.`;
+export const yearLabel = (year: number): string => `${yearSpan(year)} н. р.`;
 
 export interface ListFilter {
 	field: string | null;

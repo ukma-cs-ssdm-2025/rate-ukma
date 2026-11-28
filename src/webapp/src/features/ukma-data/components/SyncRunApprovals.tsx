@@ -73,7 +73,7 @@ function ApprovalItem({
 				<p className="text-destructive">{approval.error}</p>
 			) : null}
 			{approval.merged.length > 0 ? (
-				<ul className="space-y-0.5" aria-label="Обʼєднані дисципліни">
+				<ul className="space-y-0.5" aria-label="Об'єднані дисципліни">
 					{approval.merged.map((merge) => (
 						<li
 							key={`${merge.from_id}-${merge.into_id}`}

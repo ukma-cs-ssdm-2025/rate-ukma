@@ -4,8 +4,12 @@ import type {
 	SyncSelectionGroupEnum,
 	SyncSummary,
 } from "@/lib/api/generated";
-import { CHANGES_ACCUSATIVE, countWith, formatCount } from "./syncFormat";
-import type { PluralForms } from "./syncFormat";
+import {
+	CHANGES_ACCUSATIVE,
+	countWith,
+	formatCount,
+	PARTS,
+} from "./syncFormat";
 import { kindParts } from "./syncOverview";
 
 export const REVIEW_STEPS = [
@@ -49,14 +53,14 @@ const slice = (
 
 export const STEP_COPY = {
 	links: {
-		title: "Звʼязки без змін на сайті",
+		title: "Зв'язки без змін на сайті",
 		hint: "Записи отримають id з САЗ. Студенти нічого не помітять.",
 		column: "Що це",
 		slice: slice("link", { match: "exact" }),
 		decidable: true,
 	},
 	links_check: {
-		title: "Звʼязки, які варто перевірити",
+		title: "Зв'язки, які варто перевірити",
 		hint: "Назва на сайті й у САЗ різна, перевірте, що це та сама дисципліна.",
 		column: "Назва на сайті й у САЗ",
 		slice: slice("link", { match: "review" }),
@@ -64,8 +68,8 @@ export const STEP_COPY = {
 	},
 	new: {
 		title: "Нові записи",
-		hint: "Зʼявляться на сайті: нові семестри, дисципліни, кафедри.",
-		column: "Що зʼявиться",
+		hint: "З'являться на сайті: нові семестри, дисципліни, кафедри.",
+		column: "Що з'явиться",
 		slice: slice("new"),
 		decidable: true,
 	},
@@ -224,12 +228,6 @@ export function previewLines(preview: SyncPreviewResponse): PreviewLines {
 	}
 	return { main, notes };
 }
-
-const PARTS = {
-	one: "частину",
-	few: "частини",
-	many: "частин",
-} satisfies PluralForms;
 
 export function batchDoneText(
 	progress: Readonly<{ applied: number; parts: number }>,

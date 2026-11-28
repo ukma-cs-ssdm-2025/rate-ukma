@@ -41,7 +41,7 @@ function RecordName({ record }: Readonly<{ record: UkmaDataRecord }>) {
 			) : null}
 			{record.on_site ? null : (
 				<p className="text-muted-foreground">
-					Ще не на сайті, зʼявиться після застосування нових записів
+					Ще не на сайті, з'явиться після застосування нових записів
 				</p>
 			)}
 		</>

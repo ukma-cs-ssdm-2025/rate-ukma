@@ -59,6 +59,12 @@ export const RECORDS = {
 	many: "записів",
 } satisfies PluralForms;
 
+export const PARTS = {
+	one: "частину",
+	few: "частини",
+	many: "частин",
+} satisfies PluralForms;
+
 export const DAYS = {
 	one: "день",
 	few: "дні",
@@ -102,3 +108,5 @@ export function timeAgo(iso: string, now: number = Date.now()): string {
 		? `через ${spanWords(minutes)}`
 		: `${spanWords(minutes)} тому`;
 }
+
+export const yearSpan = (year: number): string => `${year}–${year + 1}`;

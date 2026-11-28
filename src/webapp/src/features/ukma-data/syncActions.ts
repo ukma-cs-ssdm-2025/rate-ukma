@@ -84,11 +84,11 @@ export function actionFailure(error: unknown): ActionFailure {
 }
 
 const MODE_LABELS = {
-	auto: TERMS.auto.label,
-	needs_approval: TERMS.needs_approval.label,
+	auto: TERMS.auto.label.toLowerCase(),
+	needs_approval: TERMS.needs_approval.label.toLowerCase(),
 } satisfies Record<SyncPolicyModeEnum, string>;
 
-const modeName = (value: SyncPolicyModeEnum | null): string =>
+export const modeName = (value: SyncPolicyModeEnum | null): string =>
 	value === null ? "—" : MODE_LABELS[value];
 
 const isAnswer = (value: string): value is keyof typeof ANSWER_LABELS =>
@@ -98,7 +98,7 @@ const autoSuffix = (entry: SyncJournalEntry): string =>
 	entry.who === null ? " (автоматично)" : "";
 
 const APPLY_VERBS = {
-	link: "Звʼязано з САЗ",
+	link: "Зв'язано з САЗ",
 	new: "Додано на сайт",
 	change: "Оновлено на сайті",
 	mapping: "Застосовано відповіді",
@@ -106,7 +106,7 @@ const APPLY_VERBS = {
 } satisfies Record<(typeof GROUP_ORDER)[number], string>;
 
 const REJECT_VERBS = {
-	link: "Відкладено звʼязки",
+	link: "Відкладено зв'язки",
 	new: "Відкладено нові записи",
 	change: "Відкладено зміни",
 	mapping: "Відкладено питання",
@@ -215,8 +215,8 @@ export function journalApplySummary(entry: SyncJournalEntry): string {
 	return `${verbFor(APPLY_VERBS, entry.group, "Застосовано")}: ${countWith(entry.counts.applied ?? 0, RECORDS)}`;
 }
 
-export const journalEntryNumber = (entry: SyncJournalEntry): string =>
-	entry.approval_id === null ? "—" : `рішення #${entry.approval_id}`;
+export const journalEntryNumber = (entry: SyncJournalEntry): string | null =>
+	entry.approval_id === null ? null : `рішення #${entry.approval_id}`;
 
 export const revertSummary = (result: Readonly<{ reverted: number }>): string =>
 	`Повернеться ${formatCount(result.reverted)}: поля отримають попередні значення. Нічого не видаляється.`;

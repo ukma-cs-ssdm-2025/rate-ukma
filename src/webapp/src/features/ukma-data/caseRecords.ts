@@ -1,6 +1,6 @@
 import type { UkmaDataRecord, UkmaDataReviewCase } from "@/lib/api/generated";
 import { academicYear, candidateIds } from "./reviewCases";
-import { countWith, formatCount, SEMESTERS } from "./syncFormat";
+import { countWith, formatCount, SEMESTERS, yearSpan } from "./syncFormat";
 
 const MAX_RECORDS = 200;
 
@@ -40,7 +40,7 @@ function removalsSummary(
 	const total = candidateIds(reviewCase).length;
 	const year = academicYear(reviewCase);
 	const rated = records.filter((record) => record.ratings > 0).length;
-	const head = `${countWith(total, SEMESTERS)}${year === null ? "" : ` навчального року ${year}–${year + 1}`}`;
+	const head = `${countWith(total, SEMESTERS)}${year === null ? "" : ` навчального року ${yearSpan(year)}`}`;
 	const shown = total > records.length;
 	const ratedText = shown
 		? rated === 0

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -12,8 +12,6 @@ import {
 } from "@/components/ui/Tooltip";
 import type { SyncJournalEntry, UkmaDataReviewCase } from "@/lib/api/generated";
 import {
-	getUkmaDataReviewCasesListQueryKey,
-	getUkmaDataStatusRetrieveQueryKey,
 	useUkmaDataCourseMerge,
 	useUkmaDataCourseUnmerge,
 	useUkmaDataRecordsList,
@@ -31,27 +29,14 @@ import {
 } from "../caseActions";
 import { recordTitle, titleRepeats } from "../caseRecords";
 import { candidateIds, READ_ONLY } from "../reviewCases";
-import { JOURNAL_QUERY_KEY, NO_RETRY } from "../syncQueries";
+import { invalidateCaseQueries, NO_RETRY } from "../syncQueries";
 import { useCaseRecords } from "./CaseRecords";
+import { ResultLine } from "./ResultLine";
+import type { ActionResult } from "./ResultLine";
 
 type Pending =
 	| { kind: "decide"; reviewCase: UkmaDataReviewCase }
 	| { kind: "merge"; reviewCase: UkmaDataReviewCase; into: string };
-
-interface Result {
-	ok: boolean;
-	text: string;
-}
-
-function invalidateCaseQueries(queryClient: ReturnType<typeof useQueryClient>) {
-	void queryClient.invalidateQueries({
-		queryKey: getUkmaDataReviewCasesListQueryKey(),
-	});
-	void queryClient.invalidateQueries({
-		queryKey: getUkmaDataStatusRetrieveQueryKey(),
-	});
-	void queryClient.invalidateQueries({ queryKey: [JOURNAL_QUERY_KEY] });
-}
 
 function Guarded({
 	enabled,
@@ -71,32 +56,6 @@ function Guarded({
 				{READ_ONLY}
 			</TooltipContent>
 		</Tooltip>
-	);
-}
-
-function ResultLine({ result }: Readonly<{ result: Result | null }>) {
-	const ref = useRef<HTMLParagraphElement>(null);
-	useEffect(() => {
-		if (result) {
-			ref.current?.focus();
-		}
-	}, [result]);
-	if (!result) {
-		return null;
-	}
-	return (
-		<p
-			ref={ref}
-			role={result.ok ? "status" : "alert"}
-			tabIndex={-1}
-			className={
-				result.ok
-					? "max-w-72 text-sm whitespace-normal"
-					: "max-w-72 text-sm whitespace-normal text-destructive"
-			}
-		>
-			<span aria-hidden="true">{result.ok ? "✓" : "✗"}</span> {result.text}
-		</p>
 	);
 }
 
@@ -121,7 +80,7 @@ export function KeyCheckError({
 	);
 }
 
-type CaseResult = Result & { caseId: string };
+type CaseResult = ActionResult & { caseId: string };
 
 export function CaseActions({
 	reviewCase,
@@ -179,7 +138,7 @@ export function CaseActions({
 	};
 
 	if (reviewCase.status !== "open") {
-		return <ResultLine result={result} />;
+		return <ResultLine className="max-w-72" result={result} />;
 	}
 	if (
 		reviewCase.kind !== "student_match" &&
@@ -223,7 +182,7 @@ export function CaseActions({
 					))
 				)}
 			</div>
-			<ResultLine result={result} />
+			<ResultLine className="max-w-72" result={result} />
 			<ConfirmDialog
 				open={pending !== null}
 				onOpenChange={(open) => {
@@ -247,7 +206,7 @@ export function UnmergeAction({
 	const queryClient = useQueryClient();
 	const unmerge = useUkmaDataCourseUnmerge();
 	const [open, setOpen] = useState(false);
-	const [result, setResult] = useState<Result | null>(null);
+	const [result, setResult] = useState<ActionResult | null>(null);
 	const targetId = unmergeCourseId(entry);
 	const records = useUkmaDataRecordsList(
 		{ ids: targetId ?? "" },
@@ -269,7 +228,7 @@ export function UnmergeAction({
 					Роз'єднати
 				</Button>
 			</Guarded>
-			<ResultLine result={result} />
+			<ResultLine className="max-w-72" result={result} />
 			<ConfirmDialog
 				open={open}
 				onOpenChange={setOpen}

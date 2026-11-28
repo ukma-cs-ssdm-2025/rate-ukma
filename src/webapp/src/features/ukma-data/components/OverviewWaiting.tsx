@@ -40,7 +40,7 @@ export function OverviewWaiting({
 			{loading ? <Skeleton className="h-40 rounded-xl" /> : null}
 			{summary === null && !loading ? (
 				<p className="text-sm text-muted-foreground">
-					Поки нічого не чекає: зміни зʼявляться після першого читання САЗ.
+					Поки нічого не чекає: зміни з'являться після першого читання САЗ.
 				</p>
 			) : null}
 			{summary !== null && total === 0 ? (

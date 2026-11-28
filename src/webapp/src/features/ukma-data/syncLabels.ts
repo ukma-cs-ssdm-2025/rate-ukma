@@ -15,7 +15,7 @@ export const SOURCE_LABELS = {
 } satisfies Record<Source, string>;
 
 export const GROUP_LABELS = {
-	link: "Звʼязки",
+	link: "Зв'язки",
 	new: "Нові записи",
 	change: "Зміни полів",
 	mapping: "Питання",
@@ -37,12 +37,12 @@ export const RUN_STATUS_LABELS = {
 } satisfies Record<RunStatus, string>;
 
 export const ANSWER_LABELS = {
-	merge: "обʼєднати",
-	keep_apart: "залишити окремо",
-	keep: "залишити",
-	place: "розмістити",
+	merge: "об'єднати",
+	keep_apart: "лишити окремо",
+	keep: "лишити як є",
+	place: "прикріпити",
 	move: "перенести",
-	relink: "перепривʼязати",
+	relink: "переприв'язати",
 } satisfies Record<keyof SyncSummaryAnswers, string>;
 
 const SYNC_KINDS = [
@@ -73,24 +73,24 @@ export type SyncKind = (typeof SYNC_KINDS)[number];
 
 export const KIND_LABELS = {
 	new_faculty: "Новий факультет",
-	link_faculty: "Звʼязок факультету",
+	link_faculty: "Зв'язок факультету",
 	change_faculty: "Зміна факультету",
 	new_department: "Нова кафедра",
-	link_department: "Звʼязок кафедри",
+	link_department: "Зв'язок кафедри",
 	change_department: "Зміна кафедри",
 	new_course: "Нова дисципліна",
-	link_course: "Звʼязок дисципліни",
+	link_course: "Зв'язок дисципліни",
 	change_course: "Зміна дисципліни",
 	new_offering: "Новий семестр дисципліни",
-	link_offering: "Звʼязок семестру",
+	link_offering: "Зв'язок семестру",
 	change_offering: "Зміна семестру",
 	teacher_created: "Новий викладач",
 	teacher_link_added: "Доданий викладач",
 	teacher_link_removed: "Прибраний викладач",
-	relink_course: "Перепривʼязка дисципліни",
+	relink_course: "Переприв'язка дисципліни",
 	place_offering: "Семестр без дисципліни",
 	move_offering: "Перенесення семестру",
-	merge_courses: "Обʼєднання дисциплін",
+	merge_courses: "Об'єднання дисциплін",
 	removed_course: "Дисципліна зникла з САЗ",
 	removed_offering: "Семестр зник з САЗ",
 } satisfies Record<SyncKind, string>;
@@ -111,10 +111,10 @@ export const KIND_TAB_LABELS = {
 	teacher_created: "Нові викладачі",
 	teacher_link_added: "Додані викладачі",
 	teacher_link_removed: "Прибрані викладачі",
-	relink_course: "Перепривʼязки",
+	relink_course: "Переприв'язки",
 	place_offering: "Семестри без дисципліни",
 	move_offering: "Перенесення",
-	merge_courses: "Обʼєднання",
+	merge_courses: "Об'єднання",
 	removed_course: "Дисципліни",
 	removed_offering: "Семестри дисциплін",
 } satisfies Record<SyncKind, string>;
@@ -162,7 +162,7 @@ export const FIELD_LABELS = new Map<string, string>([
 	["title", "Назва"],
 	["email", "Пошта"],
 	["last_name", "Прізвище"],
-	["first_name", "Імʼя"],
+	["first_name", "Ім'я"],
 	["middle_name", "По батькові"],
 	["saz_code", "Код САЗ"],
 	["semester", "Семестр"],
@@ -192,7 +192,7 @@ export const FIELD_LABELS = new Map<string, string>([
 	["candidates", "Кандидати"],
 	["course_id", "Дисципліна"],
 	["course_ukma_id", "Дисципліна (дані САЗ)"],
-	["merge_source", "Джерело обʼєднання"],
+	["merge_source", "Джерело об'єднання"],
 	["courses", "Дисципліни"],
 	["from_course", "З дисципліни"],
 	["to_course_id", "До дисципліни"],
@@ -200,6 +200,6 @@ export const FIELD_LABELS = new Map<string, string>([
 	["teacher_email", "Пошта викладача"],
 	["role", "Роль"],
 	["instructor_id", "Викладач"],
-	["links", "Звʼязки"],
+	["links", "Зв'язки"],
 	["removed_at", "Зникли з САЗ"],
 ]);

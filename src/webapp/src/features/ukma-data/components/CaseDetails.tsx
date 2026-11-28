@@ -96,7 +96,7 @@ export function CaseTechDetails({
 }: Readonly<{ reviewCase: UkmaDataReviewCase }>) {
 	const rows = [
 		["Справа", reviewCase.id],
-		["Обʼєкт", reviewCase.subject_id],
+		["Об'єкт", reviewCase.subject_id],
 		["Кандидати", candidateIds(reviewCase).join(", ") || "—"],
 		["Запуск", reviewCase.run_id ?? "—"],
 		["Рішення", reviewCase.decision_id ?? "—"],

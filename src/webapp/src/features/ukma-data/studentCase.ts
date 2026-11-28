@@ -37,7 +37,7 @@ const MISSING = "—";
 
 const FIELDS: readonly (readonly [StudentField, string])[] = [
 	["last_name", "Прізвище"],
-	["first_name", "Імʼя"],
+	["first_name", "Ім'я"],
 	["middle_name", "По батькові"],
 	["programme", "Програма"],
 	["study_year", "Рік навчання"],

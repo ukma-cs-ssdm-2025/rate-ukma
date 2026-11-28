@@ -31,7 +31,7 @@ import {
 	journalTitle,
 	decisionErrorText,
 } from "../syncActions";
-import { countWith, formatCount, personName } from "../syncFormat";
+import { countWith, formatCount, PARTS, personName } from "../syncFormat";
 import { PAGE_SIZE } from "../syncLabels";
 import { JOURNAL_QUERY_KEY, NO_RETRY } from "../syncQueries";
 import { KeyCheckError, UnmergeAction } from "./CaseActions";
@@ -39,8 +39,6 @@ import { SyncReviewRow } from "./SyncReviewRows";
 import { SyncRevertButton, SyncRevertDialog } from "./SyncRevertDialog";
 import { Ago } from "./Term";
 import { UkmaDataError } from "./UkmaDataError";
-
-const CHANGES_PAGE = 20;
 
 function JournalChanges({
 	runId,
@@ -51,7 +49,7 @@ function JournalChanges({
 		queryFn: ({ pageParam, signal }) =>
 			ukmaDataSyncRunChangesList(
 				runId,
-				{ approval: approvalId, page: pageParam, page_size: CHANGES_PAGE },
+				{ approval: approvalId, page: pageParam, page_size: PAGE_SIZE },
 				signal,
 			),
 		initialPageParam: 1,
@@ -87,7 +85,7 @@ function JournalChanges({
 	if (items.length === 0) {
 		return (
 			<p className="border-t bg-muted/40 px-4 py-3 text-sm text-muted-foreground sm:px-5">
-				Немає записів, повʼязаних із цим рішенням.
+				Немає записів, пов'язаних із цим рішенням.
 			</p>
 		);
 	}
@@ -95,13 +93,7 @@ function JournalChanges({
 		<div className="border-t bg-muted/40">
 			<ul aria-label="Записи рішення" className="divide-y">
 				{items.map((change) => (
-					<SyncReviewRow
-						key={change.id}
-						change={change}
-						selectable={false}
-						included
-						onToggle={() => undefined}
-					/>
+					<SyncReviewRow key={change.id} change={change} selection={null} />
 				))}
 			</ul>
 			<div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 text-sm text-muted-foreground sm:px-5">
@@ -165,7 +157,7 @@ function JournalRow({
 					</p>
 					<p className="text-muted-foreground">
 						{personName(entry.who)}, <Ago iso={entry.when} />
-						{number === "—" ? null : `, ${number}`}
+						{number === null ? null : `, ${number}`}
 					</p>
 					{note.length > 0 ? (
 						<p className="text-muted-foreground">{note}</p>
@@ -208,8 +200,6 @@ function JournalRow({
 		</li>
 	);
 }
-
-const PARTS = { one: "частину", few: "частини", many: "частин" };
 
 function JournalBatch({
 	head,
@@ -363,7 +353,7 @@ export function SyncJournal() {
 								onClick={() => void journal.fetchNextPage()}
 								disabled={journal.isFetchingNextPage}
 							>
-								Ще 20
+								Ще {PAGE_SIZE}
 							</Button>
 						</div>
 					) : null}

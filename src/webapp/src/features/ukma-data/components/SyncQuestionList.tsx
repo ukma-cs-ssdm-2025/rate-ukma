@@ -1,10 +1,9 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import { useQueryClient } from "@tanstack/react-query";
 import { HelpCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
-
 import {
 	Empty,
 	EmptyDescription,
@@ -13,6 +12,7 @@ import {
 	EmptyTitle,
 } from "@/components/ui/Empty";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { getSemesterDisplay } from "@/lib/semester-term";
 import type { AnswerEnum, SyncQuestion } from "@/lib/api/generated";
 import {
 	useUkmaDataSyncQuestionAnswer,
@@ -23,98 +23,65 @@ import { actionFailure } from "../syncActions";
 import { NO_RETRY, invalidateSyncQueries } from "../syncQueries";
 import { ApplyAnswers, SettleUnrated } from "./SyncQuestionActions";
 import { countWith, RATINGS } from "../syncFormat";
+import { ANSWER_LABELS } from "../syncLabels";
 import { Ago } from "./Term";
 import { UkmaDataError } from "./UkmaDataError";
 
 const SHOWN = 50;
 
-function termWord(term: string): string | null {
-	switch (term) {
-		case "FALL":
-			return "осінь";
-		case "SPRING":
-			return "весна";
-		case "SUMMER":
-			return "літо";
-		default:
-			return null;
-	}
-}
-
 function offeringText(offering: SyncQuestion["offering"]): string {
-	if (offering === null || offering === undefined) {
-		return "";
-	}
-	const term = termWord(offering.term);
-	return term === null ? `, ${offering.year}` : `, ${term} ${offering.year}`;
+	return offering === null || offering === undefined
+		? ""
+		: `, ${getSemesterDisplay(offering.year, offering.term).toLowerCase()}`;
 }
 
-const ANSWER_WORDS = {
-	merge: "об'єднати",
-	keep_apart: "лишити окремо",
-	keep: "лишити як є",
-	move: "перенести",
-	place: "прикріпити",
-	relink: "переприв'язати",
-} satisfies Record<AnswerEnum, string>;
+interface Choice {
+	answer: AnswerEnum;
+	label: string;
+}
 
 interface QuestionCopy {
 	title: string;
-	pick: AnswerEnum | null;
-	pickLabel: string;
-	other: AnswerEnum | null;
-	otherLabel: string;
+	perCourse: Choice | null;
+	overall: readonly Choice[];
 }
 
-function questionText(kind: string): QuestionCopy {
+function questionCopy(kind: string): QuestionCopy {
 	switch (kind) {
 		case "merge_courses":
 			return {
 				title: "Це одна дисципліна?",
-				pick: "merge",
-				pickLabel: "Обʼєднати сюди",
-				other: "keep_apart",
-				otherLabel: "Лишити окремо",
+				perCourse: { answer: "merge", label: "Об'єднати сюди" },
+				overall: [{ answer: "keep_apart", label: "Лишити окремо" }],
 			};
 		case "move_offering":
 			return {
 				title: "Перенести семестр на іншу сторінку?",
-				pick: null,
-				pickLabel: "",
-				other: "keep",
-				otherLabel: "Залишити як є",
+				perCourse: null,
+				overall: [
+					{ answer: "move", label: "Перенести" },
+					{ answer: "keep", label: "Лишити як є" },
+				],
 			};
 		case "relink_course":
 			return {
-				title: "Звʼязати сторінку з іншою дисципліною САЗ?",
-				pick: null,
-				pickLabel: "",
-				other: "keep",
-				otherLabel: "Залишити як є",
+				title: "Зв'язати сторінку з іншою дисципліною САЗ?",
+				perCourse: null,
+				overall: [
+					{ answer: "relink", label: "Переприв'язати" },
+					{ answer: "keep", label: "Лишити як є" },
+				],
 			};
 		case "place_offering":
 			return {
 				title: "До якої сторінки належить семестр?",
-				pick: "place",
-				pickLabel: "Прикріпити сюди",
-				other: null,
-				otherLabel: "",
+				perCourse: { answer: "place", label: "Прикріпити сюди" },
+				overall: [],
 			};
 		default:
-			return {
-				title: kindLabel(kind),
-				pick: null,
-				pickLabel: "",
-				other: null,
-				otherLabel: "",
-			};
+			return { title: kindLabel(kind), perCourse: null, overall: [] };
 	}
 }
-
-const DIRECT_ANSWER = {
-	move_offering: { answer: "move", label: "Перенести" },
-	relink_course: { answer: "relink", label: "Переприв'язати" },
-} satisfies Record<string, { answer: AnswerEnum; label: string }>;
 
 function yearsText(years: readonly number[]): string {
 	const first = years[0];
@@ -156,7 +123,10 @@ function CourseColumn({
 	);
 }
 
-type Answer = { answer: AnswerEnum; into: string | null };
+interface Answer {
+	answer: AnswerEnum;
+	into: string | null;
+}
 
 const sameAnswer = (question: SyncQuestion, answer: Answer): boolean =>
 	question.answer?.answer === answer.answer &&
@@ -176,7 +146,7 @@ function QuestionCard({ question }: Readonly<{ question: SyncQuestion }>) {
 			onSettled: () => invalidateSyncQueries(queryClient),
 		},
 	});
-	const copy = questionText(question.kind);
+	const copy = questionCopy(question.kind);
 	const send = (choice: Answer) =>
 		answer.mutate({
 			changeId: question.id,
@@ -196,10 +166,6 @@ function QuestionCard({ question }: Readonly<{ question: SyncQuestion }>) {
 			</Button>
 		);
 	};
-	const direct =
-		question.kind === "move_offering" || question.kind === "relink_course"
-			? DIRECT_ANSWER[question.kind]
-			: null;
 	return (
 		<div className="overflow-hidden rounded-xl border bg-card">
 			<div className="space-y-1 px-4 py-3 sm:px-5">
@@ -219,11 +185,11 @@ function QuestionCard({ question }: Readonly<{ question: SyncQuestion }>) {
 						course={course}
 						suggested={course.id === question.suggested_into}
 						action={
-							copy.pick === null ? null : (
+							copy.perCourse === null ? null : (
 								<div className="pt-1">
 									{button(
-										{ answer: copy.pick, into: course.id },
-										copy.pickLabel,
+										{ answer: copy.perCourse.answer, into: course.id },
+										copy.perCourse.label,
 									)}
 								</div>
 							)
@@ -232,14 +198,13 @@ function QuestionCard({ question }: Readonly<{ question: SyncQuestion }>) {
 				))}
 			</div>
 			<div className="space-y-2 border-t px-4 py-3 text-sm sm:px-5">
-				{direct !== null || copy.other !== null ? (
+				{copy.overall.length > 0 ? (
 					<div className="flex flex-wrap gap-2">
-						{direct === null
-							? null
-							: button({ answer: direct.answer, into: null }, direct.label)}
-						{copy.other === null
-							? null
-							: button({ answer: copy.other, into: null }, copy.otherLabel)}
+						{copy.overall.map((choice) => (
+							<Fragment key={choice.answer}>
+								{button({ answer: choice.answer, into: null }, choice.label)}
+							</Fragment>
+						))}
 					</div>
 				) : null}
 				<p className="text-muted-foreground" aria-live="polite">
@@ -248,7 +213,7 @@ function QuestionCard({ question }: Readonly<{ question: SyncQuestion }>) {
 							"Відповіді ще немає."
 						) : (
 							<>
-								Відповідь: {ANSWER_WORDS[question.answer.answer]},{" "}
+								Відповідь: {ANSWER_LABELS[question.answer.answer]},{" "}
 								<Ago iso={question.answer.decided_at} />.
 							</>
 						))}
@@ -307,7 +272,7 @@ export function SyncQuestionList() {
 			{questions.data?.next_after ? (
 				<p className="text-sm text-muted-foreground">
 					Показано перші {SHOWN}: спершу без відповіді, потім з найбільшою
-					кількістю оцінок. Решта зʼявиться тут, коли ці отримають відповідь.
+					кількістю оцінок. Решта з'явиться тут, коли ці отримають відповідь.
 				</p>
 			) : null}
 			<ApplyAnswers />

@@ -368,7 +368,7 @@ describe("/data/sync/preview", () => {
 
 		// Act
 		const [first] = await screen.findAllByRole("button", {
-			name: "Обʼєднати сюди",
+			name: "Об'єднати сюди",
 		});
 		await user.click(first!);
 

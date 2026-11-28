@@ -13,7 +13,7 @@ const base: UkmaDataStudentCase = {
 		record_id: "pr-1",
 		first_name: "Тест",
 		middle_name: "Тестович",
-		last_name: "Обʼєктенко",
+		last_name: "Об'єктенко",
 		programme: "Тестова програма",
 		study_year: 1,
 		status: "active",
@@ -52,7 +52,7 @@ describe("studentComparison", () => {
 
 		expect(rows.map((row) => row.label).slice(0, 3)).toEqual([
 			"Прізвище",
-			"Імʼя",
+			"Ім'я",
 			"По батькові",
 		]);
 		expect(rows.find((row) => row.field === "middle_name")?.values).toEqual([

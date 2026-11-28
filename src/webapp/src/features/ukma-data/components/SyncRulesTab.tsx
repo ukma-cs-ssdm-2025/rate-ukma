@@ -13,16 +13,11 @@ import {
 	useUkmaDataSyncPolicyUpdate,
 } from "@/lib/api/generated";
 import { kindLabel } from "../sync";
-import { actionFailure } from "../syncActions";
+import { actionFailure, modeName } from "../syncActions";
 import { GROUP_LABELS } from "../syncLabels";
 import { NO_RETRY, invalidateSyncQueries } from "../syncQueries";
 import { Ago, DataSection, Term } from "./Term";
 import { UkmaDataError } from "./UkmaDataError";
-
-const MODE_WORDS = {
-	auto: "авто",
-	needs_approval: "потребує рішення",
-} as const;
 
 function PolicyChanges() {
 	const changes = useUkmaDataSyncPolicyChangesList({ page_size: 10 }, NO_RETRY);
@@ -38,8 +33,8 @@ function PolicyChanges() {
 		<ul aria-label="Зміни правил" className="space-y-1 text-sm">
 			{items.map((change) => (
 				<li key={change.id}>
-					{kindLabel(change.kind)}: {MODE_WORDS[change.old_mode]} →{" "}
-					{MODE_WORDS[change.new_mode]}.{" "}
+					{kindLabel(change.kind)}: {modeName(change.old_mode)} →{" "}
+					{modeName(change.new_mode)}.{" "}
 					<span className="text-muted-foreground">
 						{personName(change.user_email)}, <Ago iso={change.changed_at} />
 					</span>

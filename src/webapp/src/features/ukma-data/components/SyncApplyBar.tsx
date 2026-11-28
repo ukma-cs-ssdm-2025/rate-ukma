@@ -38,7 +38,7 @@ function ApplyDialog({
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	selection: SyncPreviewRequest;
-	onDone: () => void;
+	onDone?: () => void;
 }>) {
 	const [stage, setStage] = useState<Stage>({
 		kind: "checking",
@@ -55,7 +55,7 @@ function ApplyDialog({
 		stopped: boolean,
 	) => {
 		setStage({ kind: "done", response, progress, stopped });
-		onDone();
+		onDone?.();
 	};
 	const applyPart = (
 		checked: SyncPreviewResponse,
@@ -231,7 +231,7 @@ export function SyncApplyBar({
 	disabled?: boolean;
 	canReject?: boolean;
 	countText?: string;
-	onDecided: () => void;
+	onDecided?: () => void;
 }>) {
 	const [applyOpen, setApplyOpen] = useState(false);
 	const [rejectOpen, setRejectOpen] = useState(false);
@@ -241,7 +241,7 @@ export function SyncApplyBar({
 		mutation: {
 			onSuccess: () => {
 				setRejectError(null);
-				onDecided();
+				onDecided?.();
 			},
 			onError: (error) => setRejectError(actionFailure(error).text),
 			onSettled: () => invalidateSyncQueries(queryClient),

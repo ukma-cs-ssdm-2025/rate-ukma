@@ -163,10 +163,15 @@ function ChangeList({
 							<SyncReviewRow
 								key={change.id}
 								change={change}
-								selectable={copy.decidable}
-								included={!excluded.has(change.id)}
-								locked={rows.isPlaceholderData}
-								onToggle={toggle}
+								selection={
+									copy.decidable
+										? {
+												included: !excluded.has(change.id),
+												locked: rows.isPlaceholderData,
+												onToggle: toggle,
+											}
+										: null
+								}
 							/>
 						))}
 					</ul>

@@ -3,7 +3,7 @@ import type {
 	UkmaDataReviewCaseKindEnum,
 } from "@/lib/api/generated";
 import { academicYear, candidateIds, formatDateTime } from "./reviewCases";
-import { countWith, SEMESTERS } from "./syncFormat";
+import { countWith, SEMESTERS, yearSpan } from "./syncFormat";
 import type { PluralForms } from "./syncFormat";
 
 export interface CaseSide {
@@ -89,7 +89,7 @@ function openCaseSides(
 					label: "На сайті",
 					title: countWith(count, SEMESTERS),
 					rows: [
-						["Навчальний рік", year === null ? "—" : `${year}–${year + 1}`],
+						["Навчальний рік", year === null ? "—" : yearSpan(year)],
 						[STATE, "Залишаються на сайті"],
 					],
 				},
@@ -142,11 +142,11 @@ const OPTIONS = {
 	],
 	course_match: [
 		{
-			name: "Обʼєднати",
+			name: "Об'єднати",
 			effect: "семестр з'явиться на сторінці вибраної дисципліни.",
 		},
 		{
-			name: "Не обʼєднувати",
+			name: "Не об'єднувати",
 			effect: "семестр лишається окремою дисципліною.",
 		},
 	],

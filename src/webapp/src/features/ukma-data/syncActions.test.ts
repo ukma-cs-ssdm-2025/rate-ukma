@@ -107,12 +107,12 @@ describe("journal words", () => {
 
 	it("names a policy change and a mapping answer", () => {
 		expect(journalTitle(journalPolicy)).toBe(
-			"Правило: Звʼязок дисципліни → Авто",
+			"Правило: Зв'язок дисципліни → авто",
 		);
 		expect(journalTitle(journalAnswer)).toBe(
-			`Відповідь: Обʼєднання дисциплін, ${ANSWER_LABELS.merge}`,
+			`Відповідь: Об'єднання дисциплін, ${ANSWER_LABELS.merge}`,
 		);
-		expect(journalEntryNumber(journalPolicy)).toBe("—");
+		expect(journalEntryNumber(journalPolicy)).toBeNull();
 	});
 });
 

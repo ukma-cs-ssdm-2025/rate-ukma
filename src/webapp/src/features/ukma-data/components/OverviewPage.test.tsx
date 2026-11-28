@@ -72,7 +72,7 @@ describe("/data overview", () => {
 		);
 		const items = list.getAllByRole("listitem");
 		expect(items).toHaveLength(6);
-		expect(items[0]).toHaveTextContent("Звʼязки без змін на сайті");
+		expect(items[0]).toHaveTextContent("Зв'язки без змін на сайті");
 		expect(items[1]).toHaveTextContent(
 			"Нові записиСеместри дисциплін 772, дисципліни 40.812",
 		);

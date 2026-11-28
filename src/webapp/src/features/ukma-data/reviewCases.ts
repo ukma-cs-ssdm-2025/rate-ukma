@@ -14,6 +14,7 @@ import {
 	formatCount,
 	pluralForm,
 	SEMESTERS,
+	yearSpan,
 } from "./syncFormat";
 import type { PluralForms } from "./syncFormat";
 
@@ -91,7 +92,7 @@ export const academicYear = (reviewCase: UkmaDataReviewCase): number | null =>
 	parseCandidates(reviewCase).academicYear;
 
 const yearText = (year: number | null): string =>
-	year === null ? "" : ` ${year}–${year + 1}`;
+	year === null ? "" : ` ${yearSpan(year)}`;
 
 export function waitedFor(iso: string, now: number = Date.now()): string {
 	const hours = (now - Date.parse(iso)) / 3_600_000;

@@ -11,14 +11,14 @@ import {
 import { actionFailure } from "../syncActions";
 import { formatCount } from "../syncFormat";
 import { NO_RETRY, invalidateSyncQueries } from "../syncQueries";
+import { ResultLine } from "./ResultLine";
+import type { ActionResult } from "./ResultLine";
 import { SyncApplyBar } from "./SyncApplyBar";
 
 export function SettleUnrated() {
 	const queryClient = useQueryClient();
 	const [open, setOpen] = useState(false);
-	const [result, setResult] = useState<{ ok: boolean; text: string } | null>(
-		null,
-	);
+	const [result, setResult] = useState<ActionResult | null>(null);
 	const settle = useUkmaDataSyncQuestionsSettleUnrated({
 		mutation: {
 			onSuccess: (response) => setResult({ ok: true, text: response.detail }),
@@ -41,14 +41,7 @@ export function SettleUnrated() {
 			>
 				Лишити окремо всі без оцінок
 			</Button>
-			{result === null ? null : (
-				<p
-					role={result.ok ? "status" : "alert"}
-					className={result.ok ? "w-full" : "w-full text-destructive"}
-				>
-					{result.text}
-				</p>
-			)}
+			<ResultLine className="w-full" result={result} />
 			<ConfirmDialog
 				open={open}
 				onOpenChange={setOpen}
@@ -57,7 +50,7 @@ export function SettleUnrated() {
 					settle.mutate();
 				}}
 				title="Лишити окремо всі питання без оцінок?"
-				description="Обʼєднання отримають «лишити окремо», перенесення й переприв'язки «залишити як є». Питання з оцінками, питання про місце семестру й ті, що вже мають відповідь, не зміняться. Навчальні плани тут не перевіряються."
+				description="Об'єднання отримають «лишити окремо», перенесення й переприв'язки «лишити як є». Питання з оцінками, питання про місце семестру й ті, що вже мають відповідь, не зміняться. Навчальні плани тут не перевіряються."
 				confirmText="Лишити окремо"
 				cancelText="Скасувати"
 			/>
@@ -93,7 +86,6 @@ export function ApplyAnswers() {
 			total={answered}
 			canReject={false}
 			countText={`З відповіддю: ${formatCount(answered)}`}
-			onDecided={() => undefined}
 		/>
 	);
 }
