@@ -3,7 +3,8 @@ name: RateUKMA WebApp Live Build
 
 on:
   workflow_run:
-    workflows: [Staging Build]
+    # Matched by name: keep in sync with `name` in main-pipeline.yml.
+    workflows: [RateUKMA WebApp Staging Build]
     types: [completed]
   workflow_dispatch:
     inputs:

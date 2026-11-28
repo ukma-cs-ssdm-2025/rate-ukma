@@ -260,7 +260,7 @@ The UKMA Data image `ghcr.io/ukma-cs-ssdm-2025/rate-ukma/parser` runs as three w
 Deploys run from [`.github/workflows/parser-deploy.yml`](../../../.github/workflows/parser-deploy.yml):
 
 - **Pull requests** render the `live` overlay and validate it with kubeconform against the Kubernetes 1.36 schemas.
-- **A push to main** that changes `src/parser` or `k8s/app` runs [`.github/workflows/parser-pipeline.yml`](../../../.github/workflows/parser-pipeline.yml), separate from the web app's Staging Build:
+- **A push to main** that changes `src/parser` or `k8s/app` runs [`.github/workflows/parser-pipeline.yml`](../../../.github/workflows/parser-pipeline.yml), separate from the web app's RateUKMA WebApp Staging Build:
   1. cuts a parser version, `parser-vX.Y.Z`, from the commits that changed the parser since the last one (`feat!` major, `feat` minor, any other type patch);
   2. runs the parser checks;
   3. builds and pushes the image, tagged with that version. When nothing in the parser changed since the last version (a push that only changes the pipeline), it is tagged with the commit SHA instead, so a released version's image is never replaced;
