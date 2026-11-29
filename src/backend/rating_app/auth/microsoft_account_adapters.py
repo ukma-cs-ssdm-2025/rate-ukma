@@ -3,7 +3,7 @@ from typing import override
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser, User
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponseRedirect
 from django.shortcuts import redirect
 
 import structlog
@@ -19,6 +19,18 @@ from rating_app.auth.site_access import has_site_access
 from rating_app.ioc_container.services import student_service
 
 logger = structlog.get_logger(__name__)
+
+
+def _admins_only_redirect() -> HttpResponseRedirect:
+    logger.info("site_access_denied")
+    return redirect(f"{settings.LOGIN_ERROR_URL}?reason=admins_only")
+
+
+def _find_user_by_email(email: str) -> AbstractUser | None:
+    # allauth lowercases the address, while a stored one may keep its capitals.
+    # An exact match wins, so case duplicates resolve as they did before.
+    users = get_user_model().objects.filter(email__iexact=email)
+    return users.filter(email=email).first() or users.order_by("pk").first()
 
 
 def _update_student_avatar(user: AbstractUser, sociallogin: SocialLogin) -> None:
@@ -142,29 +154,27 @@ class MicrosoftSocialAccountAdapter(StudentLinkingMixin, DefaultSocialAccountAda
         if not self._is_allowed_to_login(request, sociallogin):
             raise ImmediateHttpResponse(redirect(settings.LOGIN_ERROR_URL))
 
-        user_model = get_user_model()
-        try:
-            existing_user = user_model.objects.get(email=email)
-            self._require_site_access(existing_user)
+        existing_user = _find_user_by_email(email)
+        self._require_site_access(existing_user or sociallogin.user)
+
+        if existing_user:
             sociallogin.connect(request, existing_user)
             logger.info("user_connected", email=email)
 
             _update_student_avatar(existing_user, sociallogin)
-        except user_model.DoesNotExist:
-            self._require_site_access(sociallogin.user)
+        else:
             logger.info("new_user_registration", email=email)
 
         return super().pre_social_login(request, sociallogin)
 
     @override
     def is_open_for_signup(self, request: HttpRequest, sociallogin: SocialLogin) -> bool:  # pyright: ignore[reportIncompatibleMethodOverride]  # allauth's base is untyped, inferred as Literal[True]
-        # pre_social_login already vets this account, so limited access leaves this signup open.
-        return bool(settings.ACCOUNT_ALLOW_REGISTRATION)
+        # A pending signup reaches this form without pre_social_login, so access is checked again.
+        return bool(settings.ACCOUNT_ALLOW_REGISTRATION) and has_site_access(sociallogin.user)
 
     def _require_site_access(self, user: AbstractUser | None) -> None:
         if not has_site_access(user):
-            logger.info("site_access_denied")
-            raise ImmediateHttpResponse(redirect(f"{settings.LOGIN_ERROR_URL}?reason=admins_only"))
+            raise ImmediateHttpResponse(_admins_only_redirect())
 
     def _is_allowed_to_login(self, request: HttpRequest, sociallogin: SocialLogin) -> bool:
         email = user_email(sociallogin.user)
@@ -194,6 +204,12 @@ class MicrosoftAccountAdapter(StudentLinkingMixin, DefaultAccountAdapter):
         # Anyone can type any address into the password signup form, even an allowed one.
         # So it stays closed while access is limited.
         return bool(settings.ACCOUNT_ALLOW_REGISTRATION and not settings.ADMINS_ONLY_ACCESS)
+
+    @override
+    def pre_login(self, request: HttpRequest, user: AbstractUser, **kwargs):
+        if not has_site_access(user):
+            return _admins_only_redirect()
+        return super().pre_login(request, user, **kwargs)
 
     @override
     def get_logout_redirect_url(self, request: HttpRequest) -> str:

@@ -1,6 +1,6 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, PropertyMock, patch
 
-from django.contrib.auth.models import User
+from django.urls import reverse
 
 import pytest
 from allauth.core.exceptions import ImmediateHttpResponse
@@ -9,12 +9,11 @@ from rating_app.auth.microsoft_account_adapters import (
     MicrosoftAccountAdapter,
     MicrosoftSocialAccountAdapter,
 )
-from rating_app.auth.site_access import has_site_access
+from rating_app.auth.site_access import SiteAccessMiddleware, has_site_access
 
-SESSION_URL = "/api/v1/auth/session/"
-LOGIN_URL = "/api/v1/auth/login/"
 E2E_EMAIL = "e2e@ukma.edu.ua"
 PASSWORD = "site-access-password"
+REFUSAL_URL = "/login/failed?reason=admins_only"
 
 
 @pytest.fixture
@@ -24,7 +23,18 @@ def admins_only(settings):
     settings.LOGIN_ERROR_URL = "/login/failed"
 
 
-def _social_login(user: User) -> MagicMock:
+@pytest.fixture
+def make_password_user(user_factory):
+    def _make(**kwargs):
+        user = user_factory(**kwargs)
+        user.set_password(PASSWORD)
+        user.save()
+        return user
+
+    return _make
+
+
+def _social_login(user) -> MagicMock:
     sociallogin = MagicMock()
     sociallogin.user = user
     return sociallogin
@@ -39,104 +49,160 @@ def _pre_social_login(sociallogin: MagicMock) -> None:
 
 
 @pytest.mark.parametrize(
-    ("user", "expected"),
+    ("attributes", "expected"),
     [
-        (User(email="student@ukma.edu.ua"), False),
-        (User(email=""), False),
-        (User(email="staff@ukma.edu.ua", is_staff=True), True),
-        (User(email="root@ukma.edu.ua", is_superuser=True), True),
-        (User(email=E2E_EMAIL.upper()), True),
+        ({"email": "student@ukma.edu.ua"}, False),
+        ({"email": ""}, False),
+        ({"email": "staff@ukma.edu.ua", "is_staff": True}, True),
+        ({"email": "root@ukma.edu.ua", "is_superuser": True}, True),
+        ({"email": E2E_EMAIL.upper()}, True),
     ],
 )
-def test_has_site_access_when_limited_to_admins(admins_only, user: User, expected: bool):
+def test_has_site_access_follows_role_and_allowlist_when_limited(
+    admins_only, user_factory, attributes: dict, expected: bool
+):
+    user = user_factory.build(**attributes)
+
     assert has_site_access(user) is expected
 
 
-def test_has_site_access_for_anyone_when_not_limited(settings):
+def test_has_site_access_allows_anyone_when_not_limited(settings, user_factory):
     settings.ADMINS_ONLY_ACCESS = False
 
-    assert has_site_access(User(email="student@ukma.edu.ua"))
+    assert has_site_access(user_factory.build())
 
 
 @pytest.mark.django_db
 @pytest.mark.integration
 @pytest.mark.parametrize("registered", [True, False])
-def test_microsoft_sign_in_rejects_non_admin(admins_only, user_factory, registered: bool):
+def test_pre_social_login_refuses_when_user_is_not_admin(
+    admins_only, user_factory, registered: bool
+):
     # Arrange
-    email = "student@ukma.edu.ua"
-    user = user_factory(email=email) if registered else User(email=email)
-    sociallogin = _social_login(user)
+    make_user = user_factory if registered else user_factory.build
+    sociallogin = _social_login(make_user(email="student@ukma.edu.ua"))
 
     # Act
     with pytest.raises(ImmediateHttpResponse) as exc:
         _pre_social_login(sociallogin)
 
     # Assert
-    assert exc.value.response.url == "/login/failed?reason=admins_only"
+    assert exc.value.response.url == REFUSAL_URL
     sociallogin.connect.assert_not_called()
 
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_microsoft_sign_in_accepts_admin(admins_only, user_factory):
+@pytest.mark.parametrize("stored_email", ["staff@ukma.edu.ua", "Staff.Name@ukma.edu.ua"])
+def test_pre_social_login_connects_admin_when_stored_email_differs_in_case(
+    admins_only, user_factory, stored_email: str
+):
     # Arrange
-    admin = user_factory(email="staff@ukma.edu.ua", is_staff=True)
-    sociallogin = _social_login(admin)
+    admin = user_factory(email=stored_email, is_staff=True)
+    sociallogin = _social_login(user_factory.build(email=stored_email.lower()))
 
     # Act
     _pre_social_login(sociallogin)
 
     # Assert
-    sociallogin.connect.assert_called_once()
+    assert sociallogin.connect.call_args.args[1] == admin
 
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_microsoft_sign_in_accepts_new_allowed_email(admins_only):
+def test_pre_social_login_prefers_exact_email_when_case_duplicates_exist(admins_only, user_factory):
     # Arrange
-    sociallogin = _social_login(User(email=E2E_EMAIL))
+    user_factory(email="Admin@ukma.edu.ua")
+    exact = user_factory(email="admin@ukma.edu.ua", is_staff=True)
+    sociallogin = _social_login(user_factory.build(email="admin@ukma.edu.ua"))
 
-    # Act & Assert
+    # Act
     _pre_social_login(sociallogin)
 
-
-def test_only_password_signup_closes_when_limited_to_admins(admins_only):
-    request = MagicMock()
-
-    assert not MicrosoftAccountAdapter().is_open_for_signup(request)
-    assert MicrosoftSocialAccountAdapter().is_open_for_signup(request, MagicMock())
+    # Assert
+    assert sociallogin.connect.call_args.args[1] == exact
 
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_existing_session_of_non_admin_ends(api_client, user_factory, settings):
+def test_pre_social_login_accepts_new_account_when_email_is_allowed(admins_only, user_factory):
+    sociallogin = _social_login(user_factory.build(email=E2E_EMAIL))
+
+    _pre_social_login(sociallogin)
+
+    sociallogin.connect.assert_not_called()
+
+
+def test_is_open_for_signup_closes_password_signup_when_limited(admins_only):
+    assert not MicrosoftAccountAdapter().is_open_for_signup(MagicMock())
+
+
+@pytest.mark.parametrize(("email", "expected"), [(E2E_EMAIL, True), ("a@ukma.edu.ua", False)])
+def test_is_open_for_signup_rechecks_pending_microsoft_signup_when_limited(
+    admins_only, user_factory, email: str, expected: bool
+):
+    sociallogin = _social_login(user_factory.build(email=email))
+
+    assert MicrosoftSocialAccountAdapter().is_open_for_signup(MagicMock(), sociallogin) is expected
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_middleware_ends_session_when_user_loses_access(api_client, user_factory, settings):
     # Arrange
     settings.ADMINS_ONLY_ACCESS = False
     api_client.force_login(user_factory())
-    assert api_client.get(SESSION_URL).status_code == 200
+    assert api_client.get(reverse("session")).status_code == 200
     settings.ADMINS_ONLY_ACCESS = True
 
     # Act
-    response = api_client.get(SESSION_URL)
+    response = api_client.get(reverse("session"))
 
     # Assert
     assert response.status_code == 401
     assert "_auth_user_id" not in api_client.session
 
 
+def test_middleware_leaves_user_unloaded_when_not_limited(settings):
+    # Arrange
+    settings.ADMINS_ONLY_ACCESS = False
+    request = MagicMock()
+    user = PropertyMock()
+    type(request).user = user
+
+    # Act
+    SiteAccessMiddleware(MagicMock())(request)
+
+    # Assert
+    user.assert_not_called()
+
+
 @pytest.mark.django_db
 @pytest.mark.integration
 @pytest.mark.parametrize(("is_staff", "expected_status"), [(False, 401), (True, 200)])
-def test_password_login_when_limited_to_admins(
-    admins_only, api_client, user_factory, is_staff: bool, expected_status: int
+def test_login_admits_only_admins_when_limited(
+    admins_only, api_client, make_password_user, is_staff: bool, expected_status: int
+):
+    user = make_password_user(is_staff=is_staff)
+
+    response = api_client.post(reverse("login"), {"username": user.username, "password": PASSWORD})
+
+    assert response.status_code == expected_status
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.parametrize("is_staff", [False, True])
+def test_account_login_signs_in_only_admins_when_limited(
+    admins_only, client, make_password_user, is_staff: bool
 ):
     # Arrange
-    user = user_factory(is_staff=is_staff)
-    user.set_password(PASSWORD)
-    user.save()
+    user = make_password_user(is_staff=is_staff)
 
     # Act
-    response = api_client.post(LOGIN_URL, {"username": user.username, "password": PASSWORD})
+    response = client.post(reverse("account_login"), {"login": user.username, "password": PASSWORD})
 
     # Assert
-    assert response.status_code == expected_status
+    assert response.status_code == 302
+    assert (response.url == REFUSAL_URL) is not is_staff
+    assert ("_auth_user_id" in client.session) is is_staff
