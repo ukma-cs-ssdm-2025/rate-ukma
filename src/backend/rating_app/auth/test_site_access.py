@@ -1,6 +1,8 @@
-from unittest.mock import MagicMock, PropertyMock, patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 from django.urls import reverse
+from django.utils.functional import SimpleLazyObject
 
 import pytest
 from allauth.core.exceptions import ImmediateHttpResponse
@@ -166,15 +168,14 @@ def test_middleware_ends_session_when_user_loses_access(api_client, user_factory
 def test_middleware_leaves_user_unloaded_when_not_limited(settings):
     # Arrange
     settings.ADMINS_ONLY_ACCESS = False
-    request = MagicMock()
-    user = PropertyMock()
-    type(request).user = user
+    load_user = MagicMock()
+    request = SimpleNamespace(user=SimpleLazyObject(load_user))
 
     # Act
     SiteAccessMiddleware(MagicMock())(request)
 
     # Assert
-    user.assert_not_called()
+    load_user.assert_not_called()
 
 
 @pytest.mark.django_db

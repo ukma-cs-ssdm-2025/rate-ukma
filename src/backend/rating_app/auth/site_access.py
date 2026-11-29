@@ -28,12 +28,9 @@ class SiteAccessMiddleware:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
-        # The setting goes first, so an unrestricted request never loads the session user.
-        if (
-            settings.ADMINS_ONLY_ACCESS
-            and request.user.is_authenticated
-            and not has_site_access(request.user)
-        ):
+        # has_site_access goes first, so an unrestricted request never loads the session user.
+        lost_access = not has_site_access(request.user) and request.user.is_authenticated
+        if lost_access:
             logger.info("site_access_session_ended", user_id=request.user.pk)
             logout(request)
 
