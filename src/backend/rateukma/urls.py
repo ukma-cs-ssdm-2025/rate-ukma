@@ -18,6 +18,7 @@ Including another URLconf
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
+from django.http import Http404, HttpRequest, HttpResponse
 from django.urls import include, path
 
 from drf_spectacular.views import (
@@ -27,6 +28,11 @@ from drf_spectacular.views import (
 )
 
 from rating_app.ioc_container.web import course_page_view
+
+
+def closed_page(request: HttpRequest) -> HttpResponse:
+    raise Http404
+
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -38,6 +44,9 @@ urlpatterns = [
     ),
     path("api/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
     path("api/v1/", include("rating_app.urls")),
+    # The account email comes from Microsoft, so allauth's page for changing it is closed.
+    # It must stay above the allauth URLs to take precedence.
+    path("accounts/email/", closed_page),
     # django-allauth URLs
     path("accounts/", include("allauth.urls")),
     # Pages served by Django (with meta tags injected into SPA)

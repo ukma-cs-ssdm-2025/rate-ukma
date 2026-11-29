@@ -15,6 +15,7 @@ from rest_framework.response import Response
 import structlog
 from drf_spectacular.utils import extend_schema
 
+from ..auth.site_access import has_site_access
 from ..serializers.auth import CSRFTokenSerializer, LoginDto, LoginSerializer, SessionSerializer
 from .responses import R_CSRF_TOKEN, R_LOGIN, R_LOGOUT, R_OAUTH, R_SESSION
 
@@ -95,7 +96,7 @@ def login(request):
     password = validated_data["password"]
     user = authenticate(username=username, password=password)
 
-    if user is None:
+    if user is None or not has_site_access(user):
         return Response(
             {"detail": "Invalid credentials"},
             status=status.HTTP_401_UNAUTHORIZED,

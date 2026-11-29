@@ -3,20 +3,26 @@ import { createFileRoute, useRouter, useSearch } from "@tanstack/react-router";
 import { Button } from "@/components/ui/Button";
 
 type LoginFailedSearch = {
-	technical?: string;
+	technical?: 1;
+	reason?: string;
 };
 
 export const Route = createFileRoute("/login/failed")({
 	component: LoginFailedPage,
 	validateSearch: (search: Record<string, string>): LoginFailedSearch => ({
-		technical: search.technical,
+		technical: Number(search.technical) === 1 ? 1 : undefined,
+		reason: search.reason,
 	}),
 });
 
 function LoginFailedPage() {
 	const router = useRouter();
 	const search = useSearch({ from: "/login/failed" });
-	const isTechnicalError = search.technical === "1";
+	const isTechnicalError = search.technical === 1;
+	const accessMessage =
+		search.reason === "admins_only"
+			? "Ця тестова версія доступна лише адміністраторам. Скористайтеся rateukma.com."
+			: "Тільки студенти та викладачі НаУКМА можуть використовувати цю платформу.";
 
 	const handleRetry = () => {
 		void router.navigate({ to: "/login" });
@@ -31,7 +37,7 @@ function LoginFailedPage() {
 				<p className="text-base text-muted-foreground">
 					{isTechnicalError
 						? "Сталася технічна помилка під час спроби входу."
-						: "Тільки студенти та викладачі НаУКМА можуть використовувати цю платформу."}
+						: accessMessage}
 				</p>
 			</div>
 			<Button
