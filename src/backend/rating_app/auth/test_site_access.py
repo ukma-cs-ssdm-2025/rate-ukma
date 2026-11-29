@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from django.contrib.auth.models import User
 from django.urls import reverse
 from django.utils.functional import SimpleLazyObject
 
@@ -135,8 +136,42 @@ def test_pre_social_login_accepts_new_account_when_email_is_allowed(admins_only,
     sociallogin.connect.assert_not_called()
 
 
-def test_is_open_for_signup_closes_password_signup_when_limited(admins_only):
+@pytest.mark.parametrize("limited", [True, False])
+def test_is_open_for_signup_closes_password_signup(settings, limited: bool):
+    settings.ADMINS_ONLY_ACCESS = limited
+
     assert not MicrosoftAccountAdapter().is_open_for_signup(MagicMock())
+
+
+def test_is_open_for_signup_allows_microsoft_signup_when_not_limited(settings, user_factory):
+    settings.ADMINS_ONLY_ACCESS = False
+    sociallogin = _social_login(user_factory.build())
+
+    assert MicrosoftSocialAccountAdapter().is_open_for_signup(MagicMock(), sociallogin)
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_account_signup_creates_no_account(client, student_factory):
+    # Arrange
+    student = student_factory(email="student@ukma.edu.ua", user=None)
+
+    # Act
+    client.post(
+        reverse("account_signup"),
+        {
+            "email": student.email,
+            "username": "password-signup",
+            "password1": PASSWORD,
+            "password2": PASSWORD,
+        },
+    )
+
+    # Assert
+    student.refresh_from_db()
+    assert student.user is None
+    assert not User.objects.exists()
+    assert "_auth_user_id" not in client.session
 
 
 @pytest.mark.parametrize(("email", "expected"), [(E2E_EMAIL, True), ("a@ukma.edu.ua", False)])

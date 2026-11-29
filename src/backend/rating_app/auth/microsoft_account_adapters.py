@@ -201,9 +201,8 @@ class MicrosoftSocialAccountAdapter(StudentLinkingMixin, DefaultSocialAccountAda
 class MicrosoftAccountAdapter(StudentLinkingMixin, DefaultAccountAdapter):
     @override
     def is_open_for_signup(self, request: HttpRequest) -> bool:  # pyright: ignore[reportIncompatibleMethodOverride]  # allauth's base is untyped, inferred as Literal[True]
-        # Anyone can type any address into the password signup form, even an allowed one.
-        # So it stays closed while access is limited.
-        return bool(settings.ACCOUNT_ALLOW_REGISTRATION and not settings.ADMINS_ONLY_ACCESS)
+        # Accounts are created through Microsoft only, so password signup stays closed.
+        return False
 
     @override
     def pre_login(self, request: HttpRequest, user: AbstractUser, **kwargs):
