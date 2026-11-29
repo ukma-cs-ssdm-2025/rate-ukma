@@ -80,6 +80,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "rating_app.auth.site_access.SiteAccessMiddleware",
     "waffle.middleware.WaffleMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -302,6 +303,11 @@ SOCIALACCOUNT_PROVIDERS = {
 
 # Allow registration through Microsoft OAuth only
 ACCOUNT_ALLOW_REGISTRATION = True
+
+# On staging, only staff, superusers and the listed addresses (the E2E account)
+# may sign in or keep a session.
+ADMINS_ONLY_ACCESS = config("ADMINS_ONLY_ACCESS", default=False, cast=bool)
+ADMINS_ONLY_ALLOWED_EMAILS = get_list(str(config("ADMINS_ONLY_ALLOWED_EMAILS", default="")))
 
 # Security note: GET-based login is enabled for Microsoft OAuth flow
 # This is a security trade-off that:

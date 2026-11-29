@@ -15,6 +15,7 @@ from allauth.socialaccount.models import SocialLogin
 from allauth.socialaccount.providers.base import Provider
 
 from rating_app.auth.microsoft_avatar import fetch_microsoft_avatar
+from rating_app.auth.site_access import has_site_access
 from rating_app.ioc_container.services import student_service
 
 logger = structlog.get_logger(__name__)
@@ -144,14 +145,27 @@ class MicrosoftSocialAccountAdapter(StudentLinkingMixin, DefaultSocialAccountAda
         user_model = get_user_model()
         try:
             existing_user = user_model.objects.get(email=email)
+            self._require_site_access(existing_user)
             sociallogin.connect(request, existing_user)
             logger.info("user_connected", email=email)
 
             _update_student_avatar(existing_user, sociallogin)
         except user_model.DoesNotExist:
+            self._require_site_access(sociallogin.user)
             logger.info("new_user_registration", email=email)
 
         return super().pre_social_login(request, sociallogin)
+
+    @override
+    def is_open_for_signup(self, request: HttpRequest, sociallogin: SocialLogin) -> bool:  # pyright: ignore[reportIncompatibleMethodOverride]  # allauth's base is untyped, inferred as Literal[True]
+        # pre_social_login has already vetted this account, so closing password
+        # signup (MicrosoftAccountAdapter) must not close this one.
+        return bool(settings.ACCOUNT_ALLOW_REGISTRATION)
+
+    def _require_site_access(self, user: AbstractUser | None) -> None:
+        if not has_site_access(user):
+            logger.info("site_access_denied")
+            raise ImmediateHttpResponse(redirect(f"{settings.LOGIN_ERROR_URL}?reason=admins_only"))
 
     def _is_allowed_to_login(self, request: HttpRequest, sociallogin: SocialLogin) -> bool:
         email = user_email(sociallogin.user)
@@ -178,7 +192,9 @@ class MicrosoftSocialAccountAdapter(StudentLinkingMixin, DefaultSocialAccountAda
 class MicrosoftAccountAdapter(StudentLinkingMixin, DefaultAccountAdapter):
     @override
     def is_open_for_signup(self, request: HttpRequest) -> bool:  # pyright: ignore[reportIncompatibleMethodOverride]  # allauth's base is untyped, inferred as Literal[True]
-        return bool(settings.ACCOUNT_ALLOW_REGISTRATION)
+        # Anyone can type any address into the password signup form, including an
+        # allowed one, so it stays closed while access is limited.
+        return bool(settings.ACCOUNT_ALLOW_REGISTRATION and not settings.ADMINS_ONLY_ACCESS)
 
     @override
     def get_logout_redirect_url(self, request: HttpRequest) -> str:

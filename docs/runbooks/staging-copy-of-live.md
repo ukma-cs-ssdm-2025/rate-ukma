@@ -16,7 +16,7 @@ Issue: [#768](https://github.com/ukma-cs-ssdm-2025/rate-ukma/issues/768).
 - Staging is the only possible target. The script has no live target and must not get one.
 - Raw personal data must not leave the live host. The live dump goes straight into a throwaway container there; only the anonymised dump is streamed to staging.
 - Do not merge to `main` while it runs: a deploy stops and starts the same services and can interrupt the swap.
-- The copy replaces staging's data, sessions and non-superuser accounts. Staging's superusers and the accounts passed with `--keep-email` keep working; everyone else signs in again.
+- The copy replaces staging's data, sessions and non-superuser accounts. Staging's superusers and the accounts passed with `--keep-email` keep working. Only staff, superusers and the E2E account can sign in to staging (`ADMINS_ONLY_ACCESS` in `infra/deploy/.env.staging`).
 - The staging E2E suite (`src/webapp/tests/e2e`) must stay green: pass the E2E account with `--keep-email`, and run the suite after the copy (below).
 - Take a dump of staging first (After the Run has the restore).
 - The previous staging database stays as `rateukma_prev` until you decide to drop it.
@@ -111,7 +111,7 @@ sudo docker exec "$container" uv run python manage.py manage_cache --clear
 - To restore from a dump taken with `pg_dump -Fc`: stop `backend` and `scheduler`, `pg_restore --clean --if-exists -U postgres -d rateukma` the dump inside `rate_ukma_postgres`, start them, and clear the cache (`manage_cache --clear`).
 - If ssh dropped during the swap, `backend` and `scheduler` may be stopped: `sudo docker compose --profile prod start backend scheduler` in `/opt/rateukma/src`, then check which database is `rateukma` (`\l` in psql).
 
-- Staging's superusers can sign in immediately; everyone else signs in again: old sessions stay in Redis but Django rejects them, because every copied password is unusable.
+- Staging's superusers can sign in immediately. Old sessions stay in Redis but Django rejects them, because every copied password is unusable. Staff who are not superusers keep access only if passed with `--keep-email`.
 - Staging keeps its own waffle flags and switches. A switch staging did not have before stays off; turn one on with `manage.py waffle_switch <name> on --create`.
 - Staging's nightly teacher sync re-creates real teachers from UKMA Data and links them to offerings; that is expected with staging's read-only key.
 - `rateukma_prev` holds staging's old data. Drop it (`DROP DATABASE rateukma_prev`) once the copy is accepted; drop `rateukma_new` after a failed health check if you no longer need it.
