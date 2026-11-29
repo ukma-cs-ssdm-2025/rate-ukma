@@ -2,9 +2,10 @@
 name: Cleanup Old Container Images
 
 # Deletes every untagged image, every commit-SHA tag, and every other image older than 14 days.
-# Per package it still keeps the newest 10 versions of each prefix, so what is deployed and its
-# recent rollback targets survive a quiet fortnight. The parser also keeps its newest SHA image,
-# because a push that changes only its pipeline deploys one.
+# Per package it always keeps, whatever their age:
+# - the newest 10 versions of each prefix, so recent rollback targets survive a quiet fortnight;
+# - the images live runs, found from the latest live-v git tag, however many versions came after it;
+# - the parser's newest SHA image, because a push that changes only its pipeline deploys one.
 
 on:
   schedule:
@@ -21,6 +22,7 @@ jobs:
     name: Cleanup Images (${{ matrix.package }})
     runs-on: ubuntu-24.04
     permissions:
+      contents: read
       packages: write
     strategy:
       # One package failing must not cancel the cleanup of the others.
@@ -29,23 +31,28 @@ jobs:
         include:
           - package: rate-ukma/backend
             version_prefixes: v
+            live_prefix: v
             keep_sha: 0
           - package: rate-ukma/webapp
             version_prefixes: staging-v live-v k8s-beta-v
+            live_prefix: live-v
             keep_sha: 0
+          # The parser has its own versions, which live-v tags say nothing about.
           - package: rate-ukma/parser
             version_prefixes: parser-v
+            live_prefix: ""
             keep_sha: 1
     env:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
     steps:
-      # Fails, and so deletes nothing, when a prefix has no version to keep.
+      # Fails, and so deletes nothing, when a prefix or the live version has no image to keep.
       - name: List the images to keep
         id: keep
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PACKAGE: ${{ matrix.package }}
           VERSION_PREFIXES: ${{ matrix.version_prefixes }}
+          LIVE_PREFIX: ${{ matrix.live_prefix }}
           KEEP_SHA: ${{ matrix.keep_sha }}
         run: |
           set -euo pipefail
@@ -61,6 +68,30 @@ jobs:
             newest=$(grep -E "^${prefix}[0-9]+\.[0-9]+\.[0-9]+$" <<< "$tags" | sort -V | tail -n 10)
             keep+=$'\n'$newest
           done
+          if [[ -n "$LIVE_PREFIX" ]]; then
+            live=$(gh api --paginate "/repos/$GITHUB_REPOSITORY/git/matching-refs/tags/live-v" \
+              --jq '.[].ref | ltrimstr("refs/tags/live-")' | sort -V | tail -n 1)
+            if [[ -z "$live" ]]; then
+              echo "::error::No live-v git tag found"
+              exit 1
+            fi
+
+            # As scripts/ci/find-image-tags.sh picks it: the highest image not newer than the version,
+            # because a release that didn't change an app builds no image for it.
+            target=$LIVE_PREFIX${live#v}
+            deployed=
+            for tag in $(grep -E "^${LIVE_PREFIX}[0-9]+\.[0-9]+\.[0-9]+$" <<< "$tags" | sort -V); do
+              if [[ $(printf '%s\n' "$tag" "$target" | sort -V | tail -n 1) == "$target" ]]; then
+                deployed=$tag
+              fi
+            done
+            if [[ -z "$deployed" ]]; then
+              echo "::error::No image found for live version $live"
+              exit 1
+            fi
+            echo "Live runs $deployed (latest live version: $live)"
+            keep+=$'\n'$deployed
+          fi
           if (( KEEP_SHA > 0 )); then
             newest=$(grep -m "$KEEP_SHA" -E '^[0-9a-f]{40}$' <<< "$tags" || true)
             keep+=$'\n'$newest
