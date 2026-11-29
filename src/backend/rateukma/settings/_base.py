@@ -304,8 +304,7 @@ SOCIALACCOUNT_PROVIDERS = {
 # Allow registration through Microsoft OAuth only
 ACCOUNT_ALLOW_REGISTRATION = True
 
-# On staging, only staff, superusers and the listed addresses (the E2E account)
-# may sign in or keep a session.
+# On staging, only staff, superusers and the listed (E2E) addresses may sign in or keep a session.
 ADMINS_ONLY_ACCESS = config("ADMINS_ONLY_ACCESS", default=False, cast=bool)
 ADMINS_ONLY_ALLOWED_EMAILS = get_list(str(config("ADMINS_ONLY_ALLOWED_EMAILS", default="")))
 

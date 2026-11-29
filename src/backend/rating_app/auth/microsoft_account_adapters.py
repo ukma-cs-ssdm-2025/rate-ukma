@@ -158,8 +158,7 @@ class MicrosoftSocialAccountAdapter(StudentLinkingMixin, DefaultSocialAccountAda
 
     @override
     def is_open_for_signup(self, request: HttpRequest, sociallogin: SocialLogin) -> bool:  # pyright: ignore[reportIncompatibleMethodOverride]  # allauth's base is untyped, inferred as Literal[True]
-        # pre_social_login has already vetted this account, so closing password
-        # signup (MicrosoftAccountAdapter) must not close this one.
+        # pre_social_login already vets this account, so limited access leaves this signup open.
         return bool(settings.ACCOUNT_ALLOW_REGISTRATION)
 
     def _require_site_access(self, user: AbstractUser | None) -> None:
@@ -192,8 +191,8 @@ class MicrosoftSocialAccountAdapter(StudentLinkingMixin, DefaultSocialAccountAda
 class MicrosoftAccountAdapter(StudentLinkingMixin, DefaultAccountAdapter):
     @override
     def is_open_for_signup(self, request: HttpRequest) -> bool:  # pyright: ignore[reportIncompatibleMethodOverride]  # allauth's base is untyped, inferred as Literal[True]
-        # Anyone can type any address into the password signup form, including an
-        # allowed one, so it stays closed while access is limited.
+        # Anyone can type any address into the password signup form, even an allowed one.
+        # So it stays closed while access is limited.
         return bool(settings.ACCOUNT_ALLOW_REGISTRATION and not settings.ADMINS_ONLY_ACCESS)
 
     @override
