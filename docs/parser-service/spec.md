@@ -159,17 +159,19 @@ Every list takes the change number a reader saved and uses cursor pagination. Ev
 
 Rate UKMA keeps working when the service fails, so nobody sees a failure unless something reports it. For example, САЗ renames a field on the course card. Every page fails to parse and keeps its last good version, so the data stops changing and no user sees an error.
 
-Every run and Rate UKMA's daily sync report when they finish, and an alert fires when one stops reporting. The tool for this is TBD. Sentry events and logs carry ids and counts, never student names, emails or page content.
+Every run and Rate UKMA's daily sync report when they finish, and an alert fires when one stops reporting. Grafana raises the alerts and sends them to Telegram ([ADR-0024](../architecture/decisions/0024-parser-alerting.md), [runbook](../runbooks/parser-alerts.md)). Alerts and logs carry ids and counts, never student names, emails or page content.
 
 Each signal alerts when it crosses a threshold. Thresholds are settings. Each gets a starting value before the first release and is tuned after the first weeks of real runs.
 
-| Signal | Seen in |
-| --- | --- |
-| A run fails, including a failed САЗ sign-in | Sentry |
-| A source part, or Rate UKMA's sync, has no successful run for too long | TBD |
-| Pages that fail to parse in one run | Sentry, staff section |
-| Open review cases, and the age of the oldest | Sentry, staff section |
-| Requests to САЗ and their errors (429, 5xx), requests per key | Sentry, staff section |
+| Signal | Seen in | Alert |
+| --- | --- | --- |
+| A run fails, including a failed САЗ sign-in | Grafana | yes |
+| A source part has no successful run for too long | Grafana | yes |
+| Rate UKMA's sync has no successful run for too long | TBD | not yet |
+| Pages that fail to parse in one run | staff section | not yet |
+| Open review cases, and the age of the oldest | staff section | not yet |
+| Requests to САЗ and their errors (429, 5xx) | Grafana | yes |
+| Requests per key | TBD | not yet |
 
 ## Done when
 

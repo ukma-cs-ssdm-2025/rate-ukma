@@ -28,7 +28,7 @@ We will take САЗ data from a separate UKMA Data service, and Rate UKMA will k
 2. **Every change gets a number** from one counter, and writes take turns. Rate UKMA saves the last number per list and asks for rows above it. It never syncs by time.
 3. **Nothing is deleted.** A row that leaves САЗ gets `removed_at` and keeps its id. Removals happen only after a complete, consistent crawl. A run that would remove more than 5% of a year's offerings holds those removals as a `removals_held` review case for staff.
 4. **HTTP with keys is the only link.** Rate UKMA reads the service's `/v1` API with a scoped key, never its database. Rate UKMA never crawls САЗ itself.
-5. **Sentry** reports failed runs, failed sign-ins and pages that fail to parse.
+5. **Sentry** reports failed runs, failed sign-ins and pages that fail to parse. Replaced by [ADR-0024](./0024-parser-alerting.md): Grafana alerts.
 6. **For the MVP the service runs locally** in `src/docker-compose.yml` (`parser-api`, `parser-migrate`, its own database). Production hosting is a separate decision.
 
 ## Consequences

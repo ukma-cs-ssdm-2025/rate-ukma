@@ -51,3 +51,40 @@ parser_active_run:
         }
     - running_for:
         { usage: GAUGE, description: "Seconds since the earliest running run started" }
+
+parser_freshness:
+  # Seconds since each source part last succeeded, or since its first run started when none has.
+  # The staleness alerts read this (infra/deploy/parser/grafana/rules.tf).
+  # Every crawl covers the 2 latest САЗ years (RECENT_YEARS in src/parser/src/crawl/crawl.ts), so they are tier daily.
+  # Older years take turns, one per crawl, so they are tier rotation.
+  # smart.ukma names a run by its day, so all its runs count as one daily part.
+  query: |
+    WITH parts AS (
+      SELECT source_part,
+             split_part(source_part, ':', 1) AS source,
+             min(started_at) AS first_started_at,
+             max(finished_at) FILTER (WHERE status = 'succeeded') AS succeeded_at
+      FROM runs
+      GROUP BY source_part
+    ), saz AS (
+      SELECT source_part,
+             CASE WHEN row_number() OVER (ORDER BY source_part DESC) <= 2
+                  THEN 'daily' ELSE 'rotation' END AS tier,
+             coalesce(succeeded_at, first_started_at) AS since
+      FROM parts
+      WHERE source = 'saz-courses'
+    ), smart AS (
+      SELECT source AS source_part, 'daily' AS tier,
+             coalesce(max(succeeded_at), min(first_started_at)) AS since
+      FROM parts
+      WHERE source = 'smart-ukma'
+      GROUP BY source
+    )
+    SELECT source_part, tier, extract(epoch FROM now() - since) AS age_seconds
+    FROM (SELECT * FROM saz UNION ALL SELECT * FROM smart) AS freshness
+  target_databases: [parser]
+  primary: true
+  metrics:
+    - source_part: { usage: LABEL, description: "Source part (САЗ year, or smart-ukma)" }
+    - tier: { usage: LABEL, description: "daily or rotation" }
+    - age_seconds: { usage: GAUGE, description: "Seconds since the part last succeeded" }
