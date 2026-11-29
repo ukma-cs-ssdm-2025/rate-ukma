@@ -1,6 +1,11 @@
 ---
 name: Cleanup Old Container Images
 
+# Deletes every untagged image, every commit-SHA tag, and every other image older than 14 days.
+# Per package it still keeps the newest 10 versions of each prefix, so what is deployed and its
+# recent rollback targets survive a quiet fortnight. The parser also keeps its newest SHA image,
+# because a push that changes only its pipeline deploys one.
+
 on:
   schedule:
     - cron: "0 3 * * 0"
@@ -13,7 +18,7 @@ on:
 
 jobs:
   cleanup-images:
-    name: Cleanup Images
+    name: Cleanup Images (${{ matrix.package }})
     runs-on: ubuntu-24.04
     permissions:
       packages: write
@@ -21,10 +26,50 @@ jobs:
       # One package failing must not cancel the cleanup of the others.
       fail-fast: false
       matrix:
-        package: [rate-ukma/backend, rate-ukma/webapp, rate-ukma/parser]
+        include:
+          - package: rate-ukma/backend
+            version_prefixes: v
+            keep_sha: 0
+          - package: rate-ukma/webapp
+            version_prefixes: staging-v live-v k8s-beta-v
+            keep_sha: 0
+          - package: rate-ukma/parser
+            version_prefixes: parser-v
+            keep_sha: 1
     env:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
     steps:
+      # Fails, and so deletes nothing, when a prefix has no version to keep.
+      - name: List the images to keep
+        id: keep
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE: ${{ matrix.package }}
+          VERSION_PREFIXES: ${{ matrix.version_prefixes }}
+          KEEP_SHA: ${{ matrix.keep_sha }}
+        run: |
+          set -euo pipefail
+
+          # Every tag, most recently updated first.
+          tags=$(gh api --paginate \
+            "/orgs/$GITHUB_REPOSITORY_OWNER/packages/container/${PACKAGE//\//%2F}/versions" \
+            --jq '.[] | .updated_at as $at | .metadata.container.tags[] | "\($at) \(.)"' \
+            | sort -r | cut -d' ' -f2)
+
+          keep=latest
+          for prefix in $VERSION_PREFIXES; do
+            newest=$(grep -E "^${prefix}[0-9]+\.[0-9]+\.[0-9]+$" <<< "$tags" | sort -V | tail -n 10)
+            keep+=$'\n'$newest
+          done
+          if (( KEEP_SHA > 0 )); then
+            newest=$(grep -m "$KEEP_SHA" -E '^[0-9a-f]{40}$' <<< "$tags" || true)
+            keep+=$'\n'$newest
+          fi
+
+          echo "Keeping:"
+          grep . <<< "$keep"
+          echo "pattern=^($(grep . <<< "$keep" | sed 's/\./\\./g' | paste -sd '|'))$" >> "$GITHUB_OUTPUT"
+
       - name: Delete all untagged images
         uses: dataaxiom/ghcr-cleanup-action@v1
         with:
@@ -35,10 +80,8 @@ jobs:
           delete-untagged: true
           dry-run: ${{ env.DRY_RUN }}
 
-      # Deletes commit-SHA tags older than 14 days, but keeps the newest 10 of those, so the image running
-      # in an environment and its recent rollback targets survive a quiet fortnight. Version tags are never pruned.
       # use-regex: without it, delete-tags is a wildcard pattern and the regex matches no tag.
-      - name: Prune old commit-SHA tagged images
+      - name: Delete commit-SHA tagged images of any age
         uses: dataaxiom/ghcr-cleanup-action@v1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -46,8 +89,20 @@ jobs:
           repository: rate-ukma
           packages: "${{ matrix.package }}"
           use-regex: true
-          delete-tags: "^[0-9a-f]{40}$"
+          delete-tags: "^((staging|live|k8s-beta)-)?[0-9a-f]{40}$"
           exclude-tags: "^latest$"
+          keep-n-tagged: ${{ matrix.keep_sha }}
+          dry-run: ${{ env.DRY_RUN }}
+
+      - name: Delete tagged images older than 14 days
+        uses: dataaxiom/ghcr-cleanup-action@v1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          owner: ukma-cs-ssdm-2025
+          repository: rate-ukma
+          packages: "${{ matrix.package }}"
+          use-regex: true
+          exclude-tags: ${{ steps.keep.outputs.pattern }}
           older-than: 14 days
-          keep-n-tagged: 10
+          keep-n-tagged: 0
           dry-run: ${{ env.DRY_RUN }}
