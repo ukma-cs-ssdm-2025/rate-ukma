@@ -36,7 +36,7 @@ We will take САЗ data from a separate UKMA Data service, and Rate UKMA will k
 * ✅ US-E.3 and PR-06 follow from the service rules: soft delete, removals only after a full crawl, large removals held for review.
 * ✅ A parser fix reparses stored snapshots without new requests to САЗ, and a crashed crawl resumes where it stopped.
 * ✅ Rate UKMA keeps working when the service is down. Its data only gets older.
-* ✅ US-E.2 alerts come from Sentry, which Rate UKMA already uses.
+* ✅ US-E.2 alerts come from Grafana ([ADR-0024](./0024-parser-alerting.md)): failed runs are covered, a large drop in courses is not yet.
 * ⚠️ Rate UKMA needs a sync importer. It maps service ids (`off_…`) and term ids (`2026-27-FALL`) to `Course`, `CourseOffering` and `Enrollment`, saves the last change number for each list, and marks courses "gone from САЗ" instead of deleting them.
 * ⚠️ `src/backend/scraper` can be deleted only after the importer works.
 * ❌ Two stacks (Python and TypeScript), two databases and two migration sets for a 5-person team.

@@ -287,7 +287,7 @@ locals {
       title     = "WAL archiving is failing"
       severity  = "critical"
       expr      = <<-EOT
-        max(delta(cnpg_pg_stat_archiver_failed_count{cluster="parser-live", role="primary"}[30m]))
+        max(increase(cnpg_pg_stat_archiver_failed_count{cluster="parser-live", role="primary"}[30m]))
       EOT
       operator  = "gt"
       threshold = 0
@@ -307,6 +307,22 @@ locals {
       threshold = var.thresholds.wal_archive_age_hours * 3600
       no_data   = "KeepLast"
       summary   = "parser-db has archived no WAL for over ${var.thresholds.wal_archive_age_hours}h."
+    }
+
+    wal-never-archived = {
+      group    = "database"
+      title    = "WAL was never archived"
+      severity = "critical"
+      # The age above is -1 while Postgres records no archival at all, as on a new primary or after a statistics reset.
+      # The wait gives an idle database time to archive its first WAL.
+      expr      = <<-EOT
+        max(cnpg_pg_stat_archiver_seconds_since_last_archival{cluster="parser-live", role="primary"})
+      EOT
+      operator  = "lt"
+      threshold = 0
+      pending   = "${var.thresholds.wal_archive_age_hours}h"
+      no_data   = "KeepLast"
+      summary   = "parser-db has recorded no archived WAL for over ${var.thresholds.wal_archive_age_hours}h."
     }
 
     base-backup-old = {

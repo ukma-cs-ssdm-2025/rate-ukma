@@ -161,6 +161,12 @@ Unarchived WAL grows until the disk is full: follow "If the bucket is unreachabl
 No WAL was archived for 26 hours.
 An idle database is normal for hours, but the daily base backup should have produced WAL.
 
+### WAL never archived
+
+Postgres has recorded no archived WAL at all for 26 hours.
+A new primary or a statistics reset starts this way, but the daily base backup should have produced WAL since.
+Check archiving as in [Backups](../../infra/deploy/parser/README.md#backups).
+
 ### Base backup old
 
 No base backup has succeeded for 26 hours, or the metric is gone.
