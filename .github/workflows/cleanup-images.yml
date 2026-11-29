@@ -28,7 +28,7 @@ jobs:
       - name: Delete all untagged images
         uses: dataaxiom/ghcr-cleanup-action@v1
         with:
-          token: ${{ secrets.GHCR_PAT }}
+          token: ${{ secrets.GITHUB_TOKEN }}
           owner: ukma-cs-ssdm-2025
           repository: rate-ukma
           packages: "${{ matrix.package }}"
@@ -41,7 +41,7 @@ jobs:
       - name: Prune old commit-SHA tagged images
         uses: dataaxiom/ghcr-cleanup-action@v1
         with:
-          token: ${{ secrets.GHCR_PAT }}
+          token: ${{ secrets.GITHUB_TOKEN }}
           owner: ukma-cs-ssdm-2025
           repository: rate-ukma
           packages: "${{ matrix.package }}"
