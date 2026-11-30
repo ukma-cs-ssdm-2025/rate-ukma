@@ -1,7 +1,7 @@
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
-from django.db import connection
+from django.db import ProgrammingError, connection, transaction
 
 import pytest
 from freezegun import freeze_time
@@ -149,6 +149,29 @@ def test_analytics_views_expose_no_personal_columns():
 
     assert columns
     assert not columns & PERSONAL_COLUMNS
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.postgres
+def test_analytics_reader_reads_every_view_and_no_table(excluded_account_factory):
+    # A view calls is_excluded only for the rows it reads
+    excluded_account_factory()
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT table_name FROM information_schema.views WHERE table_schema = 'analytics'"
+        )
+        views = [row[0] for row in cursor.fetchall()]
+        cursor.execute("SET LOCAL ROLE analytics_reader")
+
+        for view in views:
+            cursor.execute(f"SELECT * FROM analytics.{view}")
+
+        for table in ("auth_user", "rating_app_rating", "rating_app_excludedaccount"):
+            with pytest.raises(ProgrammingError, match="permission denied"), transaction.atomic():
+                cursor.execute(f"SELECT 1 FROM {table}")
+
+    assert views
 
 
 @pytest.mark.django_db

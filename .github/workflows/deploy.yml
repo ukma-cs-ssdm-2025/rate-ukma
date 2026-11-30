@@ -53,6 +53,12 @@ on:
         required: false
       UKMA_DATA_API_KEY:
         required: false
+      GCLOUD_PDC_SIGNING_TOKEN:
+        required: false
+      GCLOUD_HOSTED_GRAFANA_ID:
+        required: false
+      GCLOUD_PDC_CLUSTER:
+        required: false
       SSH_HOST:
         required: false
       SSH_USER:
@@ -172,6 +178,9 @@ jobs:
           SENTRY_DSN_BACKEND: ${{ secrets.SENTRY_DSN_BACKEND }}
           VITE_SENTRY_DSN_FRONTEND: ${{ secrets.VITE_SENTRY_DSN_FRONTEND }}
           UKMA_DATA_API_KEY: ${{ secrets.UKMA_DATA_API_KEY }}
+          GCLOUD_PDC_SIGNING_TOKEN: ${{ secrets.GCLOUD_PDC_SIGNING_TOKEN }}
+          GCLOUD_HOSTED_GRAFANA_ID: ${{ secrets.GCLOUD_HOSTED_GRAFANA_ID }}
+          GCLOUD_PDC_CLUSTER: ${{ secrets.GCLOUD_PDC_CLUSTER }}
         run: bash scripts/ci/render-deploy-env.sh "$ENVIRONMENT"
 
       - name: Upload archive, env file, and deploy script to server

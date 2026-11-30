@@ -116,6 +116,26 @@ services:
     profiles:
       - prod
 
+  # Grafana Cloud reads the analytics views through it (ADR 0025). Runs only where
+  # PDC_AGENT_REPLICAS is 1, which is live.
+  pdc-agent:
+    image: grafana/pdc-agent:0.0.69
+    restart: unless-stopped
+    command: ["-ssh-flag=-o PermitRemoteOpen=db-rateukma:5432"]
+    environment:
+      - GCLOUD_PDC_SIGNING_TOKEN=${GCLOUD_PDC_SIGNING_TOKEN:-}
+      - GCLOUD_HOSTED_GRAFANA_ID=${GCLOUD_HOSTED_GRAFANA_ID:-}
+      - GCLOUD_PDC_CLUSTER=${GCLOUD_PDC_CLUSTER:-}
+    mem_limit: 512m
+    deploy:
+      replicas: ${PDC_AGENT_REPLICAS:-0}
+    networks:
+      - backend
+    depends_on:
+      - db-rateukma
+    profiles:
+      - prod
+
   scheduler-dev:
     build:
       context: ./backend
