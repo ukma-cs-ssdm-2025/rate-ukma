@@ -310,6 +310,7 @@ NO_PERSONAL_DATA = {
     "rating_app_courseofferingterm",
     "rating_app_department",
     "rating_app_enrollment",
+    "rating_app_excludedaccount",
     "rating_app_faculty",
     "rating_app_feedevent",
     "rating_app_notification",
