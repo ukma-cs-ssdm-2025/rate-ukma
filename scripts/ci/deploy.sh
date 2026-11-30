@@ -30,12 +30,33 @@ compose_cmd() {
   sudo WEBAPP_IMAGE_TAG="$1" BACKEND_IMAGE_TAG="$2" docker compose --profile prod "${@:3}"
 }
 
+web_services() {
+  compose_cmd "$1" "$2" config --services \
+    | jq -R . | jq -s -r --argjson skip "$NON_BLOCKING_SERVICES" '.[] | select(. as $s | $skip | index($s) | not)'
+}
+
+# Pulls the web images, then each non-blocking one on its own, so an image that
+# cannot be pulled for a non-blocking service never stops the deploy or its rollback.
+pull_images() {
+  local web non_blocking
+  mapfile -t web < <(web_services "$1" "$2")
+  if [[ "${#web[@]}" -eq 0 ]]; then
+    echo "Error: could not list the web services"
+    return 1
+  fi
+  compose_cmd "$1" "$2" pull "${web[@]}"
+
+  for non_blocking in $(echo "$NON_BLOCKING_SERVICES" | jq -r '.[]'); do
+    compose_cmd "$1" "$2" pull "$non_blocking" \
+      || echo "Warning: could not pull $non_blocking; the web deploy goes on"
+  done
+}
+
 # Starts the web services, then each non-blocking one on its own, so a
 # non-blocking service that cannot start never stops the deploy or its rollback.
 start_services() {
   local web non_blocking
-  mapfile -t web < <(compose_cmd "$1" "$2" config --services \
-    | jq -R . | jq -s -r --argjson skip "$NON_BLOCKING_SERVICES" '.[] | select(. as $s | $skip | index($s) | not)')
+  mapfile -t web < <(web_services "$1" "$2")
   if [[ "${#web[@]}" -eq 0 ]]; then
     echo "Error: could not list the web services"
     return 1
@@ -125,7 +146,7 @@ deploy_new_version() {
   echo "Using WEBAPP_IMAGE_TAG: $WEBAPP_IMAGE_TAG"
   echo "Using BACKEND_IMAGE_TAG: $BACKEND_IMAGE_TAG"
   cd "$SOURCE_CODE"
-  compose_cmd "$WEBAPP_IMAGE_TAG" "$BACKEND_IMAGE_TAG" pull
+  pull_images "$WEBAPP_IMAGE_TAG" "$BACKEND_IMAGE_TAG"
 
   echo "Starting services..."
   start_services "$WEBAPP_IMAGE_TAG" "$BACKEND_IMAGE_TAG"
@@ -264,7 +285,7 @@ rollback() {
 
   if [[ -n "$PREV_WEBAPP_TAG" && -n "$PREV_BACKEND_TAG" ]]; then
     echo "Rolling back to WEBAPP: $PREV_WEBAPP_TAG, BACKEND: $PREV_BACKEND_TAG"
-    compose_cmd "$PREV_WEBAPP_TAG" "$PREV_BACKEND_TAG" pull
+    pull_images "$PREV_WEBAPP_TAG" "$PREV_BACKEND_TAG"
     start_services "$PREV_WEBAPP_TAG" "$PREV_BACKEND_TAG"
   else
     echo "Warning: Previous image tags not available. Cannot rollback to a previous version."
