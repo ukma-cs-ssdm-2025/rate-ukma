@@ -24,7 +24,7 @@ PREV_WEBAPP_TAG=""
 PREV_BACKEND_TAG=""
 
 # Services the web deploy does not wait for: a failing one is reported, never rolled back.
-NON_BLOCKING_SERVICES='["scheduler"]'
+NON_BLOCKING_SERVICES='["scheduler", "pdc-agent"]'
 
 compose_cmd() {
   sudo WEBAPP_IMAGE_TAG="$1" BACKEND_IMAGE_TAG="$2" docker compose --profile prod "${@:3}"
