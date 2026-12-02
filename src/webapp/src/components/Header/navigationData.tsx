@@ -8,6 +8,7 @@ export type NavigationItem = {
 	label: string;
 	href: string;
 	flag?: FeatureFlagName;
+	badge?: string;
 };
 
 export type ThemeOption = "light" | "dark" | "system";
@@ -15,7 +16,7 @@ export type ThemeOption = "light" | "dark" | "system";
 export const navigationItems: NavigationItem[] = [
 	{ label: "Дисципліни", href: "/" },
 	{ label: "Мої оцінки", href: "/my-ratings" },
-	{ label: "Мій ІНП", href: "/plan", flag: "fe_personal_plan" },
+	{ label: "Мій ІНП", href: "/plan", flag: "fe_personal_plan", badge: "нове" },
 ];
 
 export const themeOptions: {
