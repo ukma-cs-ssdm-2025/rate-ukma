@@ -5,7 +5,12 @@ import type {
 	PlanYear,
 	CourseTypeKindEnum,
 } from "@/lib/api/generated";
-import { sumCredits, summarizePlan, yearCredits } from "./planRules";
+import {
+	checkYearCredits,
+	sumCredits,
+	summarizePlan,
+	yearCredits,
+} from "./planRules";
 
 function course(kind: CourseTypeKindEnum, credits: string): PlanCourse {
 	return {
@@ -85,5 +90,38 @@ describe("credit sums (US-5.9, US-5.2)", () => {
 			electiveCredits: 0,
 			backupCount: 1,
 		});
+	});
+});
+
+describe("checkYearCredits (US-6.1)", () => {
+	it.each([58, 60, 62])("accepts %s credits as inside 58–62", (credits) => {
+		expect(checkYearCredits(credits)).toBe("within");
+	});
+
+	it.each([57.5, 50, 12])("finds %s credits below 58", (credits) => {
+		expect(checkYearCredits(credits)).toBe("below");
+	});
+
+	it.each([62.5, 64])("finds %s credits above 62", (credits) => {
+		expect(checkYearCredits(credits)).toBe("above");
+	});
+
+	it("counts summer credits toward the year: 28 + 24 + 6 make 58", () => {
+		const withSummer: PlanYear = {
+			...year,
+			semesters: [
+				{ ...year.semesters[0]!, main: [course("COMPULSORY", "28")] },
+				{ ...year.semesters[1]!, main: [course("COMPULSORY", "24")] },
+				{
+					semester_term: "SUMMER",
+					main: [course("ELECTIVE", "6")],
+					backup: [],
+					is_graduation_summer: false,
+				},
+			],
+		};
+
+		expect(yearCredits(withSummer)).toBe(58);
+		expect(checkYearCredits(yearCredits(withSummer))).toBe("within");
 	});
 });

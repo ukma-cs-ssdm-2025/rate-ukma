@@ -29,9 +29,9 @@ The planner-specific addition to [testing-strategy.md](testing-strategy.md). Con
 | US-5.2 only course in a semester is a backup | covered (API, `planRules`, grid) |
 | US-5.10a remove, mandatory refused, multi-term | covered |
 | US-5.10b promote | covered |
-| US-5.10b promotion above the year range warns but is allowed | not covered (no yearly range in the UI, see below) |
-| US-6.1 yearly range 58–62, boundaries, decimals, summer | **not implemented**: the planner has no yearly-range constant or check |
-| US-6.2 weekly hours limit 24 | **not implemented**: weekly hours are shown and `sumWeeklyHours` exists, but no limit is applied |
+| US-5.10b promotion above the year range warns but is allowed | partly covered: the year header warns above 62 (`PlanYearSection.test.tsx`); no test drives a promotion into it |
+| US-6.1 yearly range 58–62, boundaries, decimals, summer | covered (`planRules.test.ts`, `PlanYearSection.test.tsx`): a warning sign explains the range and can be dismissed per year. Done years are not judged, backups don't count |
+| US-6.2 weekly hours limit 24 | not implemented on purpose: weekly hours are shown per semester, no limit is applied |
 | US-6.3 programme limits | covered, with boundaries 53.5 / 54, 25 / 25.5, 239.5 / 240.5 (`PlanCreditsSummary.test.tsx`) |
 | End-to-end add and remove on `/plan` | written (`tests/e2e/personal-plan/plan.spec.ts`), not yet run: it needs a Microsoft session |
 
