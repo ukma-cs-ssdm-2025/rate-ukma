@@ -254,6 +254,8 @@ SPECTACULAR_SETTINGS = {
         "SemesterTermEnum": "rating_app.models.choices.SemesterTerm",
         "CourseTypeKindEnum": "rating_app.models.choices.CourseTypeKind",
         "VoteTypeEnum": "rating_app.models.choices.RatingVoteStrType",
+        "ProductEventNameEnum": "rating_app.models.choices.ProductEventName",
+        "RatingFormSourceEnum": "rating_app.models.choices.RatingFormSource",
         "SyncSourceEnum": "rating_app.models.sync.SyncSource",
         "SyncApprovalActionEnum": "rating_app.models.sync.SyncApprovalAction",
         "SyncApprovalOutcomeEnum": "rating_app.models.sync.SyncApprovalOutcome",

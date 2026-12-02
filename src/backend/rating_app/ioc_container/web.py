@@ -17,6 +17,7 @@ from ..views import (
     InstructorViewSet,
     NotificationViewSet,
     PersonalPlanViewSet,
+    ProductEventViewSet,
     PromoBannerViewSet,
     RatingViewSet,
     RatingVoteViewSet,
@@ -37,6 +38,7 @@ from .services import (
     instructor_service,
     notification_service,
     personal_plan_service,
+    product_event_service,
     promo_banner_service,
     rating_service,
     student_service,
@@ -271,6 +273,14 @@ def notification_mark_group_read_view():
     return NotificationViewSet.as_view(
         {"post": "mark_group_read"},
         notification_service=notification_service(),
+    )
+
+
+@once
+def product_event_create_view():
+    return ProductEventViewSet.as_view(
+        {"post": "create"},
+        product_event_service=product_event_service(),
     )
 
 
@@ -630,6 +640,11 @@ def rest_urlpatterns() -> list:
             "notifications/mark-group-read/",
             notification_mark_group_read_view(),
             name="notification-mark-group-read",
+        ),
+        path(
+            "events/",
+            product_event_create_view(),
+            name="product-event-create",
         ),
         path(
             "flags/",
