@@ -33,10 +33,11 @@ describe("PlanCreditsSummary", () => {
 				})}
 			/>,
 		);
-		expect(screen.getByText("Рівно 240").className).toContain("text-success");
-		expect(screen.getByText("Вимогу виконано").className).toContain(
-			"text-success",
-		);
+		const met = screen.getAllByText("Вимогу виконано");
+		expect(met).toHaveLength(2);
+		for (const hint of met) {
+			expect(hint.className).toContain("text-muted-foreground");
+		}
 		expect(screen.getByText("Перевищено на 3").className).toContain(
 			"text-destructive",
 		);
@@ -50,7 +51,7 @@ describe("PlanCreditsSummary boundaries (US-6.3)", () => {
 		);
 
 		expect(screen.getByText("Вимогу виконано").className).toContain(
-			"text-success",
+			"text-muted-foreground",
 		);
 	});
 

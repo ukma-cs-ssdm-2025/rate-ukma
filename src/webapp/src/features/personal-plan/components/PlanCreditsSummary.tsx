@@ -6,11 +6,10 @@ import { formatPlanCredits, PLAN_KIND_STYLES } from "../planFormatting";
 import { PLAN_LIMITS } from "../planRules";
 import type { PlanSummary } from "../planRules";
 
-type Tone = "muted" | "success" | "destructive";
+type Tone = "muted" | "destructive";
 
 const HINT_TONES: Record<Tone, string> = {
 	muted: "text-muted-foreground",
-	success: "text-success",
 	destructive: "text-destructive",
 };
 
@@ -68,7 +67,7 @@ function totalStat(total: number): StatValues {
 		};
 	}
 	if (left === 0) {
-		return { ...base, hint: `Рівно ${goal}`, tone: "success" };
+		return { ...base, hint: "Вимогу виконано", tone: "muted" };
 	}
 	return {
 		...base,
@@ -87,7 +86,7 @@ function profOrientedStat(credits: number): StatValues {
 		hint: done
 			? "Вимогу виконано"
 			: `Ще щонайменше ${formatPlanCredits(min - credits)}`,
-		tone: done ? "success" : "muted",
+		tone: "muted",
 	};
 }
 

@@ -57,6 +57,11 @@ const semesters: PlanSemester[] = [
 	},
 ];
 
+function hasLoad(text: string) {
+	return (_content: string, element: Element | null) =>
+		element?.tagName === "SPAN" && element.textContent === text;
+}
+
 function actions(): PlanActions {
 	return {
 		add: vi.fn(),
@@ -160,10 +165,28 @@ describe("PlanSemesterGrid", () => {
 			<PlanSemesterGrid studyYear={3} semesters={semesters} showBackups />,
 		);
 
-		expect(screen.getByText("Весняний семестр")).toBeTruthy();
-		expect(screen.getAllByText("0 ECTS / 0 год").length).toBeGreaterThanOrEqual(
-			1,
+		expect(screen.getByText("Весна")).toBeTruthy();
+		expect(screen.getAllByText(hasLoad("0 год / 0 кред.")).length).toBe(1);
+	});
+
+	it("shows hours first and credits second in the semester total", () => {
+		render(
+			<PlanSemesterGrid studyYear={3} semesters={semesters} showBackups />,
 		);
+
+		expect(screen.getByText(hasLoad("6 год / 8 кред."))).toBeTruthy();
+	});
+
+	it("names each course kind once per year, centred over the middle semester", () => {
+		render(
+			<PlanSemesterGrid studyYear={3} semesters={semesters} showBackups />,
+		);
+
+		const labels = screen.getAllByText("Нормативні");
+		expect(labels).toHaveLength(3);
+		expect(
+			labels.filter((label) => !label.className.includes("md:invisible")),
+		).toHaveLength(1);
 	});
 
 	it("keeps a backup that is the only course of its semester, with 0 credits (US-5.2)", () => {
@@ -184,6 +207,6 @@ describe("PlanSemesterGrid", () => {
 			1,
 		);
 		expect(screen.getByText("Блокчейн")).toBeTruthy();
-		expect(screen.getByText("0 ECTS / 0 год")).toBeTruthy();
+		expect(screen.getByText(hasLoad("0 год / 0 кред."))).toBeTruthy();
 	});
 });

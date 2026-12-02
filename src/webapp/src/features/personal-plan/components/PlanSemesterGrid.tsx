@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
+import { getSemesterTermDisplay } from "@/lib/semester-term";
 import { testIds } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
 import type {
@@ -13,12 +14,12 @@ import type {
 import type { PlanActions } from "../hooks/usePlanActions";
 import {
 	formatPlanCredits,
-	getSemesterTitle,
 	PLAN_KIND_ORDER,
 	PLAN_KIND_STYLES,
 } from "../planFormatting";
 import { sumCredits, sumWeeklyHours } from "../planRules";
 import { PlanBackupRow, PlanCourseRow } from "./PlanCourseRow";
+import { PlanLoad } from "./PlanLoad";
 
 const ROW_COUNT_CLASSES = [
 	"",
@@ -31,8 +32,6 @@ const ROW_COUNT_CLASSES = [
 	"md:grid-rows-[repeat(7,auto)]",
 	"md:grid-rows-[repeat(8,auto)]",
 ] as const;
-
-const LABEL_COLUMN = 1;
 
 interface PlanSemesterGridProps {
 	readonly studyYear: number;
@@ -88,7 +87,8 @@ export function PlanSemesterGrid({
 								credits={sumCredits(
 									yearMain.filter((course) => course.type_kind === kind),
 								)}
-								labelled={column === LABEL_COLUMN}
+								labelled={column === Math.floor((semesters.length - 1) / 2)}
+								first={kind === kinds[0]}
 								lastColumn={column === semesters.length - 1}
 								isEmpty={isEmpty}
 							/>,
@@ -141,15 +141,15 @@ export function PlanSemesterGrid({
 
 function SemesterHeading({ semester }: Readonly<{ semester: PlanSemester }>) {
 	return (
-		<div className="mt-4 flex items-baseline justify-between border-b px-0.5 pb-2 first:mt-0 md:mt-0">
-			<h3 className="text-sm font-semibold">
-				{getSemesterTitle(semester.semester_term ?? "FALL")}
+		<div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5 border-b px-0.5 pb-2 first:mt-0 md:mt-0">
+			<h3 className="text-base font-semibold">
+				{getSemesterTermDisplay(semester.semester_term ?? "FALL")}
 			</h3>
 			{semester.is_graduation_summer ? null : (
-				<span className="text-sm text-muted-foreground tabular-nums">
-					{formatPlanCredits(sumCredits(semester.main ?? []))} ECTS /{" "}
-					{sumWeeklyHours(semester.main ?? [])} год
-				</span>
+				<PlanLoad
+					credits={sumCredits(semester.main ?? [])}
+					weeklyHours={sumWeeklyHours(semester.main ?? [])}
+				/>
 			)}
 		</div>
 	);
@@ -159,12 +159,14 @@ function KindHeader({
 	kind,
 	credits,
 	labelled,
+	first,
 	lastColumn,
 	isEmpty,
 }: Readonly<{
 	kind: CourseTypeKindEnum;
 	credits: number;
 	labelled: boolean;
+	first: boolean;
 	lastColumn: boolean;
 	isEmpty: boolean;
 }>) {
@@ -172,28 +174,31 @@ function KindHeader({
 	return (
 		<div
 			className={cn(
-				"items-center gap-3 pt-2",
+				"relative items-baseline justify-center pb-2",
+				first ? "pt-3" : "pt-5",
 				isEmpty ? "hidden md:flex" : "flex",
-				!lastColumn && "md:-mr-4",
 			)}
 		>
 			<span
-				aria-hidden
-				className={cn("hidden h-px grow opacity-40 md:block", style.dot)}
-			/>
-			<span
 				className={cn(
-					"flex shrink-0 items-center gap-1 text-sm font-semibold",
+					"flex items-baseline gap-1.5 text-sm font-semibold whitespace-nowrap",
 					style.text,
-					!labelled && "md:hidden",
+					!labelled && "md:invisible",
 				)}
 			>
 				{style.groupLabel}
 				<span className="font-normal tabular-nums opacity-75">
-					· {formatPlanCredits(credits)} ECTS
+					{formatPlanCredits(credits)} кред.
 				</span>
 			</span>
-			<span aria-hidden className={cn("h-px grow opacity-40", style.dot)} />
+			<span
+				aria-hidden
+				className={cn(
+					"absolute inset-x-0 bottom-0 h-px opacity-30",
+					style.dot,
+					!lastColumn && "md:-right-4",
+				)}
+			/>
 		</div>
 	);
 }
