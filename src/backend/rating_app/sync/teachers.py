@@ -11,9 +11,12 @@ read of a year fails the run.
 
 from __future__ import annotations
 
+import datetime
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
+
+from django.utils.dateparse import parse_datetime
 
 from rating_app.application_schemas import ukma_data_api as ud
 from rating_app.application_schemas.ukma_data_params import (
@@ -68,7 +71,8 @@ def record_teacher_run(run: SyncRun, reader: TeacherReader) -> SyncRun:
     """Read both years, guard, compare and record; no teacher link is written."""
     current = current_academic_year_start()
     years = [current - 1, current]
-    listed = {year: read_offering_teachers(reader, year) for year in years}
+    reads = {year: read_offering_teachers(reader, year) for year in years}
+    listed = {year: rows for year, (rows, _) in reads.items()}
     changes, counts = build_teacher_changes(listed, load_rate_ukma_snapshot(), years)
 
     short = short_read_years(counts, _last_succeeded_counts())
@@ -77,38 +81,54 @@ def record_teacher_run(run: SyncRun, reader: TeacherReader) -> SyncRun:
 
     run.cursor_from = {"after": 0}
     run.cursor_to = {"after": _max_change_no(listed)}
-    run.save(update_fields=["cursor_from", "cursor_to"])
+    # The oldest САЗ time any page carried: apply's age guard reads it.
+    run.data_updated_at = min(
+        (stamp for _, stamp in reads.values() if stamp is not None), default=None
+    )
+    run.save(update_fields=["cursor_from", "cursor_to", "data_updated_at"])
     return finish_run(run, changes, counts)
 
 
-def read_offering_teachers(reader: TeacherReader, year: int) -> dict[str, ud.OfferingTeachers]:
-    """Every row UKMA Data lists for a year, the newest copy of a САЗ code."""
+def read_offering_teachers(
+    reader: TeacherReader, year: int
+) -> tuple[dict[str, ud.OfferingTeachers], datetime.datetime | None]:
+    """Every row UKMA Data lists for a year, the newest copy of a САЗ code,
+    and the oldest САЗ time its pages carried."""
     rows: dict[str, ud.OfferingTeachers] = {}
+    oldest: datetime.datetime | None = None
     after = 0
     while True:
         page = reader.list_offering_instructors(
             UkmaDataPageParams(after=after, limit=UKMA_DATA_MAX_PAGE_SIZE), year=year
         )
+        stamp = parse_datetime(page.data_updated_at) if page.data_updated_at else None
+        if stamp is not None and (oldest is None or stamp < oldest):
+            oldest = stamp
         for row in page.items:
             seen = rows.get(row.saz_code)
             if seen is None or row.change_no > seen.change_no:
                 rows[row.saz_code] = row
         if not page.has_more:
-            return rows
+            return rows, oldest
         if page.cursor <= after:
             raise StalledReadError("stalled_read")
         after = page.cursor
 
 
 def load_known_teachers() -> dict[str, Teacher]:
-    """Rate UKMA's teachers by lower-cased email, the key a creation uses."""
+    """Rate UKMA's teachers by lower-cased email, the key a creation uses.
+
+    The email is not stripped: the link handler matches it with ``iexact``, so
+    a stored email with padding must stay unknown here and get a clean
+    ``teacher_created``, as the old direct sync did.
+    """
     known: dict[str, Teacher] = {}
     rows = Instructor.objects.order_by("id").values(
         "id", "email", "last_name", "first_name", "patronymic"
     )
     for row in rows:
-        email = (row["email"] or "").strip().lower()
-        if email and email not in known:
+        email = (row["email"] or "").lower()
+        if email.strip() and email not in known:
             known[email] = Teacher(
                 id=str(row["id"]),
                 email=email,

@@ -70,6 +70,7 @@ class FakeUkmaData:
     def __init__(self, *, current=(), previous=(), scopes: tuple[str, ...] = ("instructors:read",)):
         self.by_year = {YEAR: list(current), YEAR - 1: list(previous)}
         self.scopes = list(scopes)
+        self.data_updated_at: dict[int, str | None] = {}
 
     def get_key(self) -> UkmaDataKey:
         return UkmaDataKey.model_validate(
@@ -84,7 +85,7 @@ class FakeUkmaData:
                 "items": [row.model_dump(by_alias=True) for row in rows],
                 "cursor": rows[-1].change_no if rows else after,
                 "hasMore": False,
-                "dataUpdatedAt": None,
+                "dataUpdatedAt": self.data_updated_at.get(year),
             }
         )
 
@@ -101,7 +102,7 @@ class PagedUkmaData(FakeUkmaData):
                 "items": [row.model_dump(by_alias=True) for row in page],
                 "cursor": page[-1].change_no if page else after,
                 "hasMore": bool(page),
-                "dataUpdatedAt": None,
+                "dataUpdatedAt": self.data_updated_at.get(year),
             }
         )
 
@@ -117,7 +118,7 @@ class StalledUkmaData(FakeUkmaData):
                 "items": [row.model_dump(by_alias=True) for row in rows],
                 "cursor": after,
                 "hasMore": True,
-                "dataUpdatedAt": None,
+                "dataUpdatedAt": self.data_updated_at.get(year),
             }
         )
 
@@ -391,3 +392,33 @@ def test_short_read_years_is_quiet_both_at_the_ratio_and_without_a_previous_run(
 
     assert short_read_years(at_ratio, {"years": {str(YEAR): {"matched": 10, "links": 10}}}) == []
     assert short_read_years(at_ratio, {}) == []
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_a_run_keeps_the_oldest_saz_time_its_pages_carried(course_offering_factory):
+    course_offering_factory(code="990001")
+    fake = FakeUkmaData(current=[offering("990001", [teacher("new@example.invalid")])])
+    fake.data_updated_at = {YEAR: "2030-01-03T00:00:00Z", YEAR - 1: "2030-01-01T00:00:00Z"}
+
+    run = record(fake)
+    run.refresh_from_db()
+
+    assert run.data_updated_at is not None
+    assert run.data_updated_at.isoformat() == "2030-01-01T00:00:00+00:00"
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_a_stored_email_with_padding_gets_a_clean_teacher_and_its_link(
+    user, course_offering_factory, instructor_factory
+):
+    course_offering_factory(code="990001")
+    instructor_factory(email=" pad@example.invalid")
+
+    run = record(FakeUkmaData(current=[offering("990001", [teacher("pad@example.invalid")])]))
+    approval = approve([change.pk for change in run.changes.all()], user)
+
+    assert run.counts["created"] == 1
+    assert approval.outcome == SyncApprovalOutcome.APPLIED
+    assert links_of("990001") == {("pad@example.invalid", ROLE)}
