@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PlanYear } from "@/lib/api/generated";
@@ -11,14 +12,27 @@ const state = vi.hoisted(() => ({
 	isStudent: true,
 	years: [] as PlanYear[],
 	isLoading: false,
+	add: vi.fn(),
+	remove: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", async () => {
 	const actual = await vi.importActual("@tanstack/react-router");
 	return {
 		...actual,
-		Link: ({ children }: { children: React.ReactNode }) => (
-			<a href="/plan">{children}</a>
+		useNavigate: () => vi.fn(),
+		Link: ({
+			children,
+			className,
+			"data-testid": testId,
+		}: {
+			children: React.ReactNode;
+			className?: string;
+			"data-testid"?: string;
+		}) => (
+			<a href="/plan" className={className} data-testid={testId}>
+				{children}
+			</a>
 		),
 	};
 });
@@ -32,6 +46,7 @@ vi.mock("../hooks/usePersonalPlan", () => ({
 	usePersonalPlan: () => ({
 		years: state.years,
 		isLoading: state.isLoading,
+		actions: { add: state.add, remove: state.remove, isSaving: false },
 	}),
 }));
 vi.mock("./AddToPlanDialog", () => ({ AddToPlanDialog: () => null }));
@@ -44,7 +59,10 @@ const COURSE: PlanCandidate = {
 	offerings: [],
 };
 
-function yearWith(slot: "main" | "backup", isMandatory = false): PlanYear {
+function yearWith(
+	slot: "main" | "backup" | "none",
+	isMandatory = false,
+): PlanYear {
 	const entry = {
 		course_id: "game-theory",
 		title: "Теорія ігор",
@@ -74,16 +92,33 @@ beforeEach(() => {
 	state.isStudent = true;
 	state.years = [];
 	state.isLoading = false;
+	state.add = vi.fn();
+	state.remove = vi.fn();
 });
 
 describe("AddToPlanButton (US-5.1)", () => {
-	it("offers to add a course that is not in the plan", () => {
+	it("adds the course to the first open semester in one click", async () => {
+		state.years = [yearWith("none")];
+		render(<AddToPlanButton course={COURSE} />);
+
+		const button = screen.getByTestId(testIds.personalPlan.addToPlanButton);
+		expect(button.textContent).toBe("Додати в 3 курс, осінь");
+
+		await userEvent.click(button);
+		expect(state.add).toHaveBeenCalledWith(
+			{ study_year: 3, semester_term: "FALL" },
+			"game-theory",
+			"MAIN",
+			expect.any(Function),
+		);
+	});
+
+	it("falls back to the dialog when no semester can take the course", () => {
 		render(<AddToPlanButton course={COURSE} />);
 
 		expect(
-			screen.getByTestId(testIds.personalPlan.addToPlanButton),
-		).toBeTruthy();
-		expect(screen.queryByText("У вашому ІНП")).toBeNull();
+			screen.getByTestId(testIds.personalPlan.addToPlanButton).textContent,
+		).toBe("Додати в ІНП");
 	});
 
 	it("says the course is in the plan, with its year and semester, instead of offering to add it again", () => {
@@ -91,8 +126,9 @@ describe("AddToPlanButton (US-5.1)", () => {
 
 		render(<AddToPlanButton course={COURSE} />);
 
-		expect(screen.getByText("У вашому ІНП")).toBeTruthy();
-		expect(screen.getByText(/3 курс · осінній семестр/)).toBeTruthy();
+		expect(
+			screen.getByTestId(testIds.personalPlan.inPlanButton).textContent,
+		).toBe("У ІНП: 3 курс, осінь");
 		expect(
 			screen.queryByTestId(testIds.personalPlan.addToPlanButton),
 		).toBeNull();
@@ -103,7 +139,26 @@ describe("AddToPlanButton (US-5.1)", () => {
 
 		render(<AddToPlanButton course={COURSE} />);
 
-		expect(screen.getByText(/запасна/)).toBeTruthy();
+		expect(
+			screen.getByTestId(testIds.personalPlan.inPlanButton).textContent,
+		).toBe("У ІНП: 3 курс, осінь, запасна");
+	});
+
+	it("removes the course from the plan through its menu", async () => {
+		state.years = [yearWith("main")];
+		render(<AddToPlanButton course={COURSE} />);
+
+		await userEvent.click(
+			screen.getByTestId(testIds.personalPlan.planMenuTrigger),
+		);
+		await userEvent.click(
+			await screen.findByRole("menuitem", { name: "Прибрати з ІНП" }),
+		);
+
+		expect(state.remove).toHaveBeenCalledWith(
+			"game-theory",
+			expect.any(Function),
+		);
 	});
 
 	it("does not let the student change a mandatory course", () => {
@@ -111,8 +166,10 @@ describe("AddToPlanButton (US-5.1)", () => {
 
 		render(<AddToPlanButton course={COURSE} />);
 
-		expect(screen.getByText("У вашому ІНП")).toBeTruthy();
-		expect(screen.queryByRole("button", { name: "Змінити" })).toBeNull();
+		expect(screen.getByTestId(testIds.personalPlan.inPlanButton)).toBeTruthy();
+		expect(
+			screen.queryByTestId(testIds.personalPlan.planMenuTrigger),
+		).toBeNull();
 	});
 
 	it("shows nothing for a user who is not a student", () => {
