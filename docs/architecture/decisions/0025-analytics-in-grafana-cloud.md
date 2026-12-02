@@ -35,8 +35,8 @@ We will read the product metrics in the team's Grafana Cloud stack.
    created by hand on the server. The PDC token is a deploy secret.
 3. **AI agents:** they read through the official Grafana MCP server with a read-only service
    account.
-4. **Users:** we stay on the free tier, which allows 3 active users a month. Service accounts do
-   not count.
+4. **Users:** we stay on the free tier, which allows 3 active users a month. The team signs in
+   with one shared account. Service accounts do not count.
 
 ## Consequences
 
@@ -44,7 +44,7 @@ We will read the product metrics in the team's Grafana Cloud stack.
 - ✅ One tool for product metrics and for UKMA Data's monitoring.
 - ✅ Grafana's database user can read only the views. CI tests the role's grants.
 - ⚠️ Query results go to Grafana Cloud. The views hold counts only.
-- ⚠️ A fourth regular reader means the paid plan.
+- ⚠️ The shared account hides who changed a dashboard and goes around the free tier's user limit.
 - ⚠️ Through the PDC agent, Grafana Cloud can reach the live database as any user. Only the
   passwords keep it to Grafana's user.
 - ⚠️ If the PDC agent stops, the dashboards show no data until it restarts. The site is not
@@ -67,6 +67,5 @@ We will read the product metrics in the team's Grafana Cloud stack.
    - Rejection Reason: most views return several rows, and the free tier keeps metrics for 14 days.
 5. **A plain text report from a management command.**
    - Rejection Reason: no dashboards, and every new question needs a code change.
-6. **One Grafana login shared by the team.**
-   - Rejection Reason: nobody can tell who changed a dashboard, and it goes around the free tier's
-     user limit.
+6. **A personal login for each person.**
+   - Rejection Reason: the free tier allows 3 active users a month.
