@@ -25,6 +25,7 @@ from rating_app.models import (
     Instructor,
     MappingAnswer,
     PlannedCourse,
+    ProductEvent,
     PromoBanner,
     Rating,
     RatingVote,
@@ -60,6 +61,7 @@ from rating_app.models.choices import (
     FeedPostAccent,
     InstructorRole,
     PlanSlot,
+    ProductEventName,
     RatingVoteType,
     SemesterTerm,
 )
@@ -427,3 +429,12 @@ class SignInFactory(DjangoModelFactory):
         model = SignIn
 
     user = factory.SubFactory(UserFactory)
+
+
+class ProductEventFactory(DjangoModelFactory):
+    class Meta:
+        model = ProductEvent
+
+    user = factory.SubFactory(UserFactory)
+    name = ProductEventName.PAGE_VIEW
+    page = "/"

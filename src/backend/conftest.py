@@ -40,6 +40,7 @@ register(factories.SyncCursorFactory)
 register(factories.UkmaDataDecisionFactory)
 register(factories.ExcludedAccountFactory)
 register(factories.SignInFactory)
+register(factories.ProductEventFactory)
 
 
 def pytest_collection_modifyitems(config, items):

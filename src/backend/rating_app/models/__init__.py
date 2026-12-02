@@ -14,6 +14,7 @@ from .instructor import Instructor
 from .notification import Notification, NotificationCursor
 from .person import Person
 from .planned_course import PlannedCourse
+from .product_event import ProductEvent
 from .promo_banner import PromoBanner
 from .rating import Rating
 from .rating_vote import RatingVote
@@ -89,6 +90,7 @@ __all__ = [
     "FeedPost",
     "FeedEvent",
     "SignIn",
+    "ProductEvent",
     "PlannedCourse",
     "ExcludedAccount",
 ]
