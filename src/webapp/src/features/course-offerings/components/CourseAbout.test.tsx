@@ -40,7 +40,7 @@ function offering(over: Partial<CourseOffering> = {}): CourseOffering {
 describe("offering facts", () => {
 	it("reads credits and weekly hours from the first term", () => {
 		expect(offeringLoad(offering())).toEqual({
-			credits: "5 ECTS",
+			credits: "5 кред.",
 			weeklyHours: "4 год",
 		});
 	});
@@ -166,10 +166,10 @@ describe("CourseCazRecords", () => {
 		);
 
 		expect(
-			screen.getByRole("link", { name: /2025–2026.*5 ECTS, 4 год/ }),
+			screen.getByRole("link", { name: /2025–2026.*5 кред., 4 год/ }),
 		).toBeInTheDocument();
 		expect(
-			screen.getByRole("link", { name: /2020–2021.*4 ECTS, 3 год/ }),
+			screen.getByRole("link", { name: /2020–2021.*4 кред., 3 год/ }),
 		).toBeInTheDocument();
 	});
 
@@ -217,9 +217,9 @@ describe("CourseCazRecords", () => {
 				true,
 			),
 		).toEqual([
-			"Право, 5 ECTS, 4 год, код 900001",
-			"Право, 5 ECTS, 4 год, код 900002",
-			"Економіка, 5 ECTS, 4 год",
+			"Право, 5 кред., 4 год, код 900001",
+			"Право, 5 кред., 4 год, код 900002",
+			"Економіка, 5 кред., 4 год",
 		]);
 		expect(
 			recordLabels(
@@ -229,7 +229,10 @@ describe("CourseCazRecords", () => {
 				],
 				true,
 			),
-		).toEqual(["Право, 2 курс, 5 ECTS, 4 год", "Право, 3 курс, 5 ECTS, 4 год"]);
+		).toEqual([
+			"Право, 2 курс, 5 кред., 4 год",
+			"Право, 3 курс, 5 кред., 4 год",
+		]);
 	});
 
 	it("labels one record spanning two terms with both terms", () => {

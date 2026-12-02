@@ -136,7 +136,7 @@ export function useCourseFiltersData({
 	const semesterRangeFilters: RangeFilterConfig[] = [
 		{
 			key: "credits",
-			label: "Кредити ECTS",
+			label: "Кредити",
 			value: filters.credits,
 			range: CREDITS_RANGE,
 			step: 0.5,

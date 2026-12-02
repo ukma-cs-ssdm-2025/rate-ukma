@@ -101,12 +101,12 @@ export function CatalogFilters({
 					))}
 				</FilterSelect>
 				<fieldset className="flex h-9 min-w-64 grow items-center gap-3 rounded-md border px-3">
-					<legend className="sr-only">Кредити ECTS</legend>
+					<legend className="sr-only">Кредити</legend>
 					<span
 						aria-hidden
 						className="text-sm whitespace-nowrap text-muted-foreground"
 					>
-						Кредити ECTS:
+						Кредити:
 					</span>
 					<Slider
 						min={CREDITS_FILTER_RANGE[0]}
@@ -119,7 +119,7 @@ export function CatalogFilters({
 								credits: [value[0] ?? minCredits, value[1] ?? maxCredits],
 							})
 						}
-						thumbLabels={["Кредити ECTS, від", "Кредити ECTS, до"]}
+						thumbLabels={["Кредити, від", "Кредити, до"]}
 						className="min-w-30 grow"
 					/>
 					<span className="min-w-12 text-right text-sm font-semibold whitespace-nowrap tabular-nums">
