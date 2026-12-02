@@ -42,7 +42,8 @@ Check that year's latest run.
 
 ### Crawl stalled
 
-A run is `running`, and no page has finished for an hour.
+A run is `running`, and no page has finished for an hour, in any running run.
+The metric is one value for the whole crawl: progress on one run keeps the alert quiet for another run that is idle.
 Check the worker's logs and the database.
 A crawl left open by a database outage resumes an hour later by itself.
 A run that stays `running` with nothing working on it keeps this alert firing.

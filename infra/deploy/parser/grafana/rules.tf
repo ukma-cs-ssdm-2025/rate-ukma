@@ -393,7 +393,8 @@ locals {
       operator   = "lt"
       threshold  = 1
       no_data    = "Alerting"
-      summary    = "No logs for 30 minutes, so the log alerts see nothing."
+      on_error   = "Alerting"
+      summary    = "No logs for 30 minutes, or Loki cannot be queried, so the log alerts see nothing."
     }
   }
 }
