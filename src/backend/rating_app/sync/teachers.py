@@ -101,7 +101,7 @@ def read_offering_teachers(
         page = reader.list_offering_instructors(
             UkmaDataPageParams(after=after, limit=UKMA_DATA_MAX_PAGE_SIZE), year=year
         )
-        stamp = parse_datetime(page.data_updated_at) if page.data_updated_at else None
+        stamp = _stamp(page.data_updated_at)
         if stamp is not None and (oldest is None or stamp < oldest):
             oldest = stamp
         for row in page.items:
@@ -357,6 +357,14 @@ def _last_succeeded_counts() -> dict[str, Any]:
         .first()
     )
     return counts if isinstance(counts, dict) else {}
+
+
+def _stamp(value: str | None) -> datetime.datetime | None:
+    """A page's САЗ time, read as UTC when it carries no offset."""
+    stamp = parse_datetime(value) if value else None
+    if stamp is not None and stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=datetime.UTC)
+    return stamp
 
 
 def _max_change_no(listed: Mapping[int, Mapping[str, ud.OfferingTeachers]]) -> int:

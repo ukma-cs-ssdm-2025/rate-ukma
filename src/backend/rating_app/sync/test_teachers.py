@@ -410,6 +410,20 @@ def test_a_run_keeps_the_oldest_saz_time_its_pages_carried(course_offering_facto
 
 @pytest.mark.django_db
 @pytest.mark.integration
+def test_a_saz_time_without_an_offset_is_read_as_utc(course_offering_factory):
+    course_offering_factory(code="990001")
+    fake = FakeUkmaData(current=[offering("990001", [teacher("new@example.invalid")])])
+    fake.data_updated_at = {YEAR: "2030-01-03T00:00:00Z", YEAR - 1: "2030-01-01T00:00:00"}
+
+    run = record(fake)
+    run.refresh_from_db()
+
+    assert run.data_updated_at is not None
+    assert run.data_updated_at.isoformat() == "2030-01-01T00:00:00+00:00"
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
 def test_a_stored_email_with_padding_gets_a_clean_teacher_and_its_link(
     user, course_offering_factory, instructor_factory
 ):
