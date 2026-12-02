@@ -1,0 +1,186 @@
+---
+name: Parser Alerts
+
+on:
+  pull_request:
+    paths:
+      - infra/deploy/parser/grafana/**
+      - .github/workflows/parser-alerts.yml
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "plan shows the changes - apply plans and then applies them"
+        required: true
+        type: choice
+        default: plan
+        options:
+          - plan
+          - apply
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parser-alerts-${{ github.event_name == 'workflow_dispatch' && 'state' || github.ref }}
+  cancel-in-progress: false
+
+env:
+  TF_VERSION: 1.16.5
+  TF_ROOT: infra/deploy/parser/grafana
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: ${{ env.TF_ROOT }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive -diff
+
+      - name: Validate
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+  plan:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    # Plan runs first, and the apply job's environment asks for approval.
+    environment: Parser Plan
+    env:
+      GRAFANA_URL: ${{ secrets.GRAFANA_URL }}
+      GRAFANA_AUTH: ${{ secrets.GRAFANA_TF_TOKEN }}
+      GRAFANA_SM_URL: ${{ secrets.GRAFANA_SM_URL }}
+      GRAFANA_SM_ACCESS_TOKEN: ${{ secrets.GRAFANA_SM_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.TF_STATE_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.TF_STATE_SECRET_KEY }}
+      AWS_SSE_CUSTOMER_KEY: ${{ secrets.TF_STATE_SSE_CUSTOMER_KEY }}
+      TF_VAR_telegram_bot_token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TF_VAR_telegram_chat_id: ${{ secrets.TELEGRAM_CHAT_ID }}
+      TF_VAR_telegram_topic_id: ${{ secrets.TELEGRAM_TOPIC_ID }}
+    defaults:
+      run:
+        working-directory: ${{ env.TF_ROOT }}
+    outputs:
+      has_changes: ${{ steps.plan.outputs.has_changes }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      # An unset secret is an empty string, which Terraform would accept as a value.
+      - name: Check secrets
+        run: |
+          for var in GRAFANA_URL GRAFANA_AUTH GRAFANA_SM_URL GRAFANA_SM_ACCESS_TOKEN TF_VAR_telegram_bot_token TF_VAR_telegram_chat_id; do
+            [ -n "${!var:-}" ] || { echo "::error::$var is empty: set its secret in this environment"; exit 1; }
+          done
+
+      - name: Init
+        run: terraform init -input=false
+
+      - name: Plan
+        id: plan
+        run: |
+          # -detailed-exitcode: 0 = no changes, 1 = error, 2 = changes.
+          code=0
+          terraform plan -input=false -no-color -detailed-exitcode -out=alerts.tfplan > plan.txt || code=$?
+          cat plan.txt
+          if [ "$code" -ne 0 ] && [ "$code" -ne 2 ]; then exit "$code"; fi
+          echo "has_changes=$([ "$code" -eq 2 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Terraform plan"
+            echo '```'
+            grep -E '^(Plan:|No changes\.)' plan.txt || echo "See job log for details."
+            echo '```'
+            echo '<details><summary>Full plan</summary>'
+            echo
+            echo '```'
+            terraform show -no-color alerts.tfplan
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The plan file holds the Telegram token.
+      # Anyone signed in to GitHub can download this public repo's artifacts, so only the encrypted plan is uploaded.
+      - name: Encrypt plan
+        if: inputs.action == 'apply' && steps.plan.outputs.has_changes == 'true'
+        env:
+          TF_PLAN_ENCRYPTION_KEY: ${{ secrets.TF_PLAN_ENCRYPTION_KEY }}
+        run: |
+          [ -n "$TF_PLAN_ENCRYPTION_KEY" ] || { echo "::error::TF_PLAN_ENCRYPTION_KEY is not set"; exit 1; }
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+            --output alerts.tfplan.gpg alerts.tfplan 3<<< "$TF_PLAN_ENCRYPTION_KEY"
+
+      - name: Upload plan
+        if: inputs.action == 'apply' && steps.plan.outputs.has_changes == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: tfplan-alerts
+          path: ${{ env.TF_ROOT }}/alerts.tfplan.gpg
+          # A pending approval can wait up to 30 days, the file is encrypted.
+          retention-days: 30
+          if-no-files-found: error
+
+  apply:
+    needs: plan
+    if: inputs.action == 'apply' && needs.plan.outputs.has_changes == 'true'
+    runs-on: ubuntu-24.04
+    # Required reviewer: approve after reading the plan in the run summary.
+    environment: Parser
+    env:
+      GRAFANA_URL: ${{ secrets.GRAFANA_URL }}
+      GRAFANA_AUTH: ${{ secrets.GRAFANA_TF_TOKEN }}
+      GRAFANA_SM_URL: ${{ secrets.GRAFANA_SM_URL }}
+      GRAFANA_SM_ACCESS_TOKEN: ${{ secrets.GRAFANA_SM_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.TF_STATE_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.TF_STATE_SECRET_KEY }}
+      AWS_SSE_CUSTOMER_KEY: ${{ secrets.TF_STATE_SSE_CUSTOMER_KEY }}
+    defaults:
+      run:
+        working-directory: ${{ env.TF_ROOT }}
+    steps:
+      # Same run, so the same commit and lock file as the plan.
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: tfplan-alerts
+          path: ${{ env.TF_ROOT }}
+
+      # Fails if the key is wrong or the file was changed after upload.
+      - name: Decrypt plan
+        env:
+          TF_PLAN_ENCRYPTION_KEY: ${{ secrets.TF_PLAN_ENCRYPTION_KEY }}
+        run: |
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --decrypt \
+            --output alerts.tfplan alerts.tfplan.gpg 3<<< "$TF_PLAN_ENCRYPTION_KEY"
+
+      - name: Init
+        run: terraform init -input=false
+
+      # Applies exactly the reviewed plan. Terraform refuses it if the state changed since.
+      - name: Apply
+        run: terraform apply -input=false alerts.tfplan

@@ -28,7 +28,7 @@ We will take САЗ data from a separate UKMA Data service, and Rate UKMA will k
 2. **Every change gets a number** from one counter, and writes take turns. Rate UKMA saves the last number per list and asks for rows above it. It never syncs by time.
 3. **Nothing is deleted.** A row that leaves САЗ gets `removed_at` and keeps its id. Removals happen only after a complete, consistent crawl. A run that would remove more than 5% of a year's offerings holds those removals as a `removals_held` review case for staff.
 4. **HTTP with keys is the only link.** Rate UKMA reads the service's `/v1` API with a scoped key, never its database. Rate UKMA never crawls САЗ itself.
-5. **Sentry** reports failed runs, failed sign-ins and pages that fail to parse.
+5. **Sentry** reports failed runs, failed sign-ins and pages that fail to parse. Replaced by [ADR-0024](./0024-parser-alerting.md): Grafana alerts.
 6. **For the MVP the service runs locally** in `src/docker-compose.yml` (`parser-api`, `parser-migrate`, its own database). Production hosting is a separate decision.
 
 ## Consequences
@@ -36,7 +36,7 @@ We will take САЗ data from a separate UKMA Data service, and Rate UKMA will k
 * ✅ US-E.3 and PR-06 follow from the service rules: soft delete, removals only after a full crawl, large removals held for review.
 * ✅ A parser fix reparses stored snapshots without new requests to САЗ, and a crashed crawl resumes where it stopped.
 * ✅ Rate UKMA keeps working when the service is down. Its data only gets older.
-* ✅ US-E.2 alerts come from Sentry, which Rate UKMA already uses.
+* ✅ US-E.2 alerts come from Grafana ([ADR-0024](./0024-parser-alerting.md)): failed runs are covered, a large drop in courses is not yet.
 * ⚠️ Rate UKMA needs a sync importer. It maps service ids (`off_…`) and term ids (`2026-27-FALL`) to `Course`, `CourseOffering` and `Enrollment`, saves the last change number for each list, and marks courses "gone from САЗ" instead of deleting them.
 * ⚠️ `src/backend/scraper` can be deleted only after the importer works.
 * ❌ Two stacks (Python and TypeScript), two databases and two migration sets for a 5-person team.

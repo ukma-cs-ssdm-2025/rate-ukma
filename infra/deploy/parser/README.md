@@ -6,6 +6,7 @@ There is one environment, live, at `data.rateukma.com`. There is no parser stagi
 
 ```text
 infra/deploy/parser/
+├── grafana/              # alert rules and notifications, its own state file (grafana/terraform.tfstate)
 ├── terraform/
 │   ├── modules/
 │   │   └── k3s-node/     # Hetzner VM + firewall, k3s installed by cloud-init
@@ -354,12 +355,49 @@ sudo k3s kubectl -n parser logs deploy/parser-worker        # "Worker connected 
 sudo k3s kubectl -n parser get certificate parser-api-tls   # READY True
 ```
 
+## Alerts (`grafana/`)
+
+Alert rules, the Telegram contact point, the notification policy and one outside check of the API, decided in [ADR-0024](../../../docs/architecture/decisions/0024-parser-alerting.md).
+What each alert means: [the runbook](../../../docs/runbooks/parser-alerts.md).
+
+[`.github/workflows/parser-alerts.yml`](../../../.github/workflows/parser-alerts.yml) runs it like the VM's Terraform: pull requests check format and validate, and **Actions → Parser Alerts → Run workflow** runs `plan`, or `plan` followed by a reviewed `apply`.
+The rules are read-only in the Grafana UI.
+Change a rule in `rules.tf` or a threshold's default in `variables.tf`, through a PR.
+Terraform owns the stack's whole notification policy, so routes added in the UI are removed by the next apply.
+
+Apply **Parser Platform** before **Parser Alerts** when a change adds a metric and its alert, so the metric exists first.
+
+### Alert setup
+
+1. **Telegram.** Create a bot with [@BotFather](https://t.me/BotFather) and add it to the alerts chat. Post a message that mentions the bot, then read the chat id (`message.chat.id`, and `message_thread_id` for a topic) from `https://api.telegram.org/bot<token>/getUpdates`.
+2. **Grafana service account** (Administration → Users and access → Service accounts) with the `Admin` role, and a token for it.
+3. **Synthetic Monitoring** (Testing & synthetics → Synthetics → Config): create an access token, and note the API URL shown there.
+4. Add these secrets to **both** `Parser Plan` and `Parser`. The state keys and `TF_PLAN_ENCRYPTION_KEY` from the [one-time setup](#one-time-setup) are reused.
+
+   | Secret | Value |
+   | --- | --- |
+   | `GRAFANA_URL` | the stack's URL, `https://<stack>.grafana.net` |
+   | `GRAFANA_TF_TOKEN` | the service account token |
+   | `GRAFANA_SM_URL` | the Synthetic Monitoring API URL |
+   | `GRAFANA_SM_TOKEN` | the Synthetic Monitoring access token |
+   | `TELEGRAM_BOT_TOKEN` | the bot token |
+   | `TELEGRAM_CHAT_ID` | the chat id |
+   | `TELEGRAM_TOPIC_ID` | the topic id, only for a chat with topics |
+
+   `Parser Plan` has no reviewer, so keep its deployment branches limited to `main`.
+
+### Check
+
+After `apply`, open Alerting → Alert rules → **UKMA Data alerts**: every rule shows `Normal`, none `Error`.
+Send a test message from Alerting → Contact points → `ukma-data-telegram`.
+A following `plan` shows no changes.
+
 ## Upgrading Terraform or providers
 
-The Terraform version is pinned in the workflow (`TF_VERSION`), and provider versions in `envs/live/versions.tf`. After a provider bump, regenerate the lock file for every platform the team uses and commit it:
+The Terraform version is pinned in the workflow (`TF_VERSION`), and provider versions in `envs/live/versions.tf` and `grafana/versions.tf`. Keep `TF_VERSION` the same in `parser-infra.yml` and `parser-alerts.yml`. After a provider bump, regenerate the lock file for every platform the team uses and commit it:
 
 ```bash
-cd infra/deploy/parser/terraform/envs/live
+cd infra/deploy/parser/terraform/envs/live   # or infra/deploy/parser/grafana
 terraform init -backend=false -upgrade
 terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=darwin_amd64 -platform=windows_amd64
 ```

@@ -170,7 +170,7 @@ prometheus.scrape "cnpg" {
 prometheus.relabel "cnpg" {
 	rule {
 		source_labels = ["__name__"]
-		regex         = "up|cnpg_(collector_up|pg_database_size_bytes|backends_total|pg_replication_lag|pg_replication_streaming_replicas|pg_stat_archiver_.*|parser_.*)"
+		regex         = "up|cnpg_(collector_up|pg_database_size_bytes|backends_total|pg_replication_lag|pg_replication_streaming_replicas|pg_stat_archiver_.*|parser_.*)|barman_cloud_cloudnative_pg_io_last_(available|failed)_backup_timestamp"
 		action        = "keep"
 	}
 	forward_to = [prometheus.remote_write.grafana_cloud.receiver]
