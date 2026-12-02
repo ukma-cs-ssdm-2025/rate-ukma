@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { PointerEvent } from "react";
+import type { FocusEvent, PointerEvent } from "react";
 
 import { CircleAlert } from "lucide-react";
 
@@ -27,26 +27,70 @@ const WARNING_TEXT = {
 const CLOSE_DELAY_MS = 150;
 
 function useHoverOpen() {
-	const [open, setOpen] = useState(false);
+	const [open, setOpenState] = useState(false);
 	const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+	const openedByHover = useRef(false);
+	const focusInside = useRef(false);
 
 	useEffect(() => () => clearTimeout(closeTimer.current), []);
+
+	const setOpen = (next: boolean) => {
+		clearTimeout(closeTimer.current);
+		if (!next) {
+			focusInside.current = false;
+		}
+		setOpenState(next);
+	};
 
 	const onPointerEnter = (event: PointerEvent) => {
 		if (event.pointerType !== "mouse") {
 			return;
 		}
 		clearTimeout(closeTimer.current);
-		setOpen(true);
+		if (!open) {
+			openedByHover.current = true;
+			setOpenState(true);
+		}
 	};
 	const onPointerLeave = (event: PointerEvent) => {
-		if (event.pointerType !== "mouse") {
+		if (event.pointerType !== "mouse" || focusInside.current) {
 			return;
 		}
 		closeTimer.current = setTimeout(() => setOpen(false), CLOSE_DELAY_MS);
 	};
 
-	return { open, setOpen, hoverHandlers: { onPointerEnter, onPointerLeave } };
+	const openOnClick = () => {
+		openedByHover.current = false;
+		setOpen(true);
+	};
+
+	const contentFocus = {
+		onOpenAutoFocus: (event: Event) => {
+			if (openedByHover.current) {
+				event.preventDefault();
+			}
+		},
+		onFocus: () => {
+			focusInside.current = true;
+			clearTimeout(closeTimer.current);
+		},
+		onBlur: (event: FocusEvent<HTMLElement>) => {
+			if (
+				!(event.relatedTarget instanceof Node) ||
+				!event.currentTarget.contains(event.relatedTarget)
+			) {
+				focusInside.current = false;
+			}
+		},
+	};
+
+	return {
+		open,
+		setOpen,
+		openOnClick,
+		hoverHandlers: { onPointerEnter, onPointerLeave },
+		contentFocus,
+	};
 }
 
 export function YearCreditsWarning({
@@ -54,7 +98,8 @@ export function YearCreditsWarning({
 	onDismiss,
 }: Readonly<{ credits: number; onDismiss: () => void }>) {
 	const check = checkYearCredits(credits);
-	const { open, setOpen, hoverHandlers } = useHoverOpen();
+	const { open, setOpen, openOnClick, hoverHandlers, contentFocus } =
+		useHoverOpen();
 
 	if (check === "within") {
 		return null;
@@ -72,7 +117,7 @@ export function YearCreditsWarning({
 					data-testid={testIds.personalPlan.limitWarning}
 					onClick={(event) => {
 						event.preventDefault();
-						setOpen(true);
+						openOnClick();
 					}}
 					{...hoverHandlers}
 				>
@@ -83,6 +128,7 @@ export function YearCreditsWarning({
 				align="end"
 				className="flex flex-col gap-2 text-sm"
 				{...hoverHandlers}
+				{...contentFocus}
 			>
 				<p className="font-medium">{text.title}</p>
 				<p className="text-muted-foreground">
