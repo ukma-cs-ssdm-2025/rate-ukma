@@ -5,16 +5,12 @@ import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useUkmaDataSyncSummary } from "@/lib/api/generated";
 import { countsSummary, runStatusVariant } from "../sync";
-import {
-	formatCount,
-	formatDayTime,
-	formatHoursAgo,
-	hoursSince,
-} from "../syncFormat";
+import { formatCount } from "../syncFormat";
 import { RUN_STATUS_LABELS, SOURCE_LABELS } from "../syncLabels";
 import { failedRunLabel, skipReasonLabel } from "../syncReasons";
 import { SyncRunApprovals } from "./SyncRunApprovals";
 import { SyncRunChanges } from "./SyncRunChanges";
+import { Ago, Term } from "./Term";
 
 function RunHeader({ runId }: Readonly<{ runId: number }>) {
 	const { data, isLoading } = useUkmaDataSyncSummary(
@@ -39,11 +35,13 @@ function RunHeader({ runId }: Readonly<{ runId: number }>) {
 					{RUN_STATUS_LABELS[run.status]}
 				</Badge>
 				<Badge variant="outline">{SOURCE_LABELS[run.source]}</Badge>
-				<span className="text-muted-foreground tabular-nums">
-					{formatDayTime(run.started_at)}
-					{run.data_updated_at === null
-						? ""
-						: ` · дані UKMA Data ${formatHoursAgo(hoursSince(run.data_updated_at))}`}
+				<span className="text-muted-foreground">
+					почалось <Ago iso={run.started_at} />
+					{run.data_updated_at === null ? null : (
+						<>
+							, дані САЗ станом на <Ago iso={run.data_updated_at} />
+						</>
+					)}
 				</span>
 			</div>
 			{run.status === "failed" ? (
@@ -51,18 +49,18 @@ function RunHeader({ runId }: Readonly<{ runId: number }>) {
 			) : null}
 			{counts.length > 0 ? (
 				<p className="text-muted-foreground tabular-nums">
-					{counts.join(" · ")}
+					{counts.join(", ")}
 				</p>
 			) : null}
 			{skipped.length > 0 ? (
 				<p className="text-muted-foreground tabular-nums">
-					Не запропоновано:{" "}
+					<Term name="skipped" />:{" "}
 					{skipped
 						.map(
 							([reason, value]) =>
 								`${skipReasonLabel(reason)} ${formatCount(value.count)}`,
 						)
-						.join(" · ")}
+						.join(", ")}
 				</p>
 			) : null}
 		</div>
@@ -78,14 +76,14 @@ export function SyncRunPage({
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<Button variant="ghost" size="sm" onClick={onBack}>
 					<ArrowLeft />
-					Усі запуски
+					Журнал
 				</Button>
-				<h2 className="text-lg font-semibold">Запуск {runId}</h2>
+				<h2 className="text-lg font-medium">Читання САЗ #{runId}</h2>
 			</div>
 			<RunHeader runId={runId} />
 			<SyncRunApprovals runId={runId} />
 			<section aria-labelledby="sync-run-changes" className="space-y-3">
-				<h3 id="sync-run-changes" className="text-base font-semibold">
+				<h3 id="sync-run-changes" className="text-base font-medium">
 					Зміни
 				</h3>
 				<SyncRunChanges runId={runId} />

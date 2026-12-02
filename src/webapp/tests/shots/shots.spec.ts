@@ -470,7 +470,7 @@ const ALL_STATES: ReadonlyArray<State> = [
 				await replies.click({ timeout: 5000 });
 			}
 			await page
-				.getByText("останні дві домашки обʼємні", { exact: false })
+				.getByText("останні дві домашки об'ємні", { exact: false })
 				.waitFor();
 		},
 	},

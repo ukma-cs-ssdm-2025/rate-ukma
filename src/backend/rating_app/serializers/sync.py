@@ -6,15 +6,15 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
+from typing import Any
+
 from django.utils import timezone
 from rest_framework import serializers
 
 from drf_spectacular.utils import extend_schema_field
 
 from rating_app.models.sync import (
-    MappingAnswer,
-    SyncApprovalAction,
-    SyncApprovalOutcome,
     SyncChange,
     SyncChangeGroup,
     SyncChangeState,
@@ -23,7 +23,8 @@ from rating_app.models.sync import (
     SyncRunStatus,
     SyncSource,
 )
-from rating_app.sync.kinds import KIND_BY_NAME, NEVER_AUTO_KINDS
+from rating_app.sync.kinds import NEVER_AUTO_KINDS
+from rating_app.sync.view import change_view
 
 
 class SyncRunSerializer(serializers.Serializer):
@@ -46,6 +47,28 @@ class SyncRunSerializer(serializers.Serializer):
         return int((timezone.now() - finished).total_seconds())
 
 
+class SyncChangeFieldViewSerializer(serializers.Serializer):
+    field = serializers.CharField(read_only=True)
+    label = serializers.CharField(read_only=True)
+    before = serializers.CharField(read_only=True, allow_blank=True)
+    after = serializers.CharField(read_only=True, allow_blank=True)
+
+
+class SyncChangeViewSerializer(serializers.Serializer):
+    """The change in plain words: name, department, semester and the fields a
+    student would notice, old and new."""
+
+    title = serializers.CharField(read_only=True)
+    place = serializers.CharField(read_only=True, allow_null=True)
+    semester = serializers.CharField(read_only=True, allow_null=True)
+    rows = SyncChangeFieldViewSerializer(many=True, read_only=True)
+    note = serializers.CharField(
+        read_only=True,
+        allow_null=True,
+        help_text="What a new record is, e.g. a new semester of a known discipline",
+    )
+
+
 class SyncChangeSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     run_id = serializers.IntegerField(read_only=True)
@@ -63,10 +86,15 @@ class SyncChangeSerializer(serializers.Serializer):
     state_reason = serializers.CharField(read_only=True, allow_blank=True)
     never_auto = serializers.SerializerMethodField()
     decided_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    view = serializers.SerializerMethodField()
 
     @extend_schema_field(serializers.BooleanField())
     def get_never_auto(self, change: SyncChange) -> bool:
         return change.kind in NEVER_AUTO_KINDS
+
+    @extend_schema_field(SyncChangeViewSerializer())
+    def get_view(self, change: SyncChange) -> dict[str, Any]:
+        return asdict(change_view(change))
 
 
 class SyncPolicySerializer(serializers.Serializer):
@@ -79,120 +107,11 @@ class SyncPolicySerializer(serializers.Serializer):
     updated_at = serializers.DateTimeField(read_only=True, allow_null=True)
 
 
-class SyncPolicyUpdateSerializer(serializers.Serializer):
+class SyncPolicyUpdateRequestSerializer(serializers.Serializer):
     mode = serializers.ChoiceField(choices=SyncPolicyMode.choices)
 
 
 SELECTION_GROUP_CHOICES = [*SyncChangeGroup.choices, ("other", "Other")]
-
-
-class SyncSelectionFilterSerializer(serializers.Serializer):
-    group = serializers.ChoiceField(choices=SELECTION_GROUP_CHOICES)
-    kind = serializers.CharField(required=False, allow_null=True, allow_blank=True)
-    q = serializers.CharField(required=False, allow_null=True, allow_blank=True, max_length=200)
-    rated = serializers.BooleanField(required=False, allow_null=True)
-    match = serializers.ChoiceField(choices=["exact", "review"], required=False, allow_null=True)
-    similar_existing = serializers.BooleanField(required=False, allow_null=True)
-    fields_subset = serializers.CharField(required=False, allow_null=True, allow_blank=True)
-    changed_field = serializers.CharField(
-        required=False, allow_null=True, allow_blank=True, max_length=50
-    )
-    blanks = serializers.BooleanField(required=False, allow_null=True)
-    year_from = serializers.IntegerField(required=False, allow_null=True, min_value=2000)
-    year_to = serializers.IntegerField(required=False, allow_null=True, min_value=2000)
-    exclude_ids = serializers.ListField(
-        child=serializers.IntegerField(min_value=1), required=False, max_length=500
-    )
-
-
-class SyncSelectionSerializer(serializers.Serializer):
-    change_ids = serializers.ListField(
-        child=serializers.IntegerField(min_value=1), required=False, allow_empty=False
-    )
-    filter = SyncSelectionFilterSerializer(required=False, allow_null=True)
-
-    def validate(self, attrs: dict[str, object]) -> dict[str, object]:
-        given = attrs.get("change_ids")
-        filters = attrs.get("filter")
-        if (given is None) == (filters is None):
-            raise serializers.ValidationError("Вкажіть або зміни, або фільтр")
-        return attrs
-
-
-class SyncApproveRequestSerializer(serializers.Serializer):
-    source = serializers.ChoiceField(choices=SyncSource.choices)
-    group = serializers.ChoiceField(
-        choices=SyncChangeGroup.choices, required=False, allow_null=True
-    )
-    kind = serializers.CharField(required=False, allow_null=True, allow_blank=True)
-    change_ids = serializers.ListField(
-        child=serializers.IntegerField(min_value=1),
-        required=False,
-        allow_empty=False,
-        max_length=200,
-    )
-    run = serializers.IntegerField(required=False, allow_null=True, min_value=1)
-    selection = SyncSelectionSerializer(required=False, allow_null=True)
-    token = serializers.CharField(required=False, allow_null=True, allow_blank=True)
-    client_key = serializers.UUIDField(required=False, allow_null=True)
-    dry_run = serializers.BooleanField(default=False)
-    confirm_stale = serializers.BooleanField(default=False)
-
-    def validate_kind(self, value: str | None) -> str | None:
-        if value and value not in KIND_BY_NAME:
-            raise serializers.ValidationError("Невідомий вид зміни")
-        return value or None
-
-    def validate(self, attrs: dict[str, object]) -> dict[str, object]:
-        selection = attrs.get("selection")
-        if selection is not None:
-            if attrs.get("change_ids") is not None:
-                raise serializers.ValidationError({"selection": ["Вкажіть або зміни, або фільтр"]})
-            filters = selection.get("filter") if isinstance(selection, dict) else None
-            if isinstance(filters, dict) and filters.get("group"):
-                attrs["group"] = filters["group"]
-        if not attrs.get("group") and not attrs.get("token"):
-            raise serializers.ValidationError({"group": ["Вкажіть групу змін"]})
-        return attrs
-
-
-class SyncRejectRequestSerializer(serializers.Serializer):
-    change_ids = serializers.ListField(
-        child=serializers.IntegerField(min_value=1), required=False, allow_empty=False
-    )
-    source = serializers.ChoiceField(choices=SyncSource.choices, default=SyncSource.CATALOG)
-    selection = SyncSelectionSerializer(required=False, allow_null=True)
-    token = serializers.CharField(required=False, allow_null=True, allow_blank=True)
-
-    def validate(self, attrs: dict[str, object]) -> dict[str, object]:
-        if (attrs.get("change_ids") is None) == (attrs.get("selection") is None):
-            raise serializers.ValidationError({"selection": ["Вкажіть або зміни, або вибірку"]})
-        return attrs
-
-
-class SyncAnswerRequestSerializer(serializers.Serializer):
-    answer = serializers.ChoiceField(choices=MappingAnswer.choices)
-    into = serializers.UUIDField(required=False, allow_null=True)
-
-
-class SyncApprovalSerializer(serializers.Serializer):
-    id = serializers.IntegerField(read_only=True, allow_null=True)
-    action = serializers.ChoiceField(choices=SyncApprovalAction.choices, read_only=True)
-    outcome = serializers.ChoiceField(choices=SyncApprovalOutcome.choices, read_only=True)
-    counts = serializers.JSONField(read_only=True)
-    error = serializers.CharField(read_only=True, allow_blank=True)
-
-
-class SyncAnswerResponseSerializer(serializers.Serializer):
-    decision_id = serializers.IntegerField(read_only=True)
-    change_id = serializers.IntegerField(read_only=True)
-    kind = serializers.CharField(read_only=True)
-    answer = serializers.ChoiceField(choices=MappingAnswer.choices, read_only=True)
-    ratings = serializers.IntegerField(read_only=True)
-
-
-class SyncBulkAnswerResponseSerializer(serializers.Serializer):
-    count = serializers.IntegerField(read_only=True)
 
 
 class SyncPolicyChangeSerializer(serializers.Serializer):
@@ -235,6 +154,11 @@ class SyncPendingResponseSerializer(SyncChangeListResponseSerializer):
         help_text="Waiting changes per kind, before the request's group and kind filters.",
     )
     runs = SyncRunSerializer(many=True, help_text="Each listed source's current run.")
+    changed_fields = serializers.DictField(
+        child=serializers.IntegerField(),
+        help_text="Field-change rows per changed field a student sees, after every filter "
+        "except `changed_field`.",
+    )
 
 
 class SyncPolicyListResponseSerializer(serializers.Serializer):

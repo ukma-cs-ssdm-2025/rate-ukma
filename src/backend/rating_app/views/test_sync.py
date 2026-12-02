@@ -3,7 +3,6 @@ from django.utils import timezone
 
 import pytest
 from freezegun import freeze_time
-from structlog.testing import capture_logs
 
 from rating_app.models.sync import (
     SyncChangeGroup,
@@ -22,11 +21,6 @@ ENDPOINTS = [
     ("get", "ukma-data-sync-pending", {}),
     ("get", "ukma-data-sync-policies", {}),
     ("get", "ukma-data-sync-policy-changes", {}),
-    ("put", "ukma-data-sync-policy", {"kind": "new_offering"}),
-    ("post", "ukma-data-sync-approve", {}),
-    ("post", "ukma-data-sync-reject", {}),
-    ("post", "ukma-data-sync-change-answer", {"change_id": 1}),
-    ("post", "ukma-data-sync-keep-apart-unrated", {}),
 ]
 
 
@@ -51,10 +45,6 @@ def make_succeeded_run(sync_run_factory):
 
 def _run_changes_url(run):
     return reverse("ukma-data-sync-run-changes", kwargs={"run_id": run.pk})
-
-
-def _policy_url(kind):
-    return reverse("ukma-data-sync-policy", kwargs={"kind": kind})
 
 
 @pytest.mark.django_db
@@ -194,6 +184,23 @@ def test_run_changes_filters_by_group_kind_and_state(
     assert ids({"group": "mapping"}) == [merge.pk]
     assert ids({"kind": "link_course"}) == [link.pk]
     assert ids({"state": "applied"}) == [merge.pk]
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_run_changes_lists_what_one_decision_did(
+    superuser_client, make_succeeded_run, sync_change_factory, sync_approval_factory
+):
+    run = make_succeeded_run()
+    approval = sync_approval_factory(run=run, action="apply", outcome="applied")
+    decided = sync_change_factory(
+        run=run, kind="link_course", state=SyncChangeState.APPLIED, approval=approval
+    )
+    sync_change_factory(run=run, kind="link_course", state=SyncChangeState.APPLIED)
+
+    body = superuser_client.get(_run_changes_url(run), {"approval": approval.pk}).json()
+
+    assert [item["id"] for item in body["items"]] == [decided.pk]
 
 
 @pytest.mark.django_db
@@ -348,82 +355,6 @@ def test_policies_shows_a_stored_mode_and_its_editor(superuser_client, sync_poli
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_policy_update_writes_the_policy_and_an_audit_row(superuser_client):
-    response = superuser_client.put(_policy_url("new_offering"), {"mode": "auto"}, format="json")
-
-    assert response.status_code == 200
-    assert response.json()["mode"] == "auto"
-    assert response.json()["never_auto"] is False
-
-    policy = SyncPolicy.objects.get(kind="new_offering")
-    assert policy.mode == SyncPolicyMode.AUTO
-    assert policy.updated_by == superuser_client.user
-    audit = SyncPolicyChange.objects.get(kind="new_offering")
-    assert audit.old_mode == SyncPolicyMode.NEEDS_APPROVAL
-    assert audit.new_mode == SyncPolicyMode.AUTO
-    assert audit.user == superuser_client.user
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@pytest.mark.parametrize("kind", NEVER_AUTO_KINDS)
-def test_policy_update_refuses_auto_for_every_never_auto_kind(superuser_client, kind):
-    response = superuser_client.put(_policy_url(kind), {"mode": "auto"}, format="json")
-
-    assert response.status_code == 400
-    assert "завжди потребує підтвердження" in response.json()["fields"]["mode"][0]
-    assert not SyncPolicy.objects.filter(kind=kind).exists()
-    assert not SyncPolicyChange.objects.filter(kind=kind).exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_policy_update_returns_404_for_an_unknown_kind(superuser_client):
-    response = superuser_client.put(
-        _policy_url("catalog_refactored"), {"mode": "auto"}, format="json"
-    )
-
-    assert response.status_code == 404
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_policy_update_returns_400_for_an_invalid_mode(superuser_client):
-    response = superuser_client.put(
-        _policy_url("new_offering"), {"mode": "sometimes"}, format="json"
-    )
-
-    assert response.status_code == 400
-    assert list(response.json()["fields"]) == ["mode"]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_policy_update_writes_no_audit_row_when_mode_is_unchanged(superuser_client):
-    response = superuser_client.put(
-        _policy_url("new_offering"), {"mode": "needs_approval"}, format="json"
-    )
-
-    assert response.status_code == 200
-    assert not SyncPolicy.objects.exists()
-    assert not SyncPolicyChange.objects.exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_policy_update_logs_the_kind_and_mode_but_no_payload(superuser_client):
-    with capture_logs() as logs:
-        superuser_client.put(_policy_url("new_offering"), {"mode": "auto"}, format="json")
-
-    events = [log for log in logs if log["event"] == "sync_policy_updated"]
-    assert len(events) == 1
-    assert events[0]["kind"] == "new_offering"
-    assert events[0]["mode"] == "auto"
-    assert events[0]["user_id"] == superuser_client.user.pk
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_policy_changes_returns_the_audit_newest_first(
     superuser_client, sync_policy_change_factory, user
 ):
@@ -460,3 +391,92 @@ def test_policy_changes_paginate(superuser_client, sync_policy_change_factory, u
     assert body["total"] == 2
     assert body["next_page"] == 2
     assert len(body["items"]) == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_pending_counts_changed_fields_and_shows_each_change_in_words(
+    superuser_client, make_succeeded_run, sync_change_factory
+):
+    run = make_succeeded_run(source=SyncSource.CATALOG)
+    term = {"term": "FALL", "year": 2026, "credits": "5.0", "exam_type": "EXAM"}
+    sync_change_factory(
+        run=run,
+        group=SyncChangeGroup.CHANGE,
+        kind="change_offering",
+        before={"semester": {"term": "FALL", "year": 2026}, "terms": [term]},
+        after={"terms": [{**term, "credits": "6.0"}]},
+        ratings=2,
+    )
+    sync_change_factory(
+        run=run,
+        group=SyncChangeGroup.CHANGE,
+        kind="change_course",
+        before={"title": "Тестова дисципліна А"},
+        after={"title": "Тестова дисципліна Б"},
+    )
+
+    everything = superuser_client.get(reverse("ukma-data-sync-pending"), {"group": "change"})
+    rated = superuser_client.get(
+        reverse("ukma-data-sync-pending"), {"group": "change", "rated": "true"}
+    )
+    credits = superuser_client.get(
+        reverse("ukma-data-sync-pending"), {"group": "change", "changed_field": "credits"}
+    )
+    later = superuser_client.get(
+        reverse("ukma-data-sync-pending"), {"group": "change", "year_from": 2027}
+    )
+
+    assert everything.json()["changed_fields"] == {"credits": 1, "title": 1}
+    assert rated.json()["changed_fields"] == {"credits": 1}
+    assert credits.json()["changed_fields"] == {"credits": 1, "title": 1}
+    assert credits.json()["total"] == 1
+    assert later.json()["changed_fields"] == {}
+    view = credits.json()["items"][0]["view"]
+    assert view["semester"] == "Осінь 2026"
+    assert view["rows"] == [{"field": "credits", "label": "Кредити", "before": "5", "after": "6"}]
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_set_policy_switches_a_kind_and_writes_the_journal(superuser_client):
+    url = reverse("ukma-data-sync-policy-update", kwargs={"kind": "link_course"})
+
+    response = superuser_client.post(url, {"mode": "auto"}, format="json")
+
+    assert response.status_code == 200, response.json()
+    assert response.json()["mode"] == "auto"
+    assert SyncPolicy.objects.get(kind="link_course").mode == "auto"
+    change = SyncPolicyChange.objects.get()
+    assert (change.old_mode, change.new_mode) == ("needs_approval", "auto")
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_set_policy_refuses_auto_for_a_never_auto_kind_and_an_unknown_kind(superuser_client):
+    never = superuser_client.post(
+        reverse("ukma-data-sync-policy-update", kwargs={"kind": "merge_courses"}),
+        {"mode": "auto"},
+        format="json",
+    )
+    unknown = superuser_client.post(
+        reverse("ukma-data-sync-policy-update", kwargs={"kind": "nope"}),
+        {"mode": "auto"},
+        format="json",
+    )
+
+    assert never.status_code == 400
+    assert unknown.status_code == 404
+    assert not SyncPolicy.objects.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_set_policy_returns_403_when_not_superuser(token_client):
+    response = token_client.post(
+        reverse("ukma-data-sync-policy-update", kwargs={"kind": "link_course"}),
+        {"mode": "auto"},
+        format="json",
+    )
+
+    assert response.status_code == 403

@@ -6,6 +6,7 @@ from .course_offering_speciality import CourseOfferingSpeciality
 from .course_offering_term import CourseOfferingTerm
 from .department import Department
 from .enrollment import Enrollment
+from .excluded_account import ExcludedAccount
 from .faculty import Faculty
 from .feed_event import FeedEvent
 from .feed_post import FeedPost
@@ -39,6 +40,9 @@ from .sync import (
     SyncRun,
     SyncRunStatus,
     SyncSource,
+    UkmaDataDecision,
+    UkmaDataDecisionAction,
+    UkmaDataDecisionOutcome,
 )
 
 __all__ = [
@@ -60,6 +64,9 @@ __all__ = [
     "SyncRun",
     "SyncRunStatus",
     "SyncSource",
+    "UkmaDataDecision",
+    "UkmaDataDecisionAction",
+    "UkmaDataDecisionOutcome",
     "Course",
     "Faculty",
     "Department",
@@ -83,4 +90,5 @@ __all__ = [
     "FeedEvent",
     "SignIn",
     "PlannedCourse",
+    "ExcludedAccount",
 ]

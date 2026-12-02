@@ -41,6 +41,9 @@ class SyncChangeListParams(SyncListParams):
     state: SyncChangeState | None = Field(
         default=None, description="Only changes in this state; omit for every state"
     )
+    approval: int | None = Field(
+        default=None, ge=1, description="Only changes this journal decision applied or rejected"
+    )
 
     @field_validator("kind")
     @classmethod
@@ -83,6 +86,10 @@ class SyncPendingParams(SyncChangeListParams):
     blanks: bool | None = Field(
         default=None, description="Change rows that blank a field (`true`) or blank none"
     )
+    quiet: bool | None = Field(
+        default=None,
+        description="Change rows that touch only fields no student sees (`true`), or the rest",
+    )
     year_from: int | None = Field(
         default=None, ge=2000, description="Semesters from this academic year (Осінь 2025 = 2025)"
     )
@@ -97,6 +104,15 @@ class SyncPendingParams(SyncChangeListParams):
 
 class SyncRunChangesPathParams(BaseModel):
     run_id: int = Field(ge=1, description="Identifier of the sync run")
+
+
+class SyncJournalParams(BaseModel):
+    limit: int = Field(default=20, ge=1, le=100, description="Entries per page, up to 100")
+    before: str | None = Field(
+        default=None,
+        max_length=120,
+        description="Opaque cursor from `next_before`; pass it unchanged",
+    )
 
 
 class SyncSummaryParams(BaseModel):

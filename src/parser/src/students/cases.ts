@@ -23,6 +23,10 @@ export const CasePerson = Schema.Struct({
 	}),
 	firstName: Schema.String,
 	lastName: Schema.String,
+	middleName: Schema.optionalKey(Schema.NullOr(Schema.String)).annotate({
+		description:
+			"The patronymic and any further given names, as САЗ lists them",
+	}),
 	programme: Schema.NullOr(Schema.String),
 	studyYear: Schema.NullOr(Schema.Int),
 	status: Schema.NullOr(Schema.Literals(["active", "inactive"])),
@@ -52,9 +56,15 @@ export type StudentCase = typeof StudentCase.Type;
 
 /** `Прізвище Ім'я По батькові`: the surname comes first (ADR-0013). */
 const namesOf = (fullName: string) => {
-	const [lastName = "", ...rest] = fullName.split(" ");
+	const [lastName = "", firstName = "", ...rest] = fullName
+		.split(" ")
+		.filter((part) => part !== "");
 
-	return { lastName, firstName: rest.slice(0, 1).join(" ") };
+	return {
+		lastName,
+		firstName,
+		middleName: rest.length === 0 ? null : rest.join(" "),
+	};
 };
 
 /** A person as their record's students page shows them; the student's stored
@@ -125,29 +135,34 @@ export const studentCase = Effect.fn("Students.studentCase")(function* (
 	};
 });
 
+/** Closes a `student_match` case as the same person inside the writers'
+ *  turn: `decideSamePerson` commits it, the CLI's dry run rehearses it. */
+export const closeSamePerson = Effect.fn("Students.closeSamePerson")(function* (
+	keyId: string | null,
+	id: string,
+) {
+	const store = yield* StudentCaseStore;
+	const audit = yield* Audit;
+	const found = yield* studentMatch(id);
+
+	if (!(yield* store.close(id))) {
+		return yield* new ReviewCaseRefused({ reason: "not_open" });
+	}
+
+	yield* audit.record({
+		action: "student_case_decided",
+		keyId,
+		targetId: id,
+		relatedId: found.studentId ?? undefined,
+	});
+});
+
 /** Staff confirm the safe answer: the record is the student it joined. The
- *  case closes; the record stays where it is. */
+ *  case closes; the record stays where it is. `keyId` is null from the CLI. */
 export const decideSamePerson = Effect.fn("Students.decideSamePerson")(
-	function* (keyId: string, id: string) {
-		const store = yield* StudentCaseStore;
+	function* (keyId: string | null, id: string) {
 		const changes = yield* ChangeLog;
-		const audit = yield* Audit;
 
-		return yield* changes.withTurn(
-			Effect.gen(function* () {
-				const found = yield* studentMatch(id);
-
-				if (!(yield* store.close(id))) {
-					return yield* new ReviewCaseRefused({ reason: "not_open" });
-				}
-
-				yield* audit.record({
-					action: "student_case_decided",
-					keyId,
-					targetId: id,
-					relatedId: found.studentId ?? undefined,
-				});
-			}),
-		);
+		return yield* changes.withTurn(closeSamePerson(keyId, id));
 	},
 );

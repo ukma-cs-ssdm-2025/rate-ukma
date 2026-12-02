@@ -1,10 +1,12 @@
 from collections.abc import Callable
 
 from django.http import HttpRequest, HttpResponse
-from django.urls import path
+from django.urls import path, register_converter
+from django.urls.converters import StringConverter
 
 from rateukma.ioc.decorators import once
 
+from ..application_schemas.ukma_data_params import UKMA_DATA_ID_PATTERN
 from ..views import (
     AnalyticsViewSet,
     CommentViewset,
@@ -19,6 +21,7 @@ from ..views import (
     RatingViewSet,
     RatingVoteViewSet,
     StudentStatisticsViewSet,
+    SyncActionsViewSet,
     SyncReviewViewSet,
     SyncViewSet,
     UkmaDataViewSet,
@@ -40,6 +43,13 @@ from .services import (
     ukma_data_service,
     vote_service,
 )
+
+
+class UkmaDataIdConverter(StringConverter):
+    regex = UKMA_DATA_ID_PATTERN
+
+
+register_converter(UkmaDataIdConverter, "ukma_data_id")
 
 
 @once
@@ -347,6 +357,43 @@ def ukma_data_review_cases_view():
 
 
 @once
+def ukma_data_records_view():
+    return UkmaDataViewSet.as_view({"get": "records"})
+
+
+@once
+def ukma_data_student_case_view():
+    return UkmaDataViewSet.as_view(
+        {"get": "student_case"},
+        ukma_data_service=ukma_data_service(),
+    )
+
+
+@once
+def ukma_data_review_case_decide_view():
+    return UkmaDataViewSet.as_view(
+        {"post": "decide_case"},
+        ukma_data_service=ukma_data_service(),
+    )
+
+
+@once
+def ukma_data_course_merge_view():
+    return UkmaDataViewSet.as_view(
+        {"post": "merge_course"},
+        ukma_data_service=ukma_data_service(),
+    )
+
+
+@once
+def ukma_data_course_unmerge_view():
+    return UkmaDataViewSet.as_view(
+        {"post": "unmerge_course"},
+        ukma_data_service=ukma_data_service(),
+    )
+
+
+@once
 def sync_runs_view():
     return SyncViewSet.as_view({"get": "runs"})
 
@@ -367,33 +414,33 @@ def sync_policies_view():
 
 
 @once
-def sync_policy_view():
-    return SyncViewSet.as_view({"put": "update_policy"})
-
-
-@once
 def sync_policy_changes_view():
     return SyncViewSet.as_view({"get": "policy_changes"})
 
 
 @once
-def sync_approve_view():
-    return SyncViewSet.as_view({"post": "approve"})
+def sync_preview_view():
+    return SyncActionsViewSet.as_view({"post": "preview"})
+
+
+@once
+def sync_apply_view():
+    return SyncActionsViewSet.as_view({"post": "apply"})
 
 
 @once
 def sync_reject_view():
-    return SyncViewSet.as_view({"post": "reject"})
+    return SyncActionsViewSet.as_view({"post": "reject"})
 
 
 @once
-def sync_answer_change_view():
-    return SyncViewSet.as_view({"post": "answer_change"})
+def sync_revert_view():
+    return SyncActionsViewSet.as_view({"post": "revert"})
 
 
 @once
-def sync_keep_apart_unrated_view():
-    return SyncViewSet.as_view({"post": "keep_apart_unrated"})
+def sync_journal_view():
+    return SyncActionsViewSet.as_view({"get": "journal"})
 
 
 @once
@@ -402,23 +449,23 @@ def sync_summary_view():
 
 
 @once
-def sync_preview_view():
-    return SyncReviewViewSet.as_view({"post": "preview"})
-
-
-@once
 def sync_questions_view():
     return SyncReviewViewSet.as_view({"get": "questions"})
 
 
 @once
-def sync_bulk_answers_view():
-    return SyncReviewViewSet.as_view({"post": "bulk_answers"})
+def sync_policy_update_view():
+    return SyncViewSet.as_view({"post": "set_policy"})
 
 
 @once
-def sync_approvals_active_view():
-    return SyncReviewViewSet.as_view({"get": "approvals_active"})
+def sync_question_answer_view():
+    return SyncReviewViewSet.as_view({"post": "answer"})
+
+
+@once
+def sync_questions_settle_view():
+    return SyncReviewViewSet.as_view({"post": "settle_unrated"})
 
 
 @once
@@ -635,6 +682,31 @@ def rest_urlpatterns() -> list:
             name="ukma-data-review-cases",
         ),
         path(
+            "ukma-data/records/",
+            ukma_data_records_view(),
+            name="ukma-data-records",
+        ),
+        path(
+            "ukma-data/review-cases/<ukma_data_id:case_id>/",
+            ukma_data_student_case_view(),
+            name="ukma-data-student-case",
+        ),
+        path(
+            "ukma-data/review-cases/<ukma_data_id:case_id>/decide/",
+            ukma_data_review_case_decide_view(),
+            name="ukma-data-review-case-decide",
+        ),
+        path(
+            "ukma-data/courses/<ukma_data_id:course_id>/merge/",
+            ukma_data_course_merge_view(),
+            name="ukma-data-course-merge",
+        ),
+        path(
+            "ukma-data/courses/<ukma_data_id:course_id>/unmerge/",
+            ukma_data_course_unmerge_view(),
+            name="ukma-data-course-unmerge",
+        ),
+        path(
             "ukma-data/sync/runs/",
             sync_runs_view(),
             name="ukma-data-sync-runs",
@@ -655,24 +727,19 @@ def rest_urlpatterns() -> list:
             name="ukma-data-sync-summary",
         ),
         path(
-            "ukma-data/sync/preview/",
-            sync_preview_view(),
-            name="ukma-data-sync-preview",
-        ),
-        path(
             "ukma-data/sync/questions/",
             sync_questions_view(),
             name="ukma-data-sync-questions",
         ),
         path(
-            "ukma-data/sync/questions/answers/",
-            sync_bulk_answers_view(),
-            name="ukma-data-sync-questions-answers",
+            "ukma-data/sync/questions/<int:change_id>/answer/",
+            sync_question_answer_view(),
+            name="ukma-data-sync-question-answer",
         ),
         path(
-            "ukma-data/sync/approvals/active/",
-            sync_approvals_active_view(),
-            name="ukma-data-sync-approvals-active",
+            "ukma-data/sync/questions/settle-unrated/",
+            sync_questions_settle_view(),
+            name="ukma-data-sync-questions-settle",
         ),
         path(
             "ukma-data/sync/runs/<str:run_id>/approvals/",
@@ -696,13 +763,18 @@ def rest_urlpatterns() -> list:
         ),
         path(
             "ukma-data/sync/policies/<str:kind>/",
-            sync_policy_view(),
-            name="ukma-data-sync-policy",
+            sync_policy_update_view(),
+            name="ukma-data-sync-policy-update",
         ),
         path(
-            "ukma-data/sync/approve/",
-            sync_approve_view(),
-            name="ukma-data-sync-approve",
+            "ukma-data/sync/preview/",
+            sync_preview_view(),
+            name="ukma-data-sync-preview",
+        ),
+        path(
+            "ukma-data/sync/apply/",
+            sync_apply_view(),
+            name="ukma-data-sync-apply",
         ),
         path(
             "ukma-data/sync/reject/",
@@ -710,14 +782,14 @@ def rest_urlpatterns() -> list:
             name="ukma-data-sync-reject",
         ),
         path(
-            "ukma-data/sync/changes/<int:change_id>/answer/",
-            sync_answer_change_view(),
-            name="ukma-data-sync-change-answer",
+            "ukma-data/sync/revert/",
+            sync_revert_view(),
+            name="ukma-data-sync-revert",
         ),
         path(
-            "ukma-data/sync/mapping/keep-apart-unrated/",
-            sync_keep_apart_unrated_view(),
-            name="ukma-data-sync-keep-apart-unrated",
+            "ukma-data/sync/journal/",
+            sync_journal_view(),
+            name="ukma-data-sync-journal",
         ),
     ]
 

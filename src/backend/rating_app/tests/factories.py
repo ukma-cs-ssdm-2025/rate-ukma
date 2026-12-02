@@ -19,6 +19,7 @@ from rating_app.models import (
     CourseOfferingTerm,
     Department,
     Enrollment,
+    ExcludedAccount,
     Faculty,
     FeedPost,
     Instructor,
@@ -28,6 +29,7 @@ from rating_app.models import (
     Rating,
     RatingVote,
     Semester,
+    SignIn,
     Speciality,
     Student,
     SyncApproval,
@@ -45,6 +47,9 @@ from rating_app.models import (
     SyncRun,
     SyncRunStatus,
     SyncSource,
+    UkmaDataDecision,
+    UkmaDataDecisionAction,
+    UkmaDataDecisionOutcome,
 )
 from rating_app.models.choices import (
     CourseStatus,
@@ -389,6 +394,18 @@ class CatalogMappingDecisionFactory(DjangoModelFactory):
     decided_by = factory.SubFactory(UserFactory)
 
 
+class UkmaDataDecisionFactory(DjangoModelFactory):
+    class Meta:
+        model = UkmaDataDecision
+
+    user = factory.SubFactory(UserFactory)
+    action = UkmaDataDecisionAction.DECIDE_CASE
+    target_id = factory.Sequence(lambda n: f"c-{n + 100}")
+    related_id = ""
+    outcome = UkmaDataDecisionOutcome.DONE
+    error = ""
+
+
 class SyncCursorFactory(DjangoModelFactory):
     class Meta:
         model = SyncCursor
@@ -396,3 +413,17 @@ class SyncCursorFactory(DjangoModelFactory):
     source = SyncSource.CATALOG
     list_name = factory.Sequence(lambda n: f"list_{n}")
     change_no = 0
+
+
+class ExcludedAccountFactory(DjangoModelFactory):
+    class Meta:
+        model = ExcludedAccount
+
+    user = factory.SubFactory(UserFactory)
+
+
+class SignInFactory(DjangoModelFactory):
+    class Meta:
+        model = SignIn
+
+    user = factory.SubFactory(UserFactory)

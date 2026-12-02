@@ -13,12 +13,14 @@ from enum import Enum
 from types import UnionType
 from typing import Any, Union, get_args, get_origin
 
+from django.core.validators import RegexValidator
 from rest_framework import serializers
 
 from pydantic import BaseModel
 
 from rating_app.application_schemas import ukma_data_api as ud
-from rating_app.application_schemas.ukma_data_params import UkmaDataStatus
+from rating_app.application_schemas.ukma_data_params import UKMA_DATA_ID_PATTERN, UkmaDataStatus
+from rating_app.models.sync import UkmaDataDecisionAction, UkmaDataDecisionOutcome
 
 _SERIALIZERS: dict[type[BaseModel], type[serializers.Serializer]] = {}
 
@@ -114,3 +116,49 @@ UkmaDataDepartmentPageSerializer = _serializer_for(ud.DepartmentPage)
 UkmaDataProgrammePageSerializer = _serializer_for(ud.ProgrammePage)
 UkmaDataOfferingPageSerializer = _serializer_for(ud.OfferingPage)
 UkmaDataReviewCasePageSerializer = _serializer_for(ud.ReviewCasePage)
+UkmaDataStudentCaseSerializer = _serializer_for(ud.StudentCase)
+
+
+class UkmaDataCourseMergeRequestSerializer(serializers.Serializer):
+    into = serializers.CharField(
+        max_length=64,
+        validators=[RegexValidator(f"^{UKMA_DATA_ID_PATTERN}$")],
+        help_text="UKMA Data course id the course merges into; both must share a level",
+    )
+
+
+class UkmaDataDecisionResponseSerializer(serializers.Serializer):
+    decision_id = serializers.IntegerField()
+    action = serializers.ChoiceField(choices=UkmaDataDecisionAction.choices)
+    outcome = serializers.ChoiceField(choices=UkmaDataDecisionOutcome.choices)
+    detail = serializers.CharField()
+
+
+class UkmaDataDecideForbiddenSerializer(serializers.Serializer):
+    code = serializers.CharField(help_text="Always `ukma_data_forbidden`")
+    detail = serializers.CharField()
+
+
+class UkmaDataRecordSerializer(serializers.Serializer):
+    """A UKMA Data id as the site knows it: a discipline or one of its semesters."""
+
+    id = serializers.CharField(read_only=True)
+    kind = serializers.ChoiceField(
+        choices=[("course", "Course"), ("offering", "Offering")],
+        read_only=True,
+        allow_null=True,
+    )
+    title = serializers.CharField(read_only=True, allow_null=True)
+    place = serializers.CharField(read_only=True, allow_null=True)
+    semester = serializers.CharField(read_only=True, allow_null=True)
+    ratings = serializers.IntegerField(read_only=True)
+    course_id = serializers.CharField(
+        read_only=True, allow_null=True, help_text="The discipline page on the site"
+    )
+    on_site = serializers.BooleanField(
+        read_only=True, help_text="False while only a proposed sync change names it"
+    )
+
+
+class UkmaDataRecordListSerializer(serializers.Serializer):
+    items = UkmaDataRecordSerializer(many=True, read_only=True)

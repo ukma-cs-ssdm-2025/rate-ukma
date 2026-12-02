@@ -35,6 +35,24 @@ Every sync from UKMA Data is one system of recorded runs, recorded changes and p
 
 Open for the owner: D1 keeping courses apart against spec rule 9; D3 bulk keep-apart for unrated questions; D4 never removing specialities; D5 deleting a course emptied by a merge; D8 which kinds go `auto`, and when; D11 a rejected change returning the next night; D13 auto leaving a catalog change on rated rows for a person (teacher link changes are not held back, as the teacher sync always wrote links on rated offerings); D14 real teacher names on staging.
 
+## Update 2026-11-22: Decisions Move to the Console
+
+The /data approval UI is replaced by a console command. A superuser, usually through a Claude session, decides changes with `manage.py catalog_sync` (`status`, `show`, `apply`, `reject`, `answer`, `policy`). It calls the same services the removed endpoints called, so locks, the 48-hour stale check and the never-`auto` kinds hold as before. Every write command is a dry run unless `--yes` is given, and `--by <username>` records the superuser the decision belongs to.
+
+/data becomes read-only: it shows what changed, what waits per group, what was applied by whom and when, the policies, and the count of open UKMA Data review cases. The write endpoints only that UI used are removed: policy update, approve, reject, change answer, keep-apart for unrated questions, preview, bulk question answers and the active-approval lookup. The preview tokens of item 4 are no longer issued; the console's dry run takes their place. Runbook: [catalog-sync-console.md](../../runbooks/catalog-sync-console.md).
+
+Why: the approval screens took most of the sync's UI code and still needed a person to read every change, while a dry run in the console prints the same list, old → new, in one step that Claude can read back and explain.
+
+## Update 2026-11-23: One Decision Service, Revert and a Journal
+
+Decisions come back to /data, but through one service rather than the removed endpoints. `rating_app.sync.decisions` is the only entry for writes (`preview`, `apply`, `reject`, `revert`), and `rating_app.sync.journal.entries` is the only entry for history. The console and the new superuser API call them; an import test fails when a view or `management/commands/catalog_sync.py` imports `sync.apply` or `sync.revert` directly, so the two surfaces cannot drift.
+
+- **Preview and apply.** A preview runs the same apply code in a rolled-back transaction and issues the existing `SyncPreview` token. Apply sends the token back; a selection whose size, run or user changed is refused as `selection_changed` («Список змінився. Перегляньте ще раз.»). A `client_key` retry returns the first result instead of «немає змін».
+- **Timing margin.** The biggest group is all four link kinds, about 29 460 changes. A dry run applying them took 16.1 s on a local copy of the staging database (after #954; before it, course links failed). Staging ran the failing dry run about 1.8 times slower than local, which puts a full link apply on staging at about 29 s. nginx gives `/api/` 60 s and cuts the connection without stopping gunicorn, so a request must finish well under it. The UI applies at most 5 000 changes per request (lowest change ids first) and reports the rest; the console keeps no cap. An apply passed a deadline checks the clock between handler batches: past 40 s it raises, rolls the whole transaction back and refuses as `deadline_exceeded`. With a deadline it also sets `SET LOCAL statement_timeout = '30s'`, so one slow statement cannot outlive the request.
+- **Revert.** A revert is a new `SyncApproval` with action `revert` and a `reverts` foreign key to the original; its changes keep their original `approval` foreign key, so history still counts them under the decision that applied them, and move to the new state `reverted`. It always starts as a dry run listing every blocker in Ukrainian, is all-or-nothing, and takes the same source advisory lock as apply. It writes only the keys each change wrote, from `before`. Revertible: `link_*`, `relink_course`, `change_*`, `move_offering`. Not reverted: `new_*` («Лише вручну: нові записи вже можуть мати оцінки»), `merge_courses` and `place_offering` («Лише вручну, з резервної копії бази»); `removed_*` wrote nothing, so there is nothing to undo. Blockers are: the record no longer holds what the apply wrote (the same comparison as `is_stale`, departments by id); a later, not-reverted applied decision touched the same record or has a change requiring one here; the kind is currently `auto`, so the nightly job would apply it again; and a `move_offering` that merged study plans away, whose count the move handler records in the approval's counts. A reverted relink or move also supersedes its live mapping answer, or the builder would propose it again.
+- **Auto applies leave the request.** A human approve no longer runs `apply_by_policy`; auto kinds apply only in the nightly `build_catalog_proposals`, so a click does not inherit the auto path's time.
+- **Journal.** `journal.entries(limit, before)` merges approvals (apply, reject, revert; by a person or by the nightly job), policy changes and mapping answers, newest first, each with who, when, counts, outcome and whether it can be reverted with the reason. `catalog_sync log` and the /data «Журнал» read it.
+
 ## Consequences
 
 - ✅ No change reaches Rate UKMA without a person until a superuser sets its kind to `auto`, and every policy change is audited.
@@ -57,3 +75,30 @@ Open for the owner: D1 keeping courses apart against spec rule 9; D3 bulk keep-a
 4. **Read only rows above the saved change number.** Rejected: with changes applied separately, moving the number after a partial apply loses the rest, and not moving it is a full read anyway.
 5. **Take UKMA Data's course groups as they are.** Rejected: 11 rated courses would merge, some of them different courses.
 6. **Decide mapping questions in UKMA Data's review cases.** Rejected for now: UKMA Data opened no `course_match` case, and a merge there merges for every reader; keeping two courses apart is Rate UKMA's choice.
+
+## Update 2026-11-23: UKMA Data Decisions from /data
+
+UKMA Data's review cases and course merges change data every reader of UKMA Data sees. Rate UKMA proxies them for superusers and lets the key's scopes decide where the buttons work.
+
+- **One key.** The decision calls (`POST /v1/review-cases/{id}/decide`, `POST /v1/courses/{id}/merge`, `POST /v1/courses/{id}/unmerge`) use the same `UKMA_DATA_API_KEY` as the lists. A second, decide-only key was considered and dropped: live's key already holds `review:decide`, so a separate key would add a secret without narrowing what a leaked live key can do. Staging's key has only `review:read`, and it must never get `review:decide`.
+- **The scope guard.** The /data buttons are enabled when the status endpoint's `scopes` include `review:decide`. Every decision endpoint reads the key's scopes (`GET /v1/key`) before calling UKMA Data; without `review:decide` the answer is 403 `ukma_data_forbidden` with «Тут лише перегляд: рішення змінюють спільні дані САЗ». So live has working buttons and staging does not. Superuser-only permission stays on the view as before. A case or course id goes into UKMA Data's URL path, so the routes and `into` accept only `[A-Za-z0-9_-]{1,64}` and answer 404 or 400 before any call; UKMA Data's ids (`rev_…`, `crs_…`) fit.
+- **UKMA Data's answers.** 204 is done. 404 is «UKMA Data не знає такої справи або курсу»; 409 is a refusal with a Ukrainian detail per reason (`same_course`, `course_merged`, `target_merged`, `level_mismatch`, `not_merged`, `not_student_match`, `not_open`); an unavailable service keeps the 502 answer the read endpoints use, also when it fails while the key's scopes are read. There is no parser dry run and no Rate UKMA preview, so the confirm names the case or both courses instead.
+- **`UkmaDataDecision` is Rate UKMA's audit.** UKMA Data's own log keeps only the key id, so Rate UKMA writes who (user), what (action, target id, related id), how it ended (done, refused, failed) and the reason or error for every attempt that reached the service. The row is written before the call, as `failed` with `no_answer`, and settled after it, so a decision UKMA Data took is never left without who sent it. `journal.entries` merges these rows into «Журнал» and `catalog_sync log` as «Рішення в UKMA Data» — «об'єднано», «роз'єднано» or «та сама людина» — refused and failed ones included with their error. A merge is undone by an unmerge, which is another decision, not a silent row edit.
+
+## Update 2026-11-24: Review by Step, in Words
+
+The owner found the group screens hard to read: raw payloads, САЗ code lists, and a dry run of up to 5 000 changes on every open. /data now reviews by what a student would notice.
+
+- **Steps.** «Чекають рішення» shows the summary's steps in apply order: exact links, links to check, new records, changes without ratings, changes with ratings, questions, removed. Each opens a table of its changes.
+- **Words, not payloads.** Each change carries `view` (`rating_app.sync.view`): its title, department, semester and only the fields a student sees, old and new, with terms and exam types in Ukrainian. Ids, САЗ codes and JSON stay out of the row.
+- **Narrow selections.** `preview`, `apply` and `reject` take `rated`, `match`, `changed_field` and `exclude_ids` with `group`, resolved by the same `selection.filter_ids` as the console; `pending` returns `changed_fields` counts for the field filter.
+- **Dry run on demand.** Opening a step lists rows from `pending`; the dry run runs only when the person presses «Застосувати».
+
+## Update 2026-11-28: Questions and Rules on /data, Parts of One Apply
+
+The console stays, but the last console-only decisions move to /data too, through the same `rating_app.sync.decisions`.
+
+- **Questions.** The «Питання» step answers each mapping question (`questions/{change_id}/answer/`), keeps every unrated question apart in one action (`questions/settle-unrated/`) and applies the answered ones with the usual preview and apply. The console's `catalog_sync answer` does the same.
+- **Rules.** «Правила» switches a kind between `auto` and `needs_approval` (`policies/{kind}/`) and lists who changed what, from the same `SyncPolicyChange` audit as the console.
+- **One apply, several parts.** The UI sends at most 5 000 changes per request, so a large apply is several approvals. The first request sends a fresh `batch_key` UUID and every following part repeats it; `SyncApproval.batch_key` stores it and the journal returns it, so «Журнал» shows one row for one action. Approvals from before this update have no key and show one row each; grouping by time was rejected because two people applying the same group minutes apart would merge.
+- **Typed counts.** An approval's `counts` is a typed object in the API (`SyncApprovalCountsSerializer`, extended for journal entries), not a free dictionary, so the webapp reads named fields from the generated client.

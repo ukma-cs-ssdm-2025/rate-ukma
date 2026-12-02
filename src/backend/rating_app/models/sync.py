@@ -31,6 +31,7 @@ class SyncChangeState(models.TextChoices):
     APPLIED = "applied", "Applied"
     REJECTED = "rejected", "Rejected"
     SUPERSEDED = "superseded", "Superseded"
+    REVERTED = "reverted", "Reverted"
 
 
 class SyncChangeStateReason(models.TextChoices):
@@ -49,6 +50,7 @@ class SyncPolicyMode(models.TextChoices):
 class SyncApprovalAction(models.TextChoices):
     APPLY = "apply", "Apply"
     REJECT = "reject", "Reject"
+    REVERT = "revert", "Revert"
     PREVIEW = "preview", "Preview"
 
 
@@ -72,6 +74,18 @@ class MappingAnswer(models.TextChoices):
     MOVE = "move", "Move"
     PLACE = "place", "Place"
     RELINK = "relink", "Relink"
+
+
+class UkmaDataDecisionAction(models.TextChoices):
+    DECIDE_CASE = "decide_case", "Decide case"
+    MERGE_COURSE = "merge_course", "Merge course"
+    UNMERGE_COURSE = "unmerge_course", "Unmerge course"
+
+
+class UkmaDataDecisionOutcome(models.TextChoices):
+    DONE = "done", "Done"
+    REFUSED = "refused", "Refused"
+    FAILED = "failed", "Failed"
 
 
 class SyncRun(models.Model):
@@ -198,6 +212,7 @@ class SyncApproval(models.Model):
     run_id: int | None
     user_id: int | None
     policy_change_id: int | None
+    reverts_id: int | None
 
     run = models.ForeignKey(
         SyncRun, on_delete=models.SET_NULL, null=True, blank=True, related_name="approvals"
@@ -219,6 +234,9 @@ class SyncApproval(models.Model):
     outcome = models.CharField(max_length=16, choices=SyncApprovalOutcome.choices)
     counts = models.JSONField(default=dict)
     client_key = models.UUIDField(null=True, blank=True, unique=True)
+    # Every part of one «Застосувати всі» carries the same key, so the journal
+    # shows them as one action without guessing from time and counts.
+    batch_key = models.UUIDField(null=True, blank=True, db_index=True)
     error = models.TextField(blank=True, default="")
     policy_change = models.ForeignKey(
         SyncPolicyChange,
@@ -226,6 +244,13 @@ class SyncApproval(models.Model):
         null=True,
         blank=True,
         related_name="approvals",
+    )
+    reverts = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reverted_by",
     )
 
     def __str__(self) -> str:
@@ -245,6 +270,7 @@ class SyncPreview(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sync_previews"
     )
     count = models.PositiveIntegerField()
+    selection_sha = models.CharField(max_length=64, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self) -> str:
@@ -313,6 +339,31 @@ class CatalogMappingDecision(models.Model):
 
     def __str__(self) -> str:
         return f"Catalog mapping decision {self.pk} ({self.kind}: {self.answer})"
+
+
+class UkmaDataDecision(models.Model):
+    """Rate UKMA's side of a decision made in UKMA Data: who, what and how it ended.
+
+    UKMA Data's audit keeps only the key id, so the person and the error live here.
+    """
+
+    id: int
+    user_id: int
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="ukma_data_decisions",
+    )
+    action = models.CharField(max_length=16, choices=UkmaDataDecisionAction.choices)
+    target_id = models.CharField(max_length=64)
+    related_id = models.CharField(max_length=64, blank=True, default="")
+    outcome = models.CharField(max_length=16, choices=UkmaDataDecisionOutcome.choices)
+    error = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"UKMA Data decision {self.pk} ({self.action}: {self.outcome})"
 
 
 class SyncCursor(models.Model):

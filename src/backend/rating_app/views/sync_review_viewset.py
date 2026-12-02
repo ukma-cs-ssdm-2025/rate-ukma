@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import csv
 import io
-import uuid
 from typing import Any, cast
 
 from django.http import HttpResponse
@@ -25,27 +24,24 @@ from rating_app.application_schemas.sync import (
 from rating_app.ioc_container.common import pydantic_to_openapi_request_mapper
 from rating_app.models.sync import (
     SyncApproval,
-    SyncApprovalOutcome,
     SyncChange,
+    SyncChangeGroup,
     SyncChangeState,
     SyncRun,
 )
 from rating_app.serializers.sync_review import (
-    SyncActiveApprovalSerializer,
     SyncApprovalListResponseSerializer,
-    SyncBulkAnswerRequestSerializer,
-    SyncPreviewRequestSerializer,
-    SyncPreviewResponseSerializer,
-    SyncQuestionBulkAnswerResponseSerializer,
+    SyncQuestionAnswerRequestSerializer,
+    SyncQuestionAnswerResponseSerializer,
     SyncQuestionListResponseSerializer,
+    SyncQuestionSettleResponseSerializer,
     SyncSummarySerializer,
 )
-from rating_app.sync import answers, questions, review, selection
+from rating_app.sync import answers, console, questions, review
 from rating_app.views.responses import (
-    R_SYNC_ACTIVE_APPROVAL,
     R_SYNC_APPROVALS,
-    R_SYNC_PREVIEW,
-    R_SYNC_QUESTION_ANSWERS,
+    R_SYNC_QUESTION_ANSWER,
+    R_SYNC_QUESTION_SETTLE,
     R_SYNC_QUESTIONS,
     R_SYNC_SUMMARY,
 )
@@ -72,49 +68,6 @@ class SyncReviewViewSet(SyncViewSetBase):
         params = self._query(request, SyncSummaryParams)
         run = self._request_run(params.source, params.run)
         payload = SyncSummarySerializer(review.summary_payload(run))
-        return Response(payload.data, status=status.HTTP_200_OK)
-
-    @extend_schema(
-        summary="Preview a sync selection",
-        description="Resolve a filter or a list of changes, dry-run the same apply in a "
-        "rolled-back transaction and return a token that binds the confirm to this exact "
-        "set. Superusers only.",
-        request=SyncPreviewRequestSerializer,
-        responses=R_SYNC_PREVIEW,
-        operation_id="ukma_data_sync_preview",
-    )
-    def preview(self, request: Request) -> Response:
-        serializer = SyncPreviewRequestSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        data = cast(dict[str, Any], serializer.validated_data)
-        run = self._request_run(data["source"], data.get("run"))
-        selection_data = cast(dict[str, Any], data["selection"])
-        ids = self._selection_ids(selection_data, run, data["source"])
-        excluded = selection.selection_excluded(selection_data)
-        token = selection.token_for(run.pk, ids, excluded)
-        outcome = self._dry_run(run, ids, request.user, excluded)
-        if isinstance(outcome, Response):
-            return outcome
-        selection.record_preview(token, run, request.user, len(ids))
-        logger.info(
-            "sync_preview_created",
-            run_id=run.pk,
-            token=token,
-            count=len(ids),
-            user_id=request.user.pk,
-        )
-        payload = SyncPreviewResponseSerializer(
-            {
-                "token": token,
-                "count": len(ids),
-                "counts": outcome.counts,
-                "superseded_reasons": outcome.reasons,
-                "ratings_moved": outcome.ratings,
-                "plans_moved": outcome.plans,
-                "field_counts": outcome.fields,
-                "run_age_hours": self._age_hours(run),
-            }
-        )
         return Response(payload.data, status=status.HTTP_200_OK)
 
     @extend_schema(
@@ -146,75 +99,63 @@ class SyncReviewViewSet(SyncViewSetBase):
         return Response(payload.data, status=status.HTTP_200_OK)
 
     @extend_schema(
-        summary="Answer mapping questions in bulk",
-        description="Apply the same validation as the single answer endpoint to every id "
-        "and return how many were answered. `into` may be `suggested` for merges and "
-        "placements. Superusers only.",
-        request=SyncBulkAnswerRequestSerializer,
-        responses=R_SYNC_QUESTION_ANSWERS,
-        operation_id="ukma_data_sync_questions_answer_bulk",
+        summary="Answer a mapping question",
+        description="Record the staff answer to one waiting question: `keep_apart` or "
+        "`merge` with `into` for a merge, `keep` or `move`, `keep` or `relink`, or `place` "
+        "with `into`. A later answer replaces an earlier one. Keeping apart or keeping "
+        "closes the question; a merge, move, relink or place waits for an apply of the "
+        "questions. 404 for a change that is not a waiting question. Superusers only.",
+        request=SyncQuestionAnswerRequestSerializer,
+        responses=R_SYNC_QUESTION_ANSWER,
+        operation_id="ukma_data_sync_question_answer",
     )
-    def bulk_answers(self, request: Request) -> Response:
-        serializer = SyncBulkAnswerRequestSerializer(data=request.data)
+    def answer(self, request: Request, change_id: int) -> Response:
+        serializer = SyncQuestionAnswerRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        data = cast(dict[str, Any], serializer.validated_data)
-        ids = cast(list[int], data["change_ids"])
-        into = data.get("into") or None
-        if into is not None and into != "suggested":
-            try:
-                uuid.UUID(into)
-            except (ValueError, TypeError) as exc:
-                raise ValidationError({"into": ["Некоректний курс"]}) from exc
-        target = None if into in (None, "suggested") else into
-        changes = {change.pk: change for change in SyncChange.objects.filter(pk__in=set(ids))}
-        suggested = (
-            questions.suggestions({change.run_id for change in changes.values()})
-            if into == "suggested"
-            else {}
-        )
-        answered = failed = 0
-        for change_id in dict.fromkeys(ids):
-            change = changes.get(change_id)
-            if change is None or change.kind not in answers.MAPPING_KINDS:
-                failed += 1
-                continue
-            course = target if target is not None else suggested.get(change_id)
-            if into == "suggested" and course is None:
-                failed += 1
-                continue
-            try:
-                answers.answer_change(change, data["answer"], request.user, into=course)
-            except answers.MappingAnswerError:
-                failed += 1
-                continue
-            answered += 1
+        body = cast(dict[str, Any], serializer.validated_data)
+        change = SyncChange.objects.filter(
+            pk=change_id, group=SyncChangeGroup.MAPPING, state=SyncChangeState.PROPOSED
+        ).first()
+        if change is None:
+            raise NotFound("Питання не знайдено")
+        choice = str(body["answer"])
+        into = body.get("into")
+        try:
+            decision = answers.answer_change(
+                change, choice, request.user, into=None if into is None else str(into)
+            )
+        except answers.MappingAnswerError as exc:
+            raise ValidationError({"answer": [str(exc)]}) from exc
         logger.info(
-            "sync_questions_answered",
-            change_ids=ids,
-            answer=data["answer"],
-            answered=answered,
-            failed=failed,
+            "sync_change_answered",
+            change_id=change.pk,
+            kind=change.kind,
+            answer=decision.answer,
+            decision_id=decision.pk,
             user_id=request.user.pk,
         )
-        payload = SyncQuestionBulkAnswerResponseSerializer({"answered": answered, "failed": failed})
+        payload = SyncQuestionAnswerResponseSerializer(
+            {"detail": _answer_detail(choice), "decision_id": decision.pk}
+        )
         return Response(payload.data, status=status.HTTP_200_OK)
 
     @extend_schema(
-        summary="Read the running approval",
-        description="The newest `started` approval of any source, or null. The page banner "
-        "reads it to disable apply buttons. Superusers only.",
-        responses=R_SYNC_ACTIVE_APPROVAL,
-        operation_id="ukma_data_sync_approvals_active",
+        summary="Keep apart every unrated question",
+        description="Answer each waiting question of the current catalog run that touches "
+        "no ratings and has no live answer: a merge gets `keep_apart`, a move or relink "
+        "gets `keep`. Placements stay. Superusers only.",
+        request=None,
+        responses=R_SYNC_QUESTION_SETTLE,
+        operation_id="ukma_data_sync_questions_settle_unrated",
     )
-    def approvals_active(self, request: Request) -> Response:
-        approval = (
-            SyncApproval.objects.filter(outcome=SyncApprovalOutcome.STARTED)
-            .select_related("user")
-            .order_by("-created_at", "-id")
-            .first()
-        )
-        payload = SyncActiveApprovalSerializer(
-            {"item": None if approval is None else self._approval_detail(approval)}
+    def settle_unrated(self, request: Request) -> Response:
+        count = answers.keep_apart_unrated(request.user)
+        logger.info("sync_questions_settled", count=count, user_id=request.user.pk)
+        payload = SyncQuestionSettleResponseSerializer(
+            {
+                "detail": f"Закрито {console.questions_word(count)} без оцінок.",
+                "count": count,
+            }
         )
         return Response(payload.data, status=status.HTTP_200_OK)
 
@@ -323,3 +264,17 @@ def _csv_cell(value: Any) -> Any:
     if isinstance(value, str) and value.startswith(_FORMULA_PREFIXES):
         return "'" + value
     return value
+
+
+ANSWER_DETAIL = {
+    "keep_apart": "Записано: лишити окремо. Питання закрито.",
+    "keep": "Записано: залишити як є. Питання закрито.",
+    "merge": "Записано: об'єднати. Оцінки перейдуть, коли ви застосуєте відповіді.",
+    "move": "Записано: перенести. Семестр перейде, коли ви застосуєте відповіді.",
+    "relink": "Записано: переприв'язати. Зміниться, коли ви застосуєте відповіді.",
+    "place": "Записано: прикріпити. Семестр з'явиться, коли ви застосуєте відповіді.",
+}
+
+
+def _answer_detail(answer: str) -> str:
+    return ANSWER_DETAIL.get(answer, "Відповідь записано.")

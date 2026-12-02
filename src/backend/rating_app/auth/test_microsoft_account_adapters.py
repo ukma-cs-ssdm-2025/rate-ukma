@@ -94,17 +94,15 @@ def test_pre_social_login_connects_existing_user(
 
     with (
         patch("rating_app.auth.microsoft_account_adapters.user_email", return_value=email),
-        patch("rating_app.auth.microsoft_account_adapters.get_user_model") as mock_get_user_model,
+        patch("rating_app.auth.microsoft_account_adapters._find_user_by_email") as mock_find_user,
         patch(
             "rating_app.auth.microsoft_account_adapters.DefaultSocialAccountAdapter.pre_social_login",
             autospec=True,
         ) as mock_super,
     ):
         mock_super.return_value = "super-result"
-        user_model = MagicMock()
         existing_user = MagicMock()
-        user_model.objects.get.return_value = existing_user
-        mock_get_user_model.return_value = user_model
+        mock_find_user.return_value = existing_user
 
         # Act
         result = adapter.pre_social_login(http_request, social_login)
@@ -131,21 +129,13 @@ def test_pre_social_login_handles_new_user_registration(
 
     with (
         patch("rating_app.auth.microsoft_account_adapters.user_email", return_value=email),
-        patch("rating_app.auth.microsoft_account_adapters.get_user_model") as mock_get_user_model,
+        patch("rating_app.auth.microsoft_account_adapters._find_user_by_email", return_value=None),
         patch(
             "rating_app.auth.microsoft_account_adapters.DefaultSocialAccountAdapter.pre_social_login",
             autospec=True,
         ) as mock_super,
     ):
         mock_super.return_value = "super-result"
-        user_model = MagicMock()
-
-        class DoesNotExistError(Exception):
-            pass
-
-        user_model.DoesNotExist = DoesNotExistError
-        user_model.objects.get.side_effect = DoesNotExistError
-        mock_get_user_model.return_value = user_model
 
         # Act
         result = adapter.pre_social_login(http_request, social_login)

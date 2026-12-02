@@ -15,6 +15,7 @@ hold teacher names and emails and Sentry sends PII.
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
@@ -22,12 +23,15 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from functools import partial
+from time import monotonic
+from typing import Literal
 
 from django.contrib.auth.models import User
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
 import structlog
+from structlog.contextvars import get_contextvars
 
 from rateukma.caching import instances as caching
 from rateukma.caching.cache_manager import SESSION_KEY_MARKER
@@ -47,6 +51,7 @@ from rating_app.models import (
     SyncChangeStateReason,
     SyncCursor,
     SyncPolicyMode,
+    SyncPreview,
     SyncRun,
     SyncRunStatus,
     SyncSource,
@@ -67,6 +72,7 @@ from rating_app.sync.handlers import (
     HandlerReport,
     handler_for,
 )
+from rating_app.sync.json_values import as_dict
 from rating_app.sync.kinds import KIND_BY_NAME, KIND_LISTS, NEVER_AUTO_KINDS
 from rating_app.sync.payloads import NewCoursePayload
 from rating_app.sync.policies import mode_for
@@ -94,8 +100,19 @@ _FACULTY_OR_DEPARTMENT_KINDS = frozenset(
 _IDENTITY_KINDS = frozenset({"new_course", "change_course"})
 
 
+SyncInputErrorCode = Literal[
+    "no_change_ids", "unknown_change_ids", "several_runs", "unknown_token", "client_key_conflict"
+]
+
+
 class SyncApplyInputError(ValueError):
-    """The selection is empty or spans several runs."""
+    """The selection is empty, spans several runs, or reuses another key."""
+
+    code: SyncInputErrorCode
+
+    def __init__(self, code: SyncInputErrorCode) -> None:
+        super().__init__(code)
+        self.code = code
 
 
 @dataclass
@@ -137,6 +154,20 @@ class _UnitChangedError(Exception):
     """A member stopped being proposed between the unit's read and its write."""
 
 
+class _DeadlineExceededError(Exception):
+    """The apply ran past its own deadline; the whole transaction rolls back."""
+
+
+@dataclass
+class _Deadline:
+    seconds: float
+    started: float
+
+    def check(self) -> None:
+        if monotonic() - self.started > self.seconds:
+            raise _DeadlineExceededError
+
+
 class _ApplyFailedError(Exception):
     def __init__(self, change: SyncChange, original: Exception) -> None:
         super().__init__(change.pk, type(original).__name__)
@@ -146,13 +177,17 @@ class _ApplyFailedError(Exception):
 
 def approve(
     change_ids: Iterable[int],
-    user: User,
+    user: User | None,
     *,
     confirm_old_run: bool = False,
     client_key: uuid.UUID | None = None,
+    batch_key: uuid.UUID | None = None,
     group: str = "",
     kind: str = "",
     excluded: Iterable[int] = (),
+    max_changes: int | None = None,
+    deadline_seconds: float | None = None,
+    preview: SyncPreview | None = None,
 ) -> SyncApproval:
     """Apply the selected proposed changes, each expanded to its whole unit.
 
@@ -162,26 +197,53 @@ def approve(
     An ``excluded`` change never applies: a unit that holds one, or whose
     requirements name one, stays proposed and waits on it.
 
+    ``max_changes`` caps the selection to its lowest change ids; the approval's
+    counts say how many stayed for the next request, and the parts of one action
+    share a ``batch_key``. ``deadline_seconds`` stops
+    the apply between handler batches and rolls the whole write back.
+
     The approval row is written ``started`` before anything else. A run over
     :data:`APPROVAL_MAX_AGE` old is refused as ``run_too_old`` unless
-    ``confirm_old_run`` says a person saw its age.
+    ``confirm_old_run`` says a person saw its age. A ``preview`` token whose
+    selection no longer matches is refused as ``selection_changed``.
     """
     sweep_interrupted_approvals()
     ids = _selection_ids(change_ids)
     run = _selection_run(ids)
     try:
         approval = _start_approval(
-            run, ids, user=user, action=SyncApprovalAction.APPLY, client_key=client_key
+            run,
+            ids,
+            user=user,
+            action=SyncApprovalAction.APPLY,
+            client_key=client_key,
+            batch_key=batch_key,
         )
     except IntegrityError:
         # A second request with the same client key lost the race to the first.
-        existing = SyncApproval.objects.filter(client_key=client_key).first()
-        if client_key is None or existing is None:
+        if client_key is None:
             raise
+        existing = SyncApproval.objects.filter(
+            client_key=client_key, user=user, action=SyncApprovalAction.APPLY
+        ).first()
+        if existing is None:
+            raise SyncApplyInputError("client_key_conflict") from None
         return existing
     with _source_lock(run.source) as held:
         if not held:
             return _refuse(approval, "lock_held")
+        if preview is not None and (
+            preview.count != len(ids)
+            or preview.selection_sha != selection_sha(ids, excluded)
+            or preview.run_id != run.pk
+            or user is None
+            or preview.user_id != user.pk
+        ):
+            return _refuse(approval, "selection_changed")
+        remaining = 0
+        if max_changes is not None and len(ids) > max_changes:
+            remaining = len(ids) - max_changes
+            ids = sorted(ids)[:max_changes]
         # The selection can change under us before the lock, so read it again.
         changes = _load_selection(ids)
         if not _is_current(run):
@@ -193,7 +255,7 @@ def approve(
         if not confirm_old_run and _run_age(run) > APPROVAL_MAX_AGE:
             return _refuse(approval, "run_too_old")
         _set_approval_changes(
-            approval, _unit_members(units + held) or changes, group=group, kind=kind
+            approval, _with_selection(changes, units + held), group=group, kind=kind
         )
         for unit in held:
             _record_waiting(unit.changes, unit.waiting_on)
@@ -202,19 +264,43 @@ def approve(
                 change_ids=[member.pk for member in unit.changes],
                 waiting_on=unit.waiting_on,
             )
-        result = _run_apply(approval, run, units, held=len(_unit_members(held)))
-        if result.outcome == SyncApprovalOutcome.APPLIED:
-            # A change auto-policy depended on may have just applied.
-            apply_by_policy(run, lock_held=True)
-    return result
+        return _run_apply(
+            approval,
+            run,
+            units,
+            held=len(_unit_members(held)),
+            remaining=remaining,
+            deadline_seconds=deadline_seconds,
+        )
 
 
-def reject(change_ids: Iterable[int], user: User) -> SyncApproval:
-    """Reject the selected units; their dependents become ``dependency_rejected``."""
+def reject(
+    change_ids: Iterable[int], user: User, *, client_key: uuid.UUID | None = None
+) -> SyncApproval:
+    """Reject the selected units; their dependents become ``dependency_rejected``.
+
+    A second request with the same ``client_key`` returns the first approval.
+    """
     sweep_interrupted_approvals()
     ids = _selection_ids(change_ids)
     run = _selection_run(ids)
-    approval = _start_approval(run, ids, user=user, action=SyncApprovalAction.REJECT)
+    try:
+        approval = _start_approval(
+            run,
+            ids,
+            user=user,
+            action=SyncApprovalAction.REJECT,
+            client_key=client_key,
+        )
+    except IntegrityError:
+        if client_key is None:
+            raise
+        existing = SyncApproval.objects.filter(
+            client_key=client_key, user=user, action=SyncApprovalAction.REJECT
+        ).first()
+        if existing is None:
+            raise SyncApplyInputError("client_key_conflict") from None
+        return existing
     with _source_lock(run.source) as held:
         if not held:
             return _refuse(approval, "lock_held")
@@ -227,7 +313,7 @@ def reject(change_ids: Iterable[int], user: User) -> SyncApproval:
             return _refuse(approval, "no_proposed_changes")
 
         members = _unit_members(units)
-        _set_approval_changes(approval, members or changes)
+        _set_approval_changes(approval, _with_selection(changes, units))
         now = timezone.now()
         with transaction.atomic():
             rejected = SyncChange.objects.filter(
@@ -323,41 +409,35 @@ def apply_by_policy(run: SyncRun, *, lock_held: bool = False) -> SyncApproval | 
 
 
 def _run_apply(
-    approval: SyncApproval, run: SyncRun, units: list[_Unit], *, held: int = 0
+    approval: SyncApproval,
+    run: SyncRun,
+    units: list[_Unit],
+    *,
+    held: int = 0,
+    remaining: int = 0,
+    deadline_seconds: float | None = None,
 ) -> SyncApproval:
-    applied = 0
-    waiting = held
-    catalog_applied: list[SyncChange] = []
+    deadline = (
+        None if deadline_seconds is None else _Deadline(deadline_seconds, started=monotonic())
+    )
     try:
-        with transaction.atomic():  # a stale link and the rest of its unit retire together
-            stale = _supersede_stale(units)
-            superseded = stale.superseded
-            if stale.dead_requirements:
-                superseded += _supersede_dependents(run.source, stale.dead_requirements)
-                _refresh_states(units)
-        with transaction.atomic():
-            catalog = _apply_catalog(units, approval)
-            catalog_applied = catalog.applied
-            applied += len(catalog.applied)
-            waiting += catalog.waiting
-            superseded += catalog.superseded
-            for unit in _ordered(_unit_teacher_units(units)):
-                outcome, members = _apply_unit(
-                    unit, approval, blocked=unit.key in stale.blocked_units
-                )
-                if outcome == "applied":
-                    applied += len(members)
-                elif outcome == "waiting":
-                    waiting += len(members)
-            approval.outcome = SyncApprovalOutcome.APPLIED
-            counts: dict[str, object] = {
-                "applied": applied,
-                "superseded": superseded,
-                "waiting": waiting,
-            }
-            counts.update(catalog.counts)
-            approval.counts = counts
-            approval.save(update_fields=["outcome", "counts"])
+        if deadline is None:
+            catalog_applied = _write_apply(approval, run, units, held=held, remaining=remaining)
+        else:
+            with transaction.atomic():
+                try:
+                    catalog_applied = _write_apply(
+                        approval, run, units, held=held, remaining=remaining, deadline=deadline
+                    )
+                except _DeadlineExceededError:
+                    transaction.set_rollback(True)
+                    raise
+    except _DeadlineExceededError:
+        _refuse(
+            approval,
+            "deadline_exceeded",
+            counts={"deadline_seconds": deadline_seconds},
+        )
     except _ApplyFailedError as failure:
         _fail_approval(approval, run, failure.change, failure.original)
     except Exception as exc:  # the pre-pass or a handler failed; sanitize it
@@ -368,7 +448,70 @@ def _run_apply(
     return approval
 
 
-def _apply_catalog(units: list[_Unit], approval: SyncApproval) -> _CatalogPass:
+def _write_apply(
+    approval: SyncApproval,
+    run: SyncRun,
+    units: list[_Unit],
+    *,
+    held: int = 0,
+    remaining: int = 0,
+    deadline: _Deadline | None = None,
+) -> list[SyncChange]:
+    if deadline is not None:
+        _set_statement_timeout()
+    applied = 0
+    waiting = held
+    catalog_applied: list[SyncChange] = []
+    with transaction.atomic():  # a stale link and the rest of its unit retire together
+        stale = _supersede_stale(units)
+        superseded = stale.superseded
+        if stale.dead_requirements:
+            superseded += _supersede_dependents(run.source, stale.dead_requirements)
+            _refresh_states(units)
+    with transaction.atomic():
+        catalog = _apply_catalog(units, approval, deadline=deadline)
+        catalog_applied = catalog.applied
+        applied += len(catalog.applied)
+        waiting += catalog.waiting
+        superseded += catalog.superseded
+        for unit in _ordered(_unit_teacher_units(units)):
+            _check(deadline)
+            outcome, members = _apply_unit(unit, approval, blocked=unit.key in stale.blocked_units)
+            if outcome == "applied":
+                applied += len(members)
+            elif outcome == "waiting":
+                waiting += len(members)
+        _check(deadline)
+        approval.outcome = SyncApprovalOutcome.APPLIED
+        counts: dict[str, object] = {
+            "applied": applied,
+            "superseded": superseded,
+            "waiting": waiting,
+        }
+        if remaining:
+            counts["remaining"] = remaining
+        counts.update(catalog.counts)
+        approval.counts = counts
+        approval.save(update_fields=["outcome", "counts"])
+    return catalog_applied
+
+
+def _check(deadline: _Deadline | None) -> None:
+    if deadline is not None:
+        deadline.check()
+
+
+def _set_statement_timeout() -> None:
+    """Cap a single statement so a slow one cannot run past the request's budget."""
+    if connection.vendor != "postgresql" or not connection.in_atomic_block:
+        return
+    with connection.cursor() as cursor:
+        cursor.execute("SET LOCAL statement_timeout = '30s'")
+
+
+def _apply_catalog(
+    units: list[_Unit], approval: SyncApproval, *, deadline: _Deadline | None = None
+) -> _CatalogPass:
     """Write the selection's catalog changes in batches, one kind at a time.
 
     Kinds run in the registry's order, so a ``new_department`` finds its faculty
@@ -384,6 +527,7 @@ def _apply_catalog(units: list[_Unit], approval: SyncApproval) -> _CatalogPass:
 
     result = _CatalogPass()
     for kind in sorted(by_kind, key=_kind_order):
+        _check(deadline)
         batch = sorted(by_kind[kind], key=lambda change: change.pk)
         handler = handler_for(kind)
         if handler is None:
@@ -529,6 +673,10 @@ def _clear_cache(run_id: int) -> None:
         logger.error("sync_catalog_cache_clear_failed", run_id=run_id, error=type(exc).__name__)
 
 
+def clear_cache_on_commit(run_id: int) -> None:
+    transaction.on_commit(partial(_clear_cache, run_id))
+
+
 def _after_catalog_apply(run: SyncRun, applied_kinds: set[str]) -> None:
     """Clear the cache except sessions and save the cursors of the lists the
     applied kinds came from (D2).
@@ -537,7 +685,7 @@ def _after_catalog_apply(run: SyncRun, applied_kinds: set[str]) -> None:
     ``removed_*`` acknowledgement writes nothing and saves nothing, and neither
     does an approval that applied no change.
     """
-    transaction.on_commit(partial(_clear_cache, run.pk))
+    clear_cache_on_commit(run.pk)
     lists = sorted({name for kind in applied_kinds for name in KIND_LISTS.get(kind, ())})
     if not lists:
         return
@@ -834,7 +982,7 @@ def _saz_code_taken(code: object) -> bool:
 
 def _move_target_lost(change: SyncChange, snapshot: RateUkmaSnapshot | None) -> bool:
     """A move applies only while its destination still carries the expected id."""
-    after = change.after if isinstance(change.after, dict) else {}
+    after = as_dict(change.after)
     target_id = after.get("to_course_id")
     expected = after.get("ukma_course_id")
     if not isinstance(target_id, str) or not isinstance(expected, str):
@@ -1200,10 +1348,20 @@ def _record_waiting(members: list[SyncChange], change_ids: list[int]) -> None:
     ).update(waiting_on=change_ids)
 
 
+def selection_sha(change_ids: Iterable[int], excluded: Iterable[int] = ()) -> str:
+    """Binds a preview to its selection and to the changes it left out: the same
+    ids with other exclusions hold other units."""
+    ids = ",".join(str(change_id) for change_id in sorted(set(change_ids)))
+    left_out = sorted(set(excluded))
+    if left_out:
+        ids += "|" + ",".join(str(change_id) for change_id in left_out)
+    return hashlib.sha256(ids.encode()).hexdigest()
+
+
 def _selection_ids(change_ids: Iterable[int]) -> list[int]:
     ids = list(dict.fromkeys(change_ids))
     if not ids:
-        raise SyncApplyInputError("no change ids")
+        raise SyncApplyInputError("no_change_ids")
     return ids
 
 
@@ -1211,18 +1369,18 @@ def _selection_run(ids: list[int]) -> SyncRun:
     """Read only the selection's run, before the source lock is taken."""
     run_ids = set(SyncChange.objects.filter(pk__in=ids).values_list("run_id", flat=True))
     if not run_ids:
-        raise SyncApplyInputError("unknown change ids")
+        raise SyncApplyInputError("unknown_change_ids")
     if len(run_ids) != 1:
-        raise SyncApplyInputError("changes from several runs")
+        raise SyncApplyInputError("several_runs")
     return SyncRun.objects.get(pk=run_ids.pop())
 
 
 def _load_selection(ids: list[int]) -> list[SyncChange]:
     changes = list(SyncChange.objects.filter(pk__in=ids).select_related("run").order_by("pk"))
     if not changes:
-        raise SyncApplyInputError("unknown change ids")
+        raise SyncApplyInputError("unknown_change_ids")
     if len({change.run_id for change in changes}) != 1:
-        raise SyncApplyInputError("changes from several runs")
+        raise SyncApplyInputError("several_runs")
     return changes
 
 
@@ -1234,6 +1392,7 @@ def _start_approval(
     action: str,
     scope: str = SyncApprovalScope.CHANGE,
     client_key: uuid.UUID | None = None,
+    batch_key: uuid.UUID | None = None,
 ) -> SyncApproval:
     with transaction.atomic():
         return SyncApproval.objects.create(
@@ -1244,8 +1403,17 @@ def _start_approval(
             change_ids=change_ids,
             user=user,
             client_key=client_key,
+            batch_key=batch_key,
             outcome=SyncApprovalOutcome.STARTED,
         )
+
+
+def _with_selection(changes: list[SyncChange], units: list[_Unit]) -> list[SyncChange]:
+    """The loaded selection plus every unit member it pulls in."""
+    by_id = {change.pk: change for change in changes}
+    for member in _unit_members(units):
+        by_id.setdefault(member.pk, member)
+    return [by_id[pk] for pk in sorted(by_id)]
 
 
 def _set_approval_changes(
@@ -1265,10 +1433,16 @@ def _set_approval_changes(
     approval.save(update_fields=["change_ids", "group", "kind"])
 
 
-def _refuse(approval: SyncApproval, reason: str) -> SyncApproval:
+def _refuse(
+    approval: SyncApproval, reason: str, *, counts: dict[str, object] | None = None
+) -> SyncApproval:
     approval.outcome = SyncApprovalOutcome.REFUSED
     approval.error = reason
-    approval.save(update_fields=["outcome", "error"])
+    fields = ["outcome", "error"]
+    if counts is not None:
+        approval.counts = counts
+        fields.append("counts")
+    approval.save(update_fields=fields)
     logger.info(
         "sync_approval_refused",
         approval_id=approval.pk,
@@ -1290,7 +1464,9 @@ def _fail_approval(
     approval.outcome = SyncApprovalOutcome.FAILED
     approval.error = reason
     approval.save(update_fields=["outcome", "error"])
-    logger.error(
+    # A dry run rolls the failure back; a warning keeps it out of Sentry's issues.
+    dry_run = bool(get_contextvars().get("dry_run"))
+    (logger.warning if dry_run else logger.error)(
         "sync_apply_failed",
         approval_id=approval.pk,
         run_id=run.pk,

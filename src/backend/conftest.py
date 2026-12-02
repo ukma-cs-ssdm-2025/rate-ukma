@@ -1,3 +1,6 @@
+from contextlib import contextmanager
+
+from django.conf import settings
 from rest_framework.test import APIClient
 
 import pytest
@@ -34,6 +37,18 @@ register(factories.SyncApprovalFactory)
 register(factories.SyncPreviewFactory)
 register(factories.CatalogMappingDecisionFactory)
 register(factories.SyncCursorFactory)
+register(factories.UkmaDataDecisionFactory)
+register(factories.ExcludedAccountFactory)
+register(factories.SignInFactory)
+
+
+def pytest_collection_modifyitems(config, items):
+    if settings.DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
+        return
+    skip = pytest.mark.skip(reason="needs Postgres: --ds=rateukma.settings.testing_postgres")
+    for item in items:
+        if item.get_closest_marker("postgres"):
+            item.add_marker(skip)
 
 
 @pytest.fixture
@@ -104,3 +119,16 @@ def mock_cache_manager(monkeypatch):
     yield cache
 
     cache.clear()
+
+
+@contextmanager
+def _lock_free(_key: int):
+    yield True
+
+
+@pytest.fixture
+def free_sync_lock(monkeypatch):
+    """The tests run on SQLite, which has no advisory locks."""
+    from rating_app.sync import apply
+
+    monkeypatch.setattr(apply, "advisory_lock", _lock_free)

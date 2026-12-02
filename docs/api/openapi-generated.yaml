@@ -2992,6 +2992,233 @@ paths:
                     detail: You do not have permission to perform this action
                     status: 403
           description: Forbidden
+  /api/v1/ukma-data/courses/{course_id}/merge/:
+    post:
+      operationId: ukma_data_course_merge
+      description: Merge a course into another of the same level; UKMA Data keeps
+        the decision. Needs the server's UKMA Data key with `review:decide`, otherwise
+        403 `ukma_data_forbidden`. Superusers only.
+      summary: Merge a UKMA Data course
+      parameters:
+      - in: path
+        name: course_id
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+        required: true
+      tags:
+      - ukma-data
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UkmaDataCourseMergeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UkmaDataCourseMergeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UkmaDataCourseMergeRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UkmaDataDecisionResponse'
+          description: Decision written to UKMA Data
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                Unauthorized:
+                  value:
+                    detail: Authentication credentials were not provided
+                    status: 401
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UkmaDataDecideForbidden'
+              examples:
+                UKMADataDecisionsDisabled:
+                  value:
+                    detail: 'Тут лише перегляд: рішення змінюють спільні дані САЗ'
+                    code: ukma_data_forbidden
+                    status: 403
+                  summary: UKMA Data decisions disabled
+          description: Read-only
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                UKMADataDoesNotKnowTheCaseOrCourse:
+                  value:
+                    detail: UKMA Data не знає такої справи або дисципліни
+                    code: ukma_data_not_found
+                    status: 404
+                  summary: UKMA Data does not know the case or course
+          description: Unknown case or course
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                UKMADataRefusedTheDecision:
+                  value:
+                    detail: 'Дисципліни різного рівня: об''єднати можна лише однакові.'
+                    code: ukma_data_refused
+                    status: 409
+                  summary: UKMA Data refused the decision
+          description: UKMA Data refused the decision
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                UKMADataUnavailable:
+                  value:
+                    detail: UKMA Data did not answer in time.
+                    status: 502
+                  summary: UKMA Data unavailable
+          description: UKMA Data is down or failed
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                UKMADataNotConfigured:
+                  value:
+                    detail: 'UKMA Data is not configured: set UKMA_DATA_URL and UKMA_DATA_API_KEY.'
+                    status: 503
+                  summary: UKMA Data not configured
+          description: UKMA Data is not configured
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                ValidationError:
+                  value:
+                    detail: Validation failed
+                    status: 400
+                    fields:
+                      difficulty:
+                      - Must be between 1 and 5.
+                  summary: Validation error
+          description: Bad request
+  /api/v1/ukma-data/courses/{course_id}/unmerge/:
+    post:
+      operationId: ukma_data_course_unmerge
+      description: Unmerge a course that UKMA Data merged. Needs the server's UKMA
+        Data key with `review:decide`, otherwise 403 `ukma_data_forbidden`. Superusers
+        only.
+      summary: Undo a UKMA Data course merge
+      parameters:
+      - in: path
+        name: course_id
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+        required: true
+      tags:
+      - ukma-data
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UkmaDataDecisionResponse'
+          description: Decision written to UKMA Data
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                Unauthorized:
+                  value:
+                    detail: Authentication credentials were not provided
+                    status: 401
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UkmaDataDecideForbidden'
+              examples:
+                UKMADataDecisionsDisabled:
+                  value:
+                    detail: 'Тут лише перегляд: рішення змінюють спільні дані САЗ'
+                    code: ukma_data_forbidden
+                    status: 403
+                  summary: UKMA Data decisions disabled
+          description: Read-only
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                UKMADataDoesNotKnowTheCaseOrCourse:
+                  value:
+                    detail: UKMA Data не знає такої справи або дисципліни
+                    code: ukma_data_not_found
+                    status: 404
+                  summary: UKMA Data does not know the case or course
+          description: Unknown case or course
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                UKMADataRefusedTheDecision:
+                  value:
+                    detail: 'Дисципліни різного рівня: об''єднати можна лише однакові.'
+                    code: ukma_data_refused
+                    status: 409
+                  summary: UKMA Data refused the decision
+          description: UKMA Data refused the decision
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                UKMADataUnavailable:
+                  value:
+                    detail: UKMA Data did not answer in time.
+                    status: 502
+                  summary: UKMA Data unavailable
+          description: UKMA Data is down or failed
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                UKMADataNotConfigured:
+                  value:
+                    detail: 'UKMA Data is not configured: set UKMA_DATA_URL and UKMA_DATA_API_KEY.'
+                    status: 503
+                  summary: UKMA Data not configured
+          description: UKMA Data is not configured
   /api/v1/ukma-data/departments/:
     get:
       operationId: ukma_data_departments_list
@@ -3368,6 +3595,71 @@ paths:
                     status: 503
                   summary: UKMA Data not configured
           description: UKMA Data is not configured
+  /api/v1/ukma-data/records/:
+    get:
+      operationId: ukma_data_records_list
+      description: 'Each UKMA Data course or offering id as the site knows it: the
+        discipline, its department, the semester and its ratings, so a review case
+        shows names. An id the site does not have yet is named from a proposed sync
+        change; one neither knows comes back unnamed. Read from the site only, UKMA
+        Data is not called. Superusers only.'
+      summary: Name UKMA Data ids
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: string
+        description: Comma-separated UKMA Data course or offering ids, up to 200
+        required: true
+      tags:
+      - ukma-data
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UkmaDataRecordList'
+          description: OK
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                ValidationError:
+                  value:
+                    detail: Validation failed
+                    status: 400
+                    fields:
+                      difficulty:
+                      - Must be between 1 and 5.
+                  summary: Validation error
+          description: Bad request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                Unauthorized:
+                  value:
+                    detail: Authentication credentials were not provided
+                    status: 401
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                Forbidden:
+                  value:
+                    detail: You do not have permission to perform this action
+                    status: 403
+          description: Forbidden
   /api/v1/ukma-data/review-cases/:
     get:
       operationId: ukma_data_review_cases_list
@@ -3482,6 +3774,194 @@ paths:
                     status: 503
                   summary: UKMA Data not configured
           description: UKMA Data is not configured
+  /api/v1/ukma-data/review-cases/{case_id}/:
+    get:
+      operationId: ukma_data_student_case_retrieve
+      description: 'The `student_match` case with the record that opened it and each
+        matching student: names, programme, study year and status, so staff can tell
+        whether they are one person. Read live from UKMA Data and not stored. 404
+        for an unknown case or a case of another kind. Superusers only.'
+      summary: Read a UKMA Data student case
+      parameters:
+      - in: path
+        name: case_id
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+        required: true
+      tags:
+      - ukma-data
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UkmaDataStudentCase'
+          description: OK
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                Unauthorized:
+                  value:
+                    detail: Authentication credentials were not provided
+                    status: 401
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                UKMADataKeyRefused:
+                  value:
+                    detail: Ключ UKMA Data цього сервера не має доступу до цього розділу
+                    code: ukma_data_forbidden
+                    status: 403
+                  summary: UKMA Data key refused
+          description: Forbidden
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                UKMADataUnavailable:
+                  value:
+                    detail: UKMA Data did not answer in time.
+                    status: 502
+                  summary: UKMA Data unavailable
+          description: UKMA Data is down or failed
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                UKMADataNotConfigured:
+                  value:
+                    detail: 'UKMA Data is not configured: set UKMA_DATA_URL and UKMA_DATA_API_KEY.'
+                    status: 503
+                  summary: UKMA Data not configured
+          description: UKMA Data is not configured
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                UKMADataDoesNotKnowTheCaseOrCourse:
+                  value:
+                    detail: UKMA Data не знає такої справи або дисципліни
+                    code: ukma_data_not_found
+                    status: 404
+                  summary: UKMA Data does not know the case or course
+          description: Unknown case, or not a student case
+  /api/v1/ukma-data/review-cases/{case_id}/decide/:
+    post:
+      operationId: ukma_data_review_case_decide
+      description: Close an open `student_match` case as the same person. Needs the
+        server's UKMA Data key with `review:decide`; without it the answer is 403
+        `ukma_data_forbidden` before UKMA Data is called. Superusers only.
+      summary: Decide a UKMA Data review case
+      parameters:
+      - in: path
+        name: case_id
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+        required: true
+      tags:
+      - ukma-data
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UkmaDataDecisionResponse'
+          description: Decision written to UKMA Data
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                Unauthorized:
+                  value:
+                    detail: Authentication credentials were not provided
+                    status: 401
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UkmaDataDecideForbidden'
+              examples:
+                UKMADataDecisionsDisabled:
+                  value:
+                    detail: 'Тут лише перегляд: рішення змінюють спільні дані САЗ'
+                    code: ukma_data_forbidden
+                    status: 403
+                  summary: UKMA Data decisions disabled
+          description: Read-only
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                UKMADataDoesNotKnowTheCaseOrCourse:
+                  value:
+                    detail: UKMA Data не знає такої справи або дисципліни
+                    code: ukma_data_not_found
+                    status: 404
+                  summary: UKMA Data does not know the case or course
+          description: Unknown case or course
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                UKMADataRefusedTheDecision:
+                  value:
+                    detail: 'Дисципліни різного рівня: об''єднати можна лише однакові.'
+                    code: ukma_data_refused
+                    status: 409
+                  summary: UKMA Data refused the decision
+          description: UKMA Data refused the decision
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                UKMADataUnavailable:
+                  value:
+                    detail: UKMA Data did not answer in time.
+                    status: 502
+                  summary: UKMA Data unavailable
+          description: UKMA Data is down or failed
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                UKMADataNotConfigured:
+                  value:
+                    detail: 'UKMA Data is not configured: set UKMA_DATA_URL and UKMA_DATA_API_KEY.'
+                    status: 503
+                  summary: UKMA Data not configured
+          description: UKMA Data is not configured
   /api/v1/ukma-data/status/:
     get:
       operationId: ukma_data_status_retrieve
@@ -3549,84 +4029,37 @@ paths:
                     status: 503
                   summary: UKMA Data not configured
           description: UKMA Data is not configured
-  /api/v1/ukma-data/sync/approvals/active/:
-    get:
-      operationId: ukma_data_sync_approvals_active
-      description: The newest `started` approval of any source, or null. The page
-        banner reads it to disable apply buttons. Superusers only.
-      summary: Read the running approval
-      tags:
-      - ukma-data
-      security:
-      - cookieAuth: []
-      - tokenAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SyncActiveApproval'
-          description: OK
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-              examples:
-                ValidationError:
-                  value:
-                    detail: Validation failed
-                    status: 400
-                    fields:
-                      difficulty:
-                      - Must be between 1 and 5.
-                  summary: Validation error
-          description: Bad request
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-              examples:
-                Unauthorized:
-                  value:
-                    detail: Authentication credentials were not provided
-                    status: 401
-          description: Unauthorized
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-              examples:
-                Forbidden:
-                  value:
-                    detail: You do not have permission to perform this action
-                    status: 403
-          description: Forbidden
-  /api/v1/ukma-data/sync/approve/:
+  /api/v1/ukma-data/sync/apply/:
     post:
-      operationId: ukma_data_sync_approve
-      description: Apply the selected proposed changes, expanded to their whole unit.
-        Select by up to 200 `change_ids`, or by a `selection.filter` confirmed with
-        the `token` from `preview/`; the filter is resolved again and a changed set
-        answers 409 `selection_changed`. Send a `client_key` so a retry returns the
-        first approval instead of applying twice. `dry_run` previews the same apply
-        and rolls it back; a run over 48 h old needs `confirm_stale`. Superusers only.
-      summary: Approve sync changes
+      operationId: ukma_data_sync_apply
+      description: 'Apply at most 5 000 changes of the previewed selection, lowest
+        change numbers first, in one transaction. The 40 s budget starts once the
+        selection is read and is checked between batches and before the decision is
+        saved; past it no change is written, the refused decision is kept for the
+        Журнал, and the answer is 422 `deadline_exceeded`. One SQL statement may run
+        at most 30 s; a statement cut there answers 500 `failed`, and a batch started
+        near the end can finish after 40 s. The `token` from `preview` binds the selected
+        change ids: if that id set changed, the answer is 409 `selection_changed`.
+        A change in the set that another decision took since the preview is not applied
+        and is counted as skipped, so `counts` can differ from the preview. A retry
+        with the same `client_key` never applies twice: it returns the first decision
+        with its own status (200 when it applied, the same refusal when it was refused)
+        or 409 `in_progress` while it still runs. Each new attempt needs a new `client_key`.
+        Superusers only.'
+      summary: Apply a previewed sync selection
       tags:
       - ukma-data
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SyncApproveRequest'
+              $ref: '#/components/schemas/SyncApplyRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/SyncApproveRequest'
+              $ref: '#/components/schemas/SyncApplyRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/SyncApproveRequest'
+              $ref: '#/components/schemas/SyncApplyRequest'
         required: true
       security:
       - cookieAuth: []
@@ -3636,92 +4069,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SyncApproval'
-          description: Approved, rejected or previewed
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-              examples:
-                ValidationError:
-                  value:
-                    detail: Validation failed
-                    status: 400
-                    fields:
-                      difficulty:
-                      - Must be between 1 and 5.
-                  summary: Validation error
-          description: Bad request
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-              examples:
-                Unauthorized:
-                  value:
-                    detail: Authentication credentials were not provided
-                    status: 401
-          description: Unauthorized
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-              examples:
-                Forbidden:
-                  value:
-                    detail: You do not have permission to perform this action
-                    status: 403
-          description: Forbidden
-        '409':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Sync running or the run is too old
-        '500':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: The apply failed
-  /api/v1/ukma-data/sync/changes/{change_id}/answer/:
-    post:
-      operationId: ukma_data_sync_change_answer
-      description: Write a staff answer to a mapping change with the premise the builder
-        recorded and the live rating count. Mapping kinds only. Superusers only.
-      summary: Answer a mapping question
-      parameters:
-      - in: path
-        name: change_id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - ukma-data
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SyncAnswerRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/SyncAnswerRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/SyncAnswerRequest'
-        required: true
-      security:
-      - cookieAuth: []
-      - tokenAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SyncAnswerResponse'
+                $ref: '#/components/schemas/SyncDecisionResponse'
           description: OK
         '400':
           content:
@@ -3772,13 +4120,42 @@ paths:
                     status: 404
                   summary: Not found
           description: Not found
-  /api/v1/ukma-data/sync/mapping/keep-apart-unrated/:
-    post:
-      operationId: ukma_data_sync_mapping_keep_apart_unrated
-      description: Write `keep_apart` or `keep` for every unanswered mapping question
-        of the current catalog run with no ratings on any side. Returns how many it
-        answered. Superusers only.
-      summary: Keep every unrated mapping question apart
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncRefusal'
+          description: 'Refused: nothing written'
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncRefusal'
+          description: Nothing to apply or preview, or past the deadline
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncRefusal'
+          description: Apply failed
+  /api/v1/ukma-data/sync/journal/:
+    get:
+      operationId: ukma_data_sync_journal
+      description: 'Every apply, reject, revert, policy change and mapping answer,
+        newest first, with whether an apply can be reverted. Page with `before`: pass
+        the previous response''s `next_before` unchanged. Superusers only.'
+      summary: Read the sync journal
+      parameters:
+      - in: query
+        name: before
+        schema:
+          type: string
+        description: Opaque cursor from `next_before`; pass it unchanged
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Entries per page, up to 100
       tags:
       - ukma-data
       security:
@@ -3789,7 +4166,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SyncBulkAnswerResponse'
+                $ref: '#/components/schemas/SyncJournalResponse'
           description: OK
         '400':
           content:
@@ -3838,6 +4215,11 @@ paths:
         waiting change before the group and kind filters. Superusers only.'
       summary: List the changes waiting for approval
       parameters:
+      - in: query
+        name: approval
+        schema:
+          type: integer
+        description: Only changes this journal decision applied or rejected
       - in: query
         name: blanks
         schema:
@@ -3900,6 +4282,12 @@ paths:
           type: string
         description: Match a title or a САЗ code
       - in: query
+        name: quiet
+        schema:
+          type: boolean
+        description: Change rows that touch only fields no student sees (`true`),
+          or the rest
+      - in: query
         name: rated
         schema:
           type: boolean
@@ -3935,6 +4323,7 @@ paths:
           - applied
           - proposed
           - rejected
+          - reverted
           - superseded
         description: State to list; `proposed` by default
       - in: query
@@ -4061,11 +4450,13 @@ paths:
                     status: 403
           description: Forbidden
   /api/v1/ukma-data/sync/policies/{kind}/:
-    put:
+    post:
       operationId: ukma_data_sync_policy_update
-      description: Set a kind to `auto` or `needs_approval` and write the audit row.
-        Mapping kinds and kinds that move ratings cannot be `auto`. Superusers only.
-      summary: Set one sync kind's policy
+      description: Switch one kind between `auto` (the nightly job applies it) and
+        `needs_approval`. The change and who made it go to the journal. A kind that
+        is never automatic refuses `auto` with 400. 404 for an unknown kind. Superusers
+        only.
+      summary: Set a kind's sync policy
       parameters:
       - in: path
         name: kind
@@ -4078,13 +4469,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SyncPolicyUpdate'
+              $ref: '#/components/schemas/SyncPolicyUpdateRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/SyncPolicyUpdate'
+              $ref: '#/components/schemas/SyncPolicyUpdateRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/SyncPolicyUpdate'
+              $ref: '#/components/schemas/SyncPolicyUpdateRequest'
         required: true
       security:
       - cookieAuth: []
@@ -4214,9 +4605,11 @@ paths:
   /api/v1/ukma-data/sync/preview/:
     post:
       operationId: ukma_data_sync_preview
-      description: Resolve a filter or a list of changes, dry-run the same apply in
-        a rolled-back transaction and return a token that binds the confirm to this
-        exact set. Superusers only.
+      description: Dry-run the apply of a run's group (optionally one kind) or of
+        explicit `change_ids` and roll it back. Returns a token that binds «Застосувати»
+        to this exact set, what would apply per kind, what stays and why, how many
+        changes the 5 000 cap leaves for the next request, and the run's data age.
+        Superusers only.
       summary: Preview a sync selection
       tags:
       - ukma-data
@@ -4231,7 +4624,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/SyncPreviewRequest'
-        required: true
       security:
       - cookieAuth: []
       - tokenAuth: []
@@ -4279,6 +4671,36 @@ paths:
                     detail: You do not have permission to perform this action
                     status: 403
           description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                NotFound:
+                  value:
+                    detail: Not found
+                    status: 404
+                  summary: Not found
+          description: Not found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncRefusal'
+          description: 'Refused: nothing written'
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncRefusal'
+          description: Nothing to apply or preview, or past the deadline
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncRefusal'
+          description: Apply failed
   /api/v1/ukma-data/sync/questions/:
     get:
       operationId: ukma_data_sync_questions_list
@@ -4389,26 +4811,35 @@ paths:
                     status: 404
                   summary: Not found
           description: Not found
-  /api/v1/ukma-data/sync/questions/answers/:
+  /api/v1/ukma-data/sync/questions/{change_id}/answer/:
     post:
-      operationId: ukma_data_sync_questions_answer_bulk
-      description: Apply the same validation as the single answer endpoint to every
-        id and return how many were answered. `into` may be `suggested` for merges
-        and placements. Superusers only.
-      summary: Answer mapping questions in bulk
+      operationId: ukma_data_sync_question_answer
+      description: 'Record the staff answer to one waiting question: `keep_apart`
+        or `merge` with `into` for a merge, `keep` or `move`, `keep` or `relink`,
+        or `place` with `into`. A later answer replaces an earlier one. Keeping apart
+        or keeping closes the question; a merge, move, relink or place waits for an
+        apply of the questions. 404 for a change that is not a waiting question. Superusers
+        only.'
+      summary: Answer a mapping question
+      parameters:
+      - in: path
+        name: change_id
+        schema:
+          type: integer
+        required: true
       tags:
       - ukma-data
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SyncBulkAnswerRequest'
+              $ref: '#/components/schemas/SyncQuestionAnswerRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/SyncBulkAnswerRequest'
+              $ref: '#/components/schemas/SyncQuestionAnswerRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/SyncBulkAnswerRequest'
+              $ref: '#/components/schemas/SyncQuestionAnswerRequest'
         required: true
       security:
       - cookieAuth: []
@@ -4418,7 +4849,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SyncQuestionBulkAnswerResponse'
+                $ref: '#/components/schemas/SyncQuestionAnswerResponse'
           description: OK
         '400':
           content:
@@ -4457,15 +4888,69 @@ paths:
                     detail: You do not have permission to perform this action
                     status: 403
           description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                NotFound:
+                  value:
+                    detail: Not found
+                    status: 404
+                  summary: Not found
+          description: Not found
+  /api/v1/ukma-data/sync/questions/settle-unrated/:
+    post:
+      operationId: ukma_data_sync_questions_settle_unrated
+      description: 'Answer each waiting question of the current catalog run that touches
+        no ratings and has no live answer: a merge gets `keep_apart`, a move or relink
+        gets `keep`. Placements stay. Superusers only.'
+      summary: Keep apart every unrated question
+      tags:
+      - ukma-data
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncQuestionSettleResponse'
+          description: OK
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                Unauthorized:
+                  value:
+                    detail: Authentication credentials were not provided
+                    status: 401
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                Forbidden:
+                  value:
+                    detail: You do not have permission to perform this action
+                    status: 403
+          description: Forbidden
   /api/v1/ukma-data/sync/reject/:
     post:
       operationId: ukma_data_sync_reject
-      description: Mark the selected proposed changes rejected and supersede the changes
-        waiting on them. Select by `change_ids`, or by a `selection` confirmed with
-        the `token` from `preview/`; a changed set answers 409 `selection_changed`.
-        A rejected change comes back with the next run if САЗ still differs. Superusers
-        only.
-      summary: Reject sync changes
+      description: Mark the selected proposed changes of one run rejected and supersede
+        the changes waiting on them; nothing on the site changes. A rejected change
+        comes back after the next read if САЗ still differs. A retry with the same
+        `client_key` returns the first decision with its own status (200 when it rejected,
+        the same refusal when it was refused) or 409 `in_progress` while it still
+        runs. Each new attempt needs a new `client_key`. Superusers only.
+      summary: Reject a sync selection
       tags:
       - ukma-data
       requestBody:
@@ -4479,6 +4964,7 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/SyncRejectRequest'
+        required: true
       security:
       - cookieAuth: []
       - tokenAuth: []
@@ -4487,8 +4973,8 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SyncApproval'
-          description: Approved, rejected or previewed
+                $ref: '#/components/schemas/SyncDecisionResponse'
+          description: OK
         '400':
           content:
             application/json:
@@ -4526,18 +5012,123 @@ paths:
                     detail: You do not have permission to perform this action
                     status: 403
           description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                NotFound:
+                  value:
+                    detail: Not found
+                    status: 404
+                  summary: Not found
+          description: Not found
         '409':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Sync running or the run is too old
+                $ref: '#/components/schemas/SyncRefusal'
+          description: 'Refused: nothing written'
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncRefusal'
+          description: Nothing to apply or preview, or past the deadline
         '500':
           content:
             application/json:
               schema:
+                $ref: '#/components/schemas/SyncRefusal'
+          description: Apply failed
+  /api/v1/ukma-data/sync/revert/:
+    post:
+      operationId: ukma_data_sync_revert
+      description: Write an applied decision's `before` values back, or list every
+        blocker of the dry run (the default). A dry run answers 200 with `changes`
+        or `blockers`; a write with a blocker answers 409. Reverting writes a new
+        decision. Superusers only.
+      summary: Revert an applied decision
+      tags:
+      - ukma-data
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncRevertRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SyncRevertRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SyncRevertRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncRevertResponse'
+          description: Revert result
+        '400':
+          content:
+            application/json:
+              schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
-          description: The apply failed
+              examples:
+                ValidationError:
+                  value:
+                    detail: Validation failed
+                    status: 400
+                    fields:
+                      difficulty:
+                      - Must be between 1 and 5.
+                  summary: Validation error
+          description: Bad request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                Unauthorized:
+                  value:
+                    detail: Authentication credentials were not provided
+                    status: 401
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                Forbidden:
+                  value:
+                    detail: You do not have permission to perform this action
+                    status: 403
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncRevertResponse'
+          description: Unknown decision
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncRevertResponse'
+          description: 'Refused: nothing written'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncRevertResponse'
+          description: Revert failed
   /api/v1/ukma-data/sync/runs/:
     get:
       operationId: ukma_data_sync_runs_list
@@ -4704,6 +5295,11 @@ paths:
       summary: List one sync run's changes
       parameters:
       - in: query
+        name: approval
+        schema:
+          type: integer
+        description: Only changes this journal decision applied or rejected
+      - in: query
         name: group
         schema:
           type: string
@@ -4745,6 +5341,7 @@ paths:
           - applied
           - proposed
           - rejected
+          - reverted
           - superseded
         description: Only changes in this state; omit for every state
       tags:
@@ -5017,16 +5614,6 @@ components:
         * `BRAND` - Brand
         * `INFO` - Info
         * `WARNING` - Warning
-    ActionEnum:
-      enum:
-      - apply
-      - reject
-      - preview
-      type: string
-      description: |-
-        * `apply` - Apply
-        * `reject` - Reject
-        * `preview` - Preview
     AnswerEnum:
       enum:
       - keep_apart
@@ -6396,8 +6983,8 @@ components:
       - review
       type: string
       description: |-
-        * `exact` - exact
-        * `review` - review
+        * `exact` - Exact
+        * `review` - Review
     NotificationGroup:
       type: object
       properties:
@@ -6450,18 +7037,6 @@ components:
       - message
       - rating_id
       - source_object_id
-    OutcomeEnum:
-      enum:
-      - started
-      - applied
-      - refused
-      - failed
-      type: string
-      description: |-
-        * `started` - Started
-        * `applied` - Applied
-        * `refused` - Refused
-        * `failed` - Failed
     PatchedCommentPatchParams:
       properties:
         content:
@@ -6709,9 +7284,13 @@ components:
           type: boolean
           description: Whether `fe_course_instructors` is enabled for the current
             user.
+        fe_personal_plan:
+          type: boolean
+          description: Whether `fe_personal_plan` is enabled for the current user.
       required:
       - fe_course_instructors
       - fe_feed
+      - fe_personal_plan
       - fe_rate_flow
       - fe_ukma_data
     RatingCreateRequest:
@@ -7040,6 +7619,20 @@ components:
       - previous_page
       - total
       - total_pages
+    ReasonEnum:
+      enum:
+      - manual
+      - auto
+      - plans
+      - later
+      - changed
+      type: string
+      description: |-
+        * `manual` - Manual only
+        * `auto` - Auto kind
+        * `plans` - Plans merged by the move
+        * `later` - A later decision touched the record
+        * `changed` - The record changed after the apply
     ScopeEnum:
       enum:
       - change
@@ -7228,77 +7821,136 @@ components:
       required:
       - id
       - offerings
-    SyncActiveApproval:
+    SyncApplyRequest:
       type: object
+      description: |-
+        Name exactly one selection: `group` (optionally narrowed by `kind`) or a nonempty
+        `change_ids` list. Neither, both, or an empty list answers 400. With `run` pinned,
+        every id in `change_ids` must belong to that run.
       properties:
-        item:
-          allOf:
-          - $ref: '#/components/schemas/SyncApprovalDetail'
+        run:
+          type: integer
+          minimum: 1
           nullable: true
-      required:
-      - item
-    SyncAnswerRequest:
-      type: object
-      properties:
-        answer:
-          $ref: '#/components/schemas/AnswerEnum'
-        into:
+          description: Pin one run; omit for the current
+        source:
+          allOf:
+          - $ref: '#/components/schemas/SyncSourceEnum'
+          default: catalog
+        group:
+          allOf:
+          - $ref: '#/components/schemas/SyncSelectionGroupEnum'
+          nullable: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/SyncChangeKindEnum'
+          nullable: true
+        change_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: Explicit changes; an alternative to `group`
+          maxItems: 5000
+        rated:
+          type: boolean
+          nullable: true
+          description: 'With `group`: only rows with ratings (`true`) or without (`false`)'
+        match:
+          allOf:
+          - $ref: '#/components/schemas/MatchEnum'
+          nullable: true
+          description: |-
+            With `group=link`: exact links or links to check
+
+            * `exact` - Exact
+            * `review` - Review
+        changed_field:
+          type: string
+          nullable: true
+          description: 'With `group=change`: rows that change this field'
+          maxLength: 50
+        quiet:
+          type: boolean
+          nullable: true
+          description: 'With `group=change`: rows no student sees (`true`) or the
+            rest (`false`)'
+        q:
+          type: string
+          nullable: true
+          description: 'With `group`: rows whose title, department or САЗ code match'
+          maxLength: 200
+        year_from:
+          type: integer
+          minimum: 2000
+          nullable: true
+          description: 'With `group`: semesters from this academic year (Осінь 2025
+            = 2025)'
+        year_to:
+          type: integer
+          minimum: 2000
+          nullable: true
+          description: 'With `group`: semesters up to this academic year'
+        exclude_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: 'With `group`: changes the person left out'
+          maxItems: 5000
+        token:
+          type: string
+          description: The token `preview` returned for this selection
+        client_key:
           type: string
           format: uuid
-          nullable: true
+          description: Idempotency key; a retry with the same key returns the first
+            result. Each new attempt needs a new key.
+        batch_key:
+          type: string
+          format: uuid
+          description: Shared by every part of one action that applies a large selection
+            in parts, so the journal shows the parts as one line
       required:
-      - answer
-    SyncAnswerResponse:
+      - client_key
+      - token
+    SyncApprovalActionEnum:
+      enum:
+      - apply
+      - reject
+      - revert
+      - preview
+      type: string
+      description: |-
+        * `apply` - Apply
+        * `reject` - Reject
+        * `revert` - Revert
+        * `preview` - Preview
+    SyncApprovalCounts:
       type: object
       properties:
-        decision_id:
+        applied:
           type: integer
-          readOnly: true
-        change_id:
+        rejected:
           type: integer
-          readOnly: true
-        kind:
-          type: string
-          readOnly: true
-        answer:
-          allOf:
-          - $ref: '#/components/schemas/AnswerEnum'
-          readOnly: true
-        ratings:
+        reverted:
           type: integer
-          readOnly: true
-      required:
-      - answer
-      - change_id
-      - decision_id
-      - kind
-      - ratings
-    SyncApproval:
-      type: object
-      properties:
-        id:
+        skipped:
           type: integer
-          readOnly: true
-          nullable: true
-        action:
-          allOf:
-          - $ref: '#/components/schemas/ActionEnum'
-          readOnly: true
-        outcome:
-          allOf:
-          - $ref: '#/components/schemas/OutcomeEnum'
-          readOnly: true
-        counts:
-          readOnly: true
-        error:
-          type: string
-          readOnly: true
-      required:
-      - action
-      - counts
-      - error
-      - id
-      - outcome
+        waiting:
+          type: integer
+        superseded:
+          type: integer
+        remaining:
+          type: integer
+        blockers:
+          type: integer
+        deadline_seconds:
+          type: integer
+        plans_deduplicated:
+          type: integer
+        plans_deduplicated_by_move:
+          type: integer
     SyncApprovalDetail:
       type: object
       properties:
@@ -7307,7 +7959,7 @@ components:
         run_id:
           type: integer
         action:
-          $ref: '#/components/schemas/ActionEnum'
+          $ref: '#/components/schemas/SyncApprovalActionEnum'
         scope:
           $ref: '#/components/schemas/ScopeEnum'
         group:
@@ -7315,8 +7967,9 @@ components:
         kind:
           type: string
         outcome:
-          $ref: '#/components/schemas/OutcomeEnum'
-        counts: {}
+          $ref: '#/components/schemas/SyncApprovalOutcomeEnum'
+        counts:
+          $ref: '#/components/schemas/SyncApprovalCounts'
         error:
           type: string
         user_email:
@@ -7383,72 +8036,18 @@ components:
       - previous_page
       - total
       - total_pages
-    SyncApproveRequest:
-      type: object
-      properties:
-        source:
-          $ref: '#/components/schemas/SyncSourceEnum'
-        group:
-          allOf:
-          - $ref: '#/components/schemas/SyncChangeGroupEnum'
-          nullable: true
-        kind:
-          type: string
-          nullable: true
-        change_ids:
-          type: array
-          items:
-            type: integer
-            minimum: 1
-          maxItems: 200
-        run:
-          type: integer
-          minimum: 1
-          nullable: true
-        selection:
-          allOf:
-          - $ref: '#/components/schemas/SyncSelection'
-          nullable: true
-        token:
-          type: string
-          nullable: true
-        client_key:
-          type: string
-          format: uuid
-          nullable: true
-        dry_run:
-          type: boolean
-          default: false
-        confirm_stale:
-          type: boolean
-          default: false
-      required:
-      - source
-    SyncBulkAnswerRequest:
-      type: object
-      properties:
-        change_ids:
-          type: array
-          items:
-            type: integer
-            minimum: 1
-          maxItems: 500
-        answer:
-          $ref: '#/components/schemas/AnswerEnum'
-        into:
-          type: string
-          nullable: true
-      required:
-      - answer
-      - change_ids
-    SyncBulkAnswerResponse:
-      type: object
-      properties:
-        count:
-          type: integer
-          readOnly: true
-      required:
-      - count
+    SyncApprovalOutcomeEnum:
+      enum:
+      - started
+      - applied
+      - refused
+      - failed
+      type: string
+      description: |-
+        * `started` - Started
+        * `applied` - Applied
+        * `refused` - Refused
+        * `failed` - Failed
     SyncChange:
       type: object
       properties:
@@ -7504,6 +8103,10 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        view:
+          allOf:
+          - $ref: '#/components/schemas/SyncChangeView'
+          readOnly: true
       required:
       - after
       - before
@@ -7520,7 +8123,28 @@ components:
       - state_reason
       - target_id
       - ukma_data_id
+      - view
       - waiting_on
+    SyncChangeFieldView:
+      type: object
+      properties:
+        field:
+          type: string
+          readOnly: true
+        label:
+          type: string
+          readOnly: true
+        before:
+          type: string
+          readOnly: true
+        after:
+          type: string
+          readOnly: true
+      required:
+      - after
+      - before
+      - field
+      - label
     SyncChangeGroupEnum:
       enum:
       - link
@@ -7555,6 +8179,52 @@ components:
       - by_field
       - offerings
       - total
+    SyncChangeKindEnum:
+      enum:
+      - new_faculty
+      - link_faculty
+      - change_faculty
+      - new_department
+      - link_department
+      - change_department
+      - new_course
+      - link_course
+      - change_course
+      - new_offering
+      - link_offering
+      - change_offering
+      - teacher_created
+      - teacher_link_added
+      - teacher_link_removed
+      - relink_course
+      - place_offering
+      - move_offering
+      - merge_courses
+      - removed_course
+      - removed_offering
+      type: string
+      description: |-
+        * `new_faculty` - new_faculty
+        * `link_faculty` - link_faculty
+        * `change_faculty` - change_faculty
+        * `new_department` - new_department
+        * `link_department` - link_department
+        * `change_department` - change_department
+        * `new_course` - new_course
+        * `link_course` - link_course
+        * `change_course` - change_course
+        * `new_offering` - new_offering
+        * `link_offering` - link_offering
+        * `change_offering` - change_offering
+        * `teacher_created` - teacher_created
+        * `teacher_link_added` - teacher_link_added
+        * `teacher_link_removed` - teacher_link_removed
+        * `relink_course` - relink_course
+        * `place_offering` - place_offering
+        * `move_offering` - move_offering
+        * `merge_courses` - merge_courses
+        * `removed_course` - removed_course
+        * `removed_offering` - removed_offering
     SyncChangeListResponse:
       type: object
       properties:
@@ -7592,12 +8262,108 @@ components:
       - applied
       - rejected
       - superseded
+      - reverted
       type: string
       description: |-
         * `proposed` - Proposed
         * `applied` - Applied
         * `rejected` - Rejected
         * `superseded` - Superseded
+        * `reverted` - Reverted
+    SyncChangeView:
+      type: object
+      description: |-
+        The change in plain words: name, department, semester and the fields a
+        student would notice, old and new.
+      properties:
+        title:
+          type: string
+          readOnly: true
+        place:
+          type: string
+          readOnly: true
+          nullable: true
+        semester:
+          type: string
+          readOnly: true
+          nullable: true
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncChangeFieldView'
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+          nullable: true
+          description: What a new record is, e.g. a new semester of a known discipline
+      required:
+      - note
+      - place
+      - rows
+      - semester
+      - title
+    SyncDecisionCounts:
+      type: object
+      properties:
+        applied:
+          type: integer
+          minimum: 0
+        rejected:
+          type: integer
+          minimum: 0
+        skipped:
+          type: integer
+          minimum: 0
+        waiting:
+          type: integer
+          minimum: 0
+        superseded:
+          type: integer
+          minimum: 0
+        remaining:
+          type: integer
+          minimum: 0
+          description: Selected changes left for the next request by the 5 000 cap
+        total:
+          type: integer
+          minimum: 0
+        by_kind:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncKindCount'
+      required:
+      - applied
+      - by_kind
+      - rejected
+      - remaining
+      - skipped
+      - superseded
+      - total
+      - waiting
+    SyncDecisionResponse:
+      type: object
+      properties:
+        decision_id:
+          type: integer
+          nullable: true
+        action:
+          $ref: '#/components/schemas/SyncApprovalActionEnum'
+        outcome:
+          $ref: '#/components/schemas/SyncApprovalOutcomeEnum'
+        detail:
+          type: string
+        counts:
+          $ref: '#/components/schemas/SyncDecisionCounts'
+        run:
+          $ref: '#/components/schemas/SyncRunAge'
+      required:
+      - action
+      - counts
+      - decision_id
+      - detail
+      - outcome
+      - run
     SyncFieldRow:
       type: object
       properties:
@@ -7639,6 +8405,177 @@ components:
           type: integer
       required:
       - total
+    SyncJournalCounts:
+      type: object
+      properties:
+        applied:
+          type: integer
+        rejected:
+          type: integer
+        reverted:
+          type: integer
+        skipped:
+          type: integer
+        waiting:
+          type: integer
+        superseded:
+          type: integer
+        remaining:
+          type: integer
+        blockers:
+          type: integer
+        deadline_seconds:
+          type: integer
+        plans_deduplicated:
+          type: integer
+        plans_deduplicated_by_move:
+          type: integer
+        kind:
+          $ref: '#/components/schemas/SyncChangeKindEnum'
+        old_mode:
+          $ref: '#/components/schemas/SyncPolicyModeEnum'
+        new_mode:
+          $ref: '#/components/schemas/SyncPolicyModeEnum'
+        answer:
+          $ref: '#/components/schemas/AnswerEnum'
+        into:
+          type: string
+          nullable: true
+        action:
+          $ref: '#/components/schemas/UkmaDataDecisionActionEnum'
+        target_id:
+          type: string
+        related_id:
+          type: string
+          nullable: true
+    SyncJournalEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        kind:
+          $ref: '#/components/schemas/SyncJournalKindEnum'
+        who:
+          type: string
+          nullable: true
+        when:
+          type: string
+          format: date-time
+        outcome:
+          $ref: '#/components/schemas/SyncJournalEntryOutcomeEnum'
+        error:
+          type: string
+        counts:
+          $ref: '#/components/schemas/SyncJournalCounts'
+        approval_id:
+          type: integer
+          nullable: true
+        run_id:
+          type: integer
+          nullable: true
+        reverts_id:
+          type: integer
+          nullable: true
+        group:
+          allOf:
+          - $ref: '#/components/schemas/SyncChangeGroupEnum'
+          nullable: true
+        batch_key:
+          type: string
+          format: uuid
+          nullable: true
+          description: Parts of one apply action share it
+        revertible:
+          type: boolean
+        revert_reason:
+          type: string
+        reverted:
+          type: boolean
+      required:
+      - approval_id
+      - batch_key
+      - counts
+      - error
+      - group
+      - id
+      - kind
+      - outcome
+      - revert_reason
+      - reverted
+      - revertible
+      - reverts_id
+      - run_id
+      - when
+      - who
+    SyncJournalEntryOutcomeEnum:
+      enum:
+      - started
+      - applied
+      - refused
+      - failed
+      - changed
+      - keep_apart
+      - merge
+      - keep
+      - move
+      - place
+      - relink
+      - done
+      type: string
+      description: |-
+        * `started` - Started
+        * `applied` - Applied
+        * `refused` - Refused
+        * `failed` - Failed
+        * `changed` - Changed
+        * `keep_apart` - Keep apart
+        * `merge` - Merge
+        * `keep` - Keep
+        * `move` - Move
+        * `place` - Place
+        * `relink` - Relink
+        * `done` - Done
+    SyncJournalKindEnum:
+      enum:
+      - apply
+      - reject
+      - revert
+      - policy
+      - answer
+      - decision
+      type: string
+      description: |-
+        * `apply` - Apply
+        * `reject` - Reject
+        * `revert` - Revert
+        * `policy` - Policy
+        * `answer` - Answer
+        * `decision` - Decision
+    SyncJournalResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncJournalEntry'
+        next_before:
+          type: string
+          nullable: true
+          description: Pass as `before` for the next page
+      required:
+      - items
+      - next_before
+    SyncKindCount:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/SyncChangeKindEnum'
+        count:
+          type: integer
+          minimum: 0
+      required:
+      - count
+      - kind
     SyncMergeGroupParts:
       type: object
       properties:
@@ -7718,7 +8655,14 @@ components:
           items:
             $ref: '#/components/schemas/SyncRun'
           description: Each listed source's current run.
+        changed_fields:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Field-change rows per changed field a student sees, after every
+            filter except `changed_field`.
       required:
+      - changed_fields
       - groups
       - items
       - kinds
@@ -7864,78 +8808,116 @@ components:
       description: |-
         * `needs_approval` - Needs approval
         * `auto` - Auto
-    SyncPolicyUpdate:
+    SyncPolicyUpdateRequest:
       type: object
       properties:
         mode:
           $ref: '#/components/schemas/SyncPolicyModeEnum'
       required:
       - mode
-    SyncPreviewKindCounts:
-      type: object
-      properties:
-        apply:
-          type: integer
-        wait:
-          type: integer
-        superseded:
-          type: integer
-      required:
-      - apply
-      - superseded
-      - wait
     SyncPreviewRequest:
       type: object
+      description: |-
+        Name exactly one selection: `group` (optionally narrowed by `kind`) or a nonempty
+        `change_ids` list. Neither, both, or an empty list answers 400. With `run` pinned,
+        every id in `change_ids` must belong to that run.
       properties:
-        source:
-          allOf:
-          - $ref: '#/components/schemas/SyncSourceEnum'
-          default: catalog
         run:
           type: integer
           minimum: 1
           nullable: true
-        selection:
-          $ref: '#/components/schemas/SyncSelection'
-      required:
-      - selection
+          description: Pin one run; omit for the current
+        source:
+          allOf:
+          - $ref: '#/components/schemas/SyncSourceEnum'
+          default: catalog
+        group:
+          allOf:
+          - $ref: '#/components/schemas/SyncSelectionGroupEnum'
+          nullable: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/SyncChangeKindEnum'
+          nullable: true
+        change_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: Explicit changes; an alternative to `group`
+          maxItems: 5000
+        rated:
+          type: boolean
+          nullable: true
+          description: 'With `group`: only rows with ratings (`true`) or without (`false`)'
+        match:
+          allOf:
+          - $ref: '#/components/schemas/MatchEnum'
+          nullable: true
+          description: |-
+            With `group=link`: exact links or links to check
+
+            * `exact` - Exact
+            * `review` - Review
+        changed_field:
+          type: string
+          nullable: true
+          description: 'With `group=change`: rows that change this field'
+          maxLength: 50
+        quiet:
+          type: boolean
+          nullable: true
+          description: 'With `group=change`: rows no student sees (`true`) or the
+            rest (`false`)'
+        q:
+          type: string
+          nullable: true
+          description: 'With `group`: rows whose title, department or САЗ code match'
+          maxLength: 200
+        year_from:
+          type: integer
+          minimum: 2000
+          nullable: true
+          description: 'With `group`: semesters from this academic year (Осінь 2025
+            = 2025)'
+        year_to:
+          type: integer
+          minimum: 2000
+          nullable: true
+          description: 'With `group`: semesters up to this academic year'
+        exclude_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: 'With `group`: changes the person left out'
+          maxItems: 5000
     SyncPreviewResponse:
       type: object
       properties:
         token:
           type: string
-        count:
-          type: integer
+        detail:
+          type: string
         counts:
-          type: object
-          additionalProperties:
-            $ref: '#/components/schemas/SyncPreviewKindCounts'
-        superseded_reasons:
-          type: object
-          additionalProperties:
-            type: integer
-        ratings_moved:
-          type: integer
-        plans_moved:
-          type: integer
-        field_counts:
-          type: object
-          additionalProperties:
-            type: integer
-          description: 'Selected field changes per field: each applies or is rejected
-            whole, so every field it sets goes with it'
-        run_age_hours:
-          type: integer
-          nullable: true
+          $ref: '#/components/schemas/SyncDecisionCounts'
+        skipped_reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncReasonCount'
+        waiting_reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncReasonCount'
+        run:
+          $ref: '#/components/schemas/SyncRunAge'
       required:
-      - count
       - counts
-      - field_counts
-      - plans_moved
-      - ratings_moved
-      - run_age_hours
-      - superseded_reasons
+      - detail
+      - run
+      - skipped_reasons
       - token
+      - waiting_reasons
     SyncQuestion:
       type: object
       properties:
@@ -8007,16 +8989,29 @@ components:
       - answer
       - decided_at
       - into
-    SyncQuestionBulkAnswerResponse:
+    SyncQuestionAnswerRequest:
       type: object
       properties:
-        answered:
-          type: integer
-        failed:
-          type: integer
+        answer:
+          $ref: '#/components/schemas/AnswerEnum'
+        into:
+          type: string
+          format: uuid
+          nullable: true
+          description: The page to merge into or place on; one of the question's courses
       required:
-      - answered
-      - failed
+      - answer
+    SyncQuestionAnswerResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+        decision_id:
+          type: integer
+          nullable: true
+      required:
+      - decision_id
+      - detail
     SyncQuestionCourse:
       type: object
       properties:
@@ -8098,25 +9093,279 @@ components:
       - saz_code
       - term
       - year
-    SyncRejectRequest:
+    SyncQuestionSettleResponse:
       type: object
       properties:
+        detail:
+          type: string
+        count:
+          type: integer
+      required:
+      - count
+      - detail
+    SyncReasonCount:
+      type: object
+      properties:
+        code:
+          $ref: '#/components/schemas/SyncReasonCountCodeEnum'
+        text:
+          type: string
+        count:
+          type: integer
+          minimum: 0
+      required:
+      - code
+      - count
+      - text
+    SyncReasonCountCodeEnum:
+      enum:
+      - replaced
+      - stale
+      - exists
+      - identity_collision
+      - dependency_rejected
+      - waiting_on
+      - mapping_unanswered
+      - not_ready
+      - rejected
+      - already_applied
+      - reverted
+      type: string
+      description: |-
+        * `replaced` - replaced
+        * `stale` - stale
+        * `exists` - exists
+        * `identity_collision` - identity_collision
+        * `dependency_rejected` - dependency_rejected
+        * `waiting_on` - Waiting on other changes
+        * `mapping_unanswered` - Mapping question unanswered
+        * `not_ready` - Not ready
+        * `rejected` - Rejected
+        * `already_applied` - Already applied
+        * `reverted` - Reverted
+    SyncRefusal:
+      type: object
+      properties:
+        detail:
+          type: string
+        code:
+          $ref: '#/components/schemas/SyncRefusalCodeEnum'
+        status:
+          type: integer
+        decision_id:
+          type: integer
+          nullable: true
+      required:
+      - code
+      - decision_id
+      - detail
+      - status
+    SyncRefusalCodeEnum:
+      enum:
+      - selection_changed
+      - lock_held
+      - run_not_current
+      - run_too_old
+      - in_progress
+      - deadline_exceeded
+      - no_proposed_changes
+      - failed
+      type: string
+      description: |-
+        * `selection_changed` - The selection changed
+        * `lock_held` - Sync lock held
+        * `run_not_current` - Run is not current
+        * `run_too_old` - Run is too old
+        * `in_progress` - Decision still running
+        * `deadline_exceeded` - Deadline exceeded
+        * `no_proposed_changes` - Nothing proposed
+        * `failed` - Apply failed
+    SyncRejectRequest:
+      type: object
+      description: |-
+        Name exactly one selection: `group` (optionally narrowed by `kind`) or a nonempty
+        `change_ids` list. Neither, both, or an empty list answers 400. With `run` pinned,
+        every id in `change_ids` must belong to that run.
+      properties:
+        run:
+          type: integer
+          minimum: 1
+          description: The run the person looked at
+        source:
+          allOf:
+          - $ref: '#/components/schemas/SyncSourceEnum'
+          default: catalog
+        group:
+          allOf:
+          - $ref: '#/components/schemas/SyncSelectionGroupEnum'
+          nullable: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/SyncChangeKindEnum'
+          nullable: true
         change_ids:
           type: array
           items:
             type: integer
             minimum: 1
-        source:
-          allOf:
-          - $ref: '#/components/schemas/SyncSourceEnum'
-          default: catalog
-        selection:
-          allOf:
-          - $ref: '#/components/schemas/SyncSelection'
+          description: Explicit changes; an alternative to `group`
+          maxItems: 5000
+        rated:
+          type: boolean
           nullable: true
-        token:
+          description: 'With `group`: only rows with ratings (`true`) or without (`false`)'
+        match:
+          allOf:
+          - $ref: '#/components/schemas/MatchEnum'
+          nullable: true
+          description: |-
+            With `group=link`: exact links or links to check
+
+            * `exact` - Exact
+            * `review` - Review
+        changed_field:
           type: string
           nullable: true
+          description: 'With `group=change`: rows that change this field'
+          maxLength: 50
+        quiet:
+          type: boolean
+          nullable: true
+          description: 'With `group=change`: rows no student sees (`true`) or the
+            rest (`false`)'
+        q:
+          type: string
+          nullable: true
+          description: 'With `group`: rows whose title, department or САЗ code match'
+          maxLength: 200
+        year_from:
+          type: integer
+          minimum: 2000
+          nullable: true
+          description: 'With `group`: semesters from this academic year (Осінь 2025
+            = 2025)'
+        year_to:
+          type: integer
+          minimum: 2000
+          nullable: true
+          description: 'With `group`: semesters up to this academic year'
+        exclude_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: 'With `group`: changes the person left out'
+          maxItems: 5000
+        client_key:
+          type: string
+          format: uuid
+          description: Idempotency key; a retry with the same key returns the first
+            result. Each new attempt needs a new key.
+      required:
+      - client_key
+      - run
+    SyncRevertBlocker:
+      type: object
+      properties:
+        change_id:
+          type: integer
+        kind:
+          $ref: '#/components/schemas/SyncChangeKindEnum'
+        reason:
+          $ref: '#/components/schemas/ReasonEnum'
+        text:
+          type: string
+      required:
+      - change_id
+      - kind
+      - reason
+      - text
+    SyncRevertRequest:
+      type: object
+      properties:
+        approval_id:
+          type: integer
+          minimum: 1
+        dry_run:
+          type: boolean
+          default: true
+      required:
+      - approval_id
+    SyncRevertResponse:
+      type: object
+      properties:
+        approval_id:
+          type: integer
+          description: The decision that would be reverted
+        decision_id:
+          type: integer
+          nullable: true
+          description: The new revert decision, once written
+        dry_run:
+          type: boolean
+        outcome:
+          $ref: '#/components/schemas/SyncApprovalOutcomeEnum'
+        code:
+          allOf:
+          - $ref: '#/components/schemas/SyncRevertResponseCodeEnum'
+          nullable: true
+        detail:
+          type: string
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncRevertedChange'
+        blockers:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncRevertBlocker'
+        reverted:
+          type: integer
+          minimum: 0
+        skipped:
+          type: integer
+          minimum: 0
+      required:
+      - approval_id
+      - blockers
+      - changes
+      - code
+      - decision_id
+      - detail
+      - dry_run
+      - outcome
+      - reverted
+      - skipped
+    SyncRevertResponseCodeEnum:
+      enum:
+      - unknown_approval
+      - not_an_apply
+      - not_applied
+      - already_reverted
+      - nothing_to_revert
+      - lock_held
+      - revert_blocked
+      - revert_failed
+      type: string
+      description: |-
+        * `unknown_approval` - Unknown decision
+        * `not_an_apply` - Not an apply
+        * `not_applied` - Nothing was applied
+        * `already_reverted` - Already reverted
+        * `nothing_to_revert` - Nothing to revert
+        * `lock_held` - Sync lock held
+        * `revert_blocked` - Blockers
+        * `revert_failed` - Revert failed
+    SyncRevertedChange:
+      type: object
+      properties:
+        id:
+          type: integer
+        kind:
+          $ref: '#/components/schemas/SyncChangeKindEnum'
+      required:
+      - id
+      - kind
     SyncRun:
       type: object
       properties:
@@ -8172,6 +9421,30 @@ components:
       - source
       - started_at
       - status
+    SyncRunAge:
+      type: object
+      properties:
+        id:
+          type: integer
+        source:
+          $ref: '#/components/schemas/SyncSourceEnum'
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+        data_updated_at:
+          type: string
+          format: date-time
+          nullable: true
+        age_hours:
+          type: integer
+          nullable: true
+      required:
+      - age_hours
+      - data_updated_at
+      - finished_at
+      - id
+      - source
     SyncRunListResponse:
       type: object
       properties:
@@ -8213,67 +9486,7 @@ components:
         * `running` - Running
         * `succeeded` - Succeeded
         * `failed` - Failed
-    SyncSelection:
-      type: object
-      properties:
-        change_ids:
-          type: array
-          items:
-            type: integer
-            minimum: 1
-        filter:
-          allOf:
-          - $ref: '#/components/schemas/SyncSelectionFilter'
-          nullable: true
-    SyncSelectionFilter:
-      type: object
-      properties:
-        group:
-          $ref: '#/components/schemas/SyncSelectionFilterGroupEnum'
-        kind:
-          type: string
-          nullable: true
-        q:
-          type: string
-          nullable: true
-          maxLength: 200
-        rated:
-          type: boolean
-          nullable: true
-        match:
-          allOf:
-          - $ref: '#/components/schemas/MatchEnum'
-          nullable: true
-        similar_existing:
-          type: boolean
-          nullable: true
-        fields_subset:
-          type: string
-          nullable: true
-        changed_field:
-          type: string
-          nullable: true
-          maxLength: 50
-        blanks:
-          type: boolean
-          nullable: true
-        year_from:
-          type: integer
-          minimum: 2000
-          nullable: true
-        year_to:
-          type: integer
-          minimum: 2000
-          nullable: true
-        exclude_ids:
-          type: array
-          items:
-            type: integer
-            minimum: 1
-          maxItems: 500
-      required:
-      - group
-    SyncSelectionFilterGroupEnum:
+    SyncSelectionGroupEnum:
       enum:
       - link
       - new
@@ -8337,12 +9550,15 @@ components:
           type: integer
         move:
           type: integer
+        relink:
+          type: integer
       required:
       - keep
       - keep_apart
       - merge
       - move
       - place
+      - relink
     SyncSummaryGroups:
       type: object
       properties:
@@ -8413,6 +9629,152 @@ components:
       - after
       - before
       - count
+    UkmaDataCasePerson:
+      type: object
+      properties:
+        student_id:
+          type: string
+          readOnly: true
+        record_id:
+          type: string
+          readOnly: true
+          nullable: true
+          description: The programme record the details come from
+        first_name:
+          type: string
+          readOnly: true
+        last_name:
+          type: string
+          readOnly: true
+        middle_name:
+          type: string
+          readOnly: true
+          nullable: true
+          description: The patronymic and any further given names, as САЗ lists them
+        programme:
+          type: string
+          readOnly: true
+          nullable: true
+        study_year:
+          type: integer
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/UkmaDataStudentStatusEnum'
+          readOnly: true
+          nullable: true
+      required:
+      - first_name
+      - last_name
+      - middle_name
+      - programme
+      - record_id
+      - status
+      - student_id
+      - study_year
+    UkmaDataCasePerson1:
+      type: object
+      properties:
+        student_id:
+          type: string
+          readOnly: true
+        record_id:
+          type: string
+          readOnly: true
+          nullable: true
+          description: The programme record the details come from
+        first_name:
+          type: string
+          readOnly: true
+        last_name:
+          type: string
+          readOnly: true
+        middle_name:
+          type: string
+          readOnly: true
+          nullable: true
+          description: The patronymic and any further given names, as САЗ lists them
+        programme:
+          type: string
+          readOnly: true
+          nullable: true
+        study_year:
+          type: integer
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/UkmaDataStudentStatusEnum'
+          readOnly: true
+          nullable: true
+      required:
+      - first_name
+      - last_name
+      - middle_name
+      - programme
+      - record_id
+      - status
+      - student_id
+      - study_year
+    UkmaDataCourseMergeRequest:
+      type: object
+      properties:
+        into:
+          type: string
+          description: UKMA Data course id the course merges into; both must share
+            a level
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+          maxLength: 64
+      required:
+      - into
+    UkmaDataDecideForbidden:
+      type: object
+      properties:
+        code:
+          type: string
+          description: Always `ukma_data_forbidden`
+        detail:
+          type: string
+      required:
+      - code
+      - detail
+    UkmaDataDecisionActionEnum:
+      enum:
+      - decide_case
+      - merge_course
+      - unmerge_course
+      type: string
+      description: |-
+        * `decide_case` - Decide case
+        * `merge_course` - Merge course
+        * `unmerge_course` - Unmerge course
+    UkmaDataDecisionOutcomeEnum:
+      enum:
+      - done
+      - refused
+      - failed
+      type: string
+      description: |-
+        * `done` - Done
+        * `refused` - Refused
+        * `failed` - Failed
+    UkmaDataDecisionResponse:
+      type: object
+      properties:
+        decision_id:
+          type: integer
+        action:
+          $ref: '#/components/schemas/UkmaDataDecisionActionEnum'
+        outcome:
+          $ref: '#/components/schemas/UkmaDataDecisionOutcomeEnum'
+        detail:
+          type: string
+      required:
+      - action
+      - decision_id
+      - detail
+      - outcome
     UkmaDataDepartment:
       type: object
       properties:
@@ -8811,6 +10173,70 @@ components:
       - data_updated_at
       - has_more
       - items
+    UkmaDataRecord:
+      type: object
+      description: 'A UKMA Data id as the site knows it: a discipline or one of its
+        semesters.'
+      properties:
+        id:
+          type: string
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/UkmaDataRecordKindEnum'
+          readOnly: true
+          nullable: true
+        title:
+          type: string
+          readOnly: true
+          nullable: true
+        place:
+          type: string
+          readOnly: true
+          nullable: true
+        semester:
+          type: string
+          readOnly: true
+          nullable: true
+        ratings:
+          type: integer
+          readOnly: true
+        course_id:
+          type: string
+          readOnly: true
+          nullable: true
+          description: The discipline page on the site
+        on_site:
+          type: boolean
+          readOnly: true
+          description: False while only a proposed sync change names it
+      required:
+      - course_id
+      - id
+      - kind
+      - on_site
+      - place
+      - ratings
+      - semester
+      - title
+    UkmaDataRecordKindEnum:
+      enum:
+      - course
+      - offering
+      type: string
+      description: |-
+        * `course` - Course
+        * `offering` - Offering
+    UkmaDataRecordList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/UkmaDataRecord'
+          readOnly: true
+      required:
+      - items
     UkmaDataReviewCase:
       type: object
       properties:
@@ -8938,6 +10364,58 @@ components:
       - key_expires_at
       - key_id
       - scopes
+    UkmaDataStudentCase:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/UkmaDataStudentCaseKindEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/UkmaDataReviewCaseStatusEnum'
+          readOnly: true
+        opened_at:
+          type: string
+          readOnly: true
+        record:
+          allOf:
+          - $ref: '#/components/schemas/UkmaDataCasePerson'
+          readOnly: true
+        joined_student_id:
+          type: string
+          readOnly: true
+          nullable: true
+          description: 'The student the record joined: the safe answer'
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/UkmaDataCasePerson1'
+          readOnly: true
+      required:
+      - candidates
+      - id
+      - joined_student_id
+      - kind
+      - opened_at
+      - record
+      - status
+    UkmaDataStudentCaseKindEnum:
+      enum:
+      - student_match
+      type: string
+      description: '* `student_match` - student_match'
+    UkmaDataStudentStatusEnum:
+      enum:
+      - active
+      - inactive
+      type: string
+      description: |-
+        * `active` - active
+        * `inactive` - inactive
     UkmaDataTerm:
       type: object
       properties:

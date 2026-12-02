@@ -22,11 +22,17 @@ class BaseProfileApiCommand(BaseCommand, ABC):
 
     def _setup_test_environment(self, client: Client) -> User:
         self._configure_test_server()
+        self._lift_access_limit()
         return self._create_test_user(client)
 
     def _configure_test_server(self):
         if "testserver" not in settings.ALLOWED_HOSTS:
             settings.ALLOWED_HOSTS.append("testserver")
+
+    def _lift_access_limit(self):
+        # The command signs in with a non-admin account.
+        # The setting changes for this process only.
+        settings.ADMINS_ONLY_ACCESS = False
 
     @abstractmethod
     def _get_endpoints(self) -> dict[str, dict[str, Any]]:
@@ -187,6 +193,7 @@ class BaseProfileApiCommand(BaseCommand, ABC):
         )
 
     def _configure_user_auth(self, user: User, client: Client):
-        user.set_password("testpass123")
+        # force_login needs no password, so the account gets none.
+        user.set_unusable_password()
         user.save()
         client.force_login(user)

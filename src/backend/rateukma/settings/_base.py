@@ -80,6 +80,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "rating_app.auth.site_access.SiteAccessMiddleware",
     "waffle.middleware.WaffleMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -254,10 +255,19 @@ SPECTACULAR_SETTINGS = {
         "CourseTypeKindEnum": "rating_app.models.choices.CourseTypeKind",
         "VoteTypeEnum": "rating_app.models.choices.RatingVoteStrType",
         "SyncSourceEnum": "rating_app.models.sync.SyncSource",
+        "SyncApprovalActionEnum": "rating_app.models.sync.SyncApprovalAction",
+        "SyncApprovalOutcomeEnum": "rating_app.models.sync.SyncApprovalOutcome",
         "SyncChangeGroupEnum": "rating_app.models.sync.SyncChangeGroup",
         "SyncChangeStateEnum": "rating_app.models.sync.SyncChangeState",
         "SyncPolicyModeEnum": "rating_app.models.sync.SyncPolicyMode",
+        "SyncChangeKindEnum": "rating_app.serializers.sync_actions.KIND_CHOICES",
+        "SyncSelectionGroupEnum": "rating_app.serializers.sync.SELECTION_GROUP_CHOICES",
+        "SyncJournalKindEnum": "rating_app.serializers.sync_actions.JOURNAL_KINDS",
+        "UkmaDataDecisionActionEnum": "rating_app.models.sync.UkmaDataDecisionAction",
+        "UkmaDataDecisionOutcomeEnum": "rating_app.models.sync.UkmaDataDecisionOutcome",
         "SortOrderEnum": [("asc", "asc"), ("desc", "desc")],
+        "UkmaDataReviewCaseStatusEnum": "rating_app.application_schemas.ukma_data_api.Status3",
+        "UkmaDataStudentStatusEnum": "rating_app.application_schemas.ukma_data_api.Status1",
     },
 }
 
@@ -293,6 +303,10 @@ SOCIALACCOUNT_PROVIDERS = {
 
 # Allow registration through Microsoft OAuth only
 ACCOUNT_ALLOW_REGISTRATION = True
+
+# On staging, only staff, superusers and the listed (E2E) addresses may sign in or keep a session.
+ADMINS_ONLY_ACCESS = config("ADMINS_ONLY_ACCESS", default=False, cast=bool)
+ADMINS_ONLY_ALLOWED_EMAILS = get_list(str(config("ADMINS_ONLY_ALLOWED_EMAILS", default="")))
 
 # Security note: GET-based login is enabled for Microsoft OAuth flow
 # This is a security trade-off that:
@@ -343,4 +357,5 @@ PUBLIC_FEATURE_FLAGS = [
     "fe_rate_flow",
     "fe_ukma_data",
     "fe_course_instructors",
+    "fe_personal_plan",
 ]

@@ -1,9 +1,14 @@
 import { test as base, expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 
-import type { CourseList, CourseListResponse } from "@/lib/api/generated";
+import type {
+	CourseList,
+	CourseListResponse,
+	PersonalPlan,
+} from "@/lib/api/generated";
 import { testIds } from "@/lib/test-ids";
 import { CourseDetailsPage } from "../courses/course-details.page";
+import { CoursePlanControls } from "../personal-plan/course-plan.component";
 import { MyRatingsPage } from "../ratings/my-ratings.page";
 import { RatingModal } from "../shared/rating-modal.component";
 
@@ -17,6 +22,8 @@ interface Fixtures {
 	ratingModal: RatingModal;
 	ratingCleanup: RatingCleanup;
 	courseWithoutRatings: CourseList;
+	coursePlan: CoursePlanControls;
+	unplannedCourse: CourseList;
 }
 
 export const test = base.extend<Fixtures>({
@@ -53,6 +60,14 @@ export const test = base.extend<Fixtures>({
 		}
 		await use(course);
 	},
+	coursePlan: async ({ page }, use) => {
+		await use(new CoursePlanControls(page));
+	},
+	unplannedCourse: async ({ request, coursePlan }, use) => {
+		const course = await findUnplannedCourse(request);
+		await use(course);
+		await coursePlan.removeIfPlanned(course.id);
+	},
 	ratingCleanup: async ({ page, coursePage }, use) => {
 		let created = false;
 		await use({
@@ -70,6 +85,50 @@ export const test = base.extend<Fixtures>({
 });
 
 export { expect };
+
+async function findUnplannedCourse(
+	request: APIRequestContext,
+): Promise<CourseList> {
+	const planResponse = await request.get("/api/v1/students/me/plan/");
+	if (!planResponse.ok()) {
+		throw new Error(`Plan request failed with HTTP ${planResponse.status()}`);
+	}
+	const years = ((await planResponse.json()) as PersonalPlan).plan_years ?? [];
+	const openYear = years.find((year) => year.year_status !== "done");
+	const startYear = openYear?.academic_year_start;
+	if (!startYear) {
+		throw new Error("The plan has no study year left to add a course to");
+	}
+	const planned = years
+		.flatMap((year) => year.semesters ?? [])
+		.flatMap((semester) => [
+			...(semester.main ?? []),
+			...(semester.backup ?? []),
+		]);
+	const plannedIds = new Set(planned.map((course) => course.course_id));
+	const plannedTitles = new Set(planned.map((course) => course.title));
+
+	const coursesResponse = await request.get("/api/v1/courses/", {
+		params: {
+			semester_year: `${startYear}–${startYear + 1}`,
+			semester_terms: "FALL",
+			page_size: 100,
+		},
+	});
+	if (!coursesResponse.ok()) {
+		throw new Error(
+			`Course list request failed with HTTP ${coursesResponse.status()}`,
+		);
+	}
+	const { items } = (await coursesResponse.json()) as CourseListResponse;
+	const course = items.find(
+		(item) => !plannedIds.has(item.id) && !plannedTitles.has(item.title),
+	);
+	if (!course) {
+		throw new Error("Every offered course is already in the plan");
+	}
+	return course;
+}
 
 async function closeRatingModal(page: Page): Promise<void> {
 	const modal = page.getByTestId(testIds.rating.modal);

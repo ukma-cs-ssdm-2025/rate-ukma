@@ -8,7 +8,6 @@ for the kinds whose facets need it.
 from __future__ import annotations
 
 import hashlib
-import uuid
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -29,6 +28,7 @@ from rating_app.models import (
     SyncRunStatus,
 )
 from rating_app.sync import fields as field_pairs
+from rating_app.sync.json_values import as_dict, as_id, as_list, as_uuids
 from rating_app.sync.kinds import KIND_BY_NAME
 from rating_app.sync.matching import normalise_title, same_title
 
@@ -63,7 +63,7 @@ def in_group(changes: QuerySet[SyncChange], group: str) -> QuerySet[SyncChange]:
 _COURSE_KINDS = frozenset({"link_course", "change_course", "relink_course", "removed_course"})
 _OFFERING_KINDS = frozenset({"link_offering", "change_offering", "removed_offering"})
 _LIST_FIELDS = frozenset({"terms", "specialities_added"})
-_ANSWERS: tuple[str, ...] = ("merge", "keep_apart", "keep", "place", "move")
+_ANSWERS: tuple[str, ...] = ("merge", "keep_apart", "keep", "place", "move", "relink")
 
 STEP_ORDER: tuple[tuple[str, str], ...] = (
     ("exact_links", SyncChangeGroup.LINK),
@@ -72,6 +72,7 @@ STEP_ORDER: tuple[tuple[str, str], ...] = (
     ("review_links", SyncChangeGroup.LINK),
     ("new_rows", SyncChangeGroup.NEW),
     ("field_changes", SyncChangeGroup.CHANGE),
+    ("quiet_changes", SyncChangeGroup.CHANGE),
     ("removed", SyncChangeGroup.REMOVED),
 )
 
@@ -93,29 +94,6 @@ class _StepFacts:
     course_ids: set[str] = field(default_factory=set)
 
 
-def _text(value: object) -> str | None:
-    if value is None:
-        return None
-    text = str(value)
-    return text or None
-
-
-def _uuids(values: Iterable[object]) -> set[uuid.UUID]:
-    ids: set[uuid.UUID] = set()
-    for value in values:
-        if value is None:
-            continue
-        try:
-            ids.add(uuid.UUID(str(value)))
-        except (ValueError, TypeError):
-            continue
-    return ids
-
-
-def _after(value: object) -> dict[str, Any]:
-    return cast(dict[str, Any], value) if isinstance(value, dict) else {}
-
-
 def target_refs(
     kind: str, target_id: str | None, after: dict[str, Any] | None = None
 ) -> tuple[set[str], set[str]]:
@@ -126,28 +104,24 @@ def target_refs(
     if kind == "new_course":
         return courses, offerings
     if kind == "merge_courses":
-        rows = payload.get("courses")
-        if isinstance(rows, list):
-            for row in cast(list[object], rows):
-                if isinstance(row, dict) and (value := _text(row.get("id"))):
-                    courses.add(value)
+        for row in as_list(payload.get("courses")):
+            if (value := as_id(as_dict(row).get("id"))) is not None:
+                courses.add(value)
         return courses, offerings
     if kind == "move_offering":
         for key in ("from_course", "to_course_id"):
-            if (value := _text(payload.get(key))) is not None:
+            if (value := as_id(payload.get(key))) is not None:
                 courses.add(value)
         if target_id is not None:
             offerings.add(target_id)
         return courses, offerings
     if kind == "place_offering":
-        rows = payload.get("candidates")
-        if isinstance(rows, list):
-            for row in cast(list[object], rows):
-                if (value := _text(row)) is not None:
-                    courses.add(value)
+        for row in as_list(payload.get("candidates")):
+            if (value := as_id(row)) is not None:
+                courses.add(value)
         return courses, offerings
     if kind == "new_offering":
-        if (value := _text(payload.get("course_id"))) is not None:
+        if (value := as_id(payload.get("course_id"))) is not None:
             courses.add(value)
         return courses, offerings
     if target_id is None:
@@ -164,10 +138,10 @@ def build_index(course_ids: Iterable[str], offering_ids: Iterable[str]) -> Revie
     offering_course = {
         str(offering_id): str(course_id)
         for offering_id, course_id in CourseOffering.objects.filter(
-            pk__in=_uuids(offering_ids)
+            pk__in=as_uuids(offering_ids)
         ).values_list("id", "course_id")
     }
-    course_uuids = _uuids({*course_ids, *offering_course.values()})
+    course_uuids = as_uuids({*course_ids, *offering_course.values()})
     courses = {
         str(row["id"]): {
             "title": row["title"],
@@ -193,9 +167,9 @@ def link_course_is_exact(after: dict[str, Any]) -> bool:
     share = after.get("majority_share")
     if not isinstance(share, (int, float)) or float(share) != 1.0:
         return False
-    display = _after(after.get("display"))
-    course = _after(display.get("course"))
-    ukma_course = _after(display.get("ukma_course"))
+    display = as_dict(after.get("display"))
+    course = as_dict(display.get("course"))
+    ukma_course = as_dict(display.get("ukma_course"))
     title = course.get("title")
     ukma_title = ukma_course.get("title")
     if not isinstance(title, str) or not isinstance(ukma_title, str):
@@ -220,7 +194,7 @@ def similar_existing_ids(rows: Sequence[tuple[int, dict[str, Any]]]) -> set[int]
         anywhere.add(normalised)
         by_department.add((normalised, str(department_id)))
     department_ukma_ids = {
-        value for _, after in rows if (value := _text(after.get("department_ukma_id"))) is not None
+        value for _, after in rows if (value := as_id(after.get("department_ukma_id"))) is not None
     }
     department_by_ukma = {
         str(ukma_id): str(department_id)
@@ -264,25 +238,25 @@ def _kind_labels() -> dict[str, str]:
     return {
         "link_faculty": "Факультети",
         "link_department": "Кафедри",
-        "link_course": "Курси",
-        "link_offering": "Курси в семестрі",
+        "link_course": "Дисципліни",
+        "link_offering": "Семестри дисциплін",
         "new_faculty": "Нові факультети",
         "new_department": "Нові кафедри",
-        "new_course": "Нові курси",
-        "new_offering": "Нові курси в семестрі",
+        "new_course": "Нові дисципліни",
+        "new_offering": "Нові семестри дисциплін",
         "change_faculty": "Зміни факультетів",
         "change_department": "Зміни кафедр",
-        "change_course": "Зміни курсів",
-        "change_offering": "Зміни курсів у семестрі",
+        "change_course": "Зміни дисциплін",
+        "change_offering": "Зміни семестрів",
         "teacher_created": "Викладачі",
         "teacher_link_added": "Викладачі",
         "teacher_link_removed": "Викладачі",
-        "relink_course": "Переприв'язка курсів",
-        "place_offering": "Курси в семестрі без курсу",
-        "move_offering": "Перенесення курсів у семестрі",
-        "merge_courses": "Об'єднання курсів",
-        "removed_course": "Курси, що зникли з САЗ",
-        "removed_offering": "Курси в семестрі, що зникли з САЗ",
+        "relink_course": "Переприв'язка дисциплін",
+        "place_offering": "Семестри без дисципліни",
+        "move_offering": "Перенесення семестрів",
+        "merge_courses": "Об'єднання дисциплін",
+        "removed_course": "Дисципліни, що зникли з САЗ",
+        "removed_offering": "Семестри дисциплін, що зникли з САЗ",
     }
 
 
@@ -358,15 +332,15 @@ def summary_payload(run: SyncRun) -> dict[str, Any]:
     changes = SyncChange.objects.filter(run=run, state=SyncChangeState.PROPOSED)
     base = list(changes.values_list("id", "kind", "target_id", "ratings"))
     link_after = {
-        int(row[0]): _after(row[1])
+        int(row[0]): as_dict(row[1])
         for row in changes.filter(kind="link_course").values_list("id", "after")
     }
     new_course_after = [
-        (int(row[0]), _after(row[1]))
+        (int(row[0]), as_dict(row[1]))
         for row in changes.filter(kind="new_course").values_list("id", "after")
     ]
     new_offering_after = {
-        int(row[0]): _after(row[1])
+        int(row[0]): as_dict(row[1])
         for row in changes.filter(kind="new_offering").values_list("id", "after")
     }
     mapping_rows = [
@@ -376,14 +350,14 @@ def summary_payload(run: SyncRun) -> dict[str, Any]:
             "key": str(row[2]),
             "target_id": None if row[3] is None else str(row[3]),
             "ratings": int(row[4]),
-            "after": _after(row[5]),
+            "after": as_dict(row[5]),
         }
         for row in changes.filter(kind__in=MAPPING_KINDS).values_list(
             "id", "kind", "key", "target_id", "ratings", "after"
         )
     ]
     change_rows = {
-        int(row[0]): (_after(row[1]), _after(row[2]), int(row[3]))
+        int(row[0]): (as_dict(row[1]), as_dict(row[2]), int(row[3]))
         for row in changes.filter(kind__in=CHANGE_KINDS).values_list(
             "id", "after", "before", "ratings"
         )
@@ -396,6 +370,11 @@ def summary_payload(run: SyncRun) -> dict[str, Any]:
         change_id for change_id, after in link_after.items() if not link_course_is_exact(after)
     }
     similar_ids = similar_existing_ids(new_course_after)
+    quiet_change_ids = {
+        change_id
+        for change_id, (after, before, _) in change_rows.items()
+        if field_pairs.is_quiet(field_pairs.value_pairs(after, before))
+    }
 
     refs = [
         target_refs(str(kind), target_id, after_by_id.get(int(change_id)))
@@ -418,7 +397,7 @@ def summary_payload(run: SyncRun) -> dict[str, Any]:
 
     facts = {step: _StepFacts(kinds=Counter()) for step, _ in STEP_ORDER}
     for change_id, kind, target_id, ratings in base:
-        step = _step_for(kind, change_id, review_link_ids, rated_question_ids)
+        step = _step_for(kind, change_id, review_link_ids, rated_question_ids, quiet_change_ids)
         entry = facts[step]
         entry.kinds[str(kind)] += 1
         entry.count += 1
@@ -450,7 +429,11 @@ def summary_payload(run: SyncRun) -> dict[str, Any]:
                 facts,
                 review_link_ids,
                 similar_ids,
-                change_rows,
+                {
+                    change_id: row
+                    for change_id, row in change_rows.items()
+                    if change_id not in quiet_change_ids
+                },
             ),
         }
         for step, group in STEP_ORDER
@@ -461,7 +444,7 @@ def summary_payload(run: SyncRun) -> dict[str, Any]:
         "groups": _groups(base, mapping_rows, rated_question_ids, change_rows),
         "steps": steps,
         "answers": answer_counts(mapping_rows),
-        "not_proposed": _not_proposed(run),
+        "not_proposed": not_proposed(run),
     }
 
 
@@ -524,7 +507,11 @@ def _parts(kinds: Counter[str], prefix: str, total: int) -> dict[str, int]:
 
 
 def _step_for(
-    kind: str, change_id: int, review_link_ids: set[int], rated_question_ids: set[int]
+    kind: str,
+    change_id: int,
+    review_link_ids: set[int],
+    rated_question_ids: set[int],
+    quiet_change_ids: set[int],
 ) -> str:
     if kind in LINK_KINDS:
         return "review_links" if change_id in review_link_ids else "exact_links"
@@ -533,7 +520,7 @@ def _step_for(
     if kind in NEW_KINDS:
         return "new_rows"
     if kind in CHANGE_KINDS:
-        return "field_changes"
+        return "quiet_changes" if change_id in quiet_change_ids else "field_changes"
     return "removed"
 
 
@@ -559,7 +546,7 @@ def _facets(
     return {}
 
 
-def _not_proposed(run: SyncRun) -> dict[str, dict[str, int]]:
+def not_proposed(run: SyncRun) -> dict[str, dict[str, int]]:
     skipped = run.counts.get("skipped") if isinstance(run.counts, dict) else None
     rated = run.skipped_rated if isinstance(run.skipped_rated, dict) else {}
     if not isinstance(skipped, dict):
@@ -594,7 +581,7 @@ def sample_ids(changes: QuerySet[SyncChange], seed: int, per_faculty: int = 20) 
         "new_offering",
     }
     after_by_id = {
-        int(row[0]): _after(row[1])
+        int(row[0]): as_dict(row[1])
         for row in changes.filter(kind__in=needs_after).values_list("id", "after")
     }
     new_course_departments = {
@@ -646,7 +633,7 @@ def match_ids(changes: QuerySet[SyncChange], match: str) -> set[int]:
     review = {
         int(row[0])
         for row in changes.filter(kind="link_course").values_list("id", "after")
-        if not link_course_is_exact(_after(row[1]))
+        if not link_course_is_exact(as_dict(row[1]))
     }
     if match == "review":
         return review
@@ -656,7 +643,7 @@ def match_ids(changes: QuerySet[SyncChange], match: str) -> set[int]:
 
 def similar_ids_in(changes: QuerySet[SyncChange], similar: bool) -> set[int]:
     rows = [
-        (int(row[0]), _after(row[1]))
+        (int(row[0]), as_dict(row[1]))
         for row in changes.filter(kind="new_course").values_list("id", "after")
     ]
     found = similar_existing_ids(rows)
@@ -671,7 +658,7 @@ def field_ids(changes: QuerySet[SyncChange], field: str | None, subset: str | No
     names = {part.strip() for part in (subset or "").split(",") if part.strip()}
     ids: set[int] = set()
     for change_id, after in changes.filter(kind__in=CHANGE_KINDS).values_list("id", "after"):
-        changed = set(changed_fields(_after(after)))
+        changed = set(changed_fields(as_dict(after)))
         if field is not None and field not in changed:
             continue
         if names and not changed <= names:
@@ -686,26 +673,26 @@ def search_ids(changes: QuerySet[SyncChange], query: str) -> set[int]:
     if not needle:
         return ids
     for change_id, _kind, after in changes.values_list("id", "kind", "after"):
-        if needle in normalise_title(_search_text(_after(after))):
+        if needle in normalise_title(_search_text(as_dict(after))):
             ids.add(int(change_id))
     return ids
 
 
 def _search_text(after: dict[str, Any]) -> str:
     parts: list[str] = []
-    display = _after(after.get("display"))
+    display = as_dict(after.get("display"))
     for key in ("title", "name", "saz_code"):
         value = after.get(key)
         if isinstance(value, str):
             parts.append(value)
     for card in (display.get("course"), display.get("ukma_course")):
-        payload = _after(card)
+        payload = as_dict(card)
         parts.extend(str(payload.get(key) or "") for key in ("title", "department"))
         codes = payload.get("saz_codes")
         if isinstance(codes, list):
             parts.extend(str(code) for code in cast(list[object], codes))
-    for card in cast(list[object], display.get("courses") or []):
-        payload = _after(card)
+    for card in as_list(display.get("courses")):
+        payload = as_dict(card)
         parts.extend(str(payload.get(key) or "") for key in ("title", "department"))
     return " ".join(part for part in parts if part)
 
@@ -718,12 +705,12 @@ def moved_counts(changes: Sequence[SyncChange]) -> tuple[int, int]:
     offering_ids: set[str] = set()
     ratings = 0
     for change in merge_changes:
-        after = _after(change.after)
+        after = as_dict(change.after)
         target = targets.get(change.pk)
-        courses = cast(list[object], after.get("courses") or [])
+        courses = as_list(after.get("courses"))
         for row in courses:
-            payload = _after(row)
-            course_id = _text(payload.get("id"))
+            payload = as_dict(row)
+            course_id = as_id(payload.get("id"))
             if course_id is None or course_id == target:
                 continue
             course_ids.add(course_id)
@@ -735,7 +722,7 @@ def moved_counts(changes: Sequence[SyncChange]) -> tuple[int, int]:
             offering_ids.add(change.target_id)
         ratings += int(change.ratings or 0)
     plans = PlannedCourse.objects.filter(
-        Q(offering__course_id__in=_uuids(course_ids)) | Q(offering_id__in=_uuids(offering_ids))
+        Q(offering__course_id__in=as_uuids(course_ids)) | Q(offering_id__in=as_uuids(offering_ids))
     ).count()
     return ratings, plans
 
@@ -761,14 +748,14 @@ def merged_courses(changes: Sequence[SyncChange]) -> list[dict[str, str]]:
         target = targets.get(change.pk)
         if target is None:
             continue
-        for row in cast(list[object], _after(change.after).get("courses") or []):
-            payload = _after(row)
-            course_id = _text(payload.get("id"))
+        for row in as_list(as_dict(change.after).get("courses")):
+            payload = as_dict(row)
+            course_id = as_id(payload.get("id"))
             if course_id is not None and course_id != target:
                 from_ids[course_id] = target
     titles = {
         str(course_id): title
-        for course_id, title in Course.objects.filter(pk__in=_uuids(from_ids)).values_list(
+        for course_id, title in Course.objects.filter(pk__in=as_uuids(from_ids)).values_list(
             "id", "title"
         )
     }
