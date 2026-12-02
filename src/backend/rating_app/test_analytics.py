@@ -7,8 +7,16 @@ import pytest
 from freezegun import freeze_time
 
 from rating_app.ioc_container.services import rating_service, semester_service
-from rating_app.models import Rating, SignIn
-from rating_app.models.choices import EducationLevel, EnrollmentStatus, SemesterTerm
+from rating_app.models import ProductEvent, Rating, SignIn
+from rating_app.models.choices import (
+    EducationLevel,
+    EnrollmentStatus,
+    ProductEventName,
+    RatingFormSource,
+    SemesterTerm,
+)
+
+COURSE_PAGE = "/courses/$courseId"
 
 BOUNDARY_DATES = [
     date(2025, 1, 1),
@@ -61,11 +69,13 @@ def _value(sql: str, params: list):
 
 @pytest.fixture
 def make_review(rating_factory):
-    def make(on: date | None = None, **kwargs):
+    def make(on: date | None = None, at: datetime | None = None, **kwargs):
         review = rating_factory(**kwargs)
         if on is not None:
+            at = _noon(on)
+        if at is not None:
             # auto_now_add overwrites a value passed on create
-            Rating.objects.filter(pk=review.pk).update(created_at=_noon(on))
+            Rating.objects.filter(pk=review.pk).update(created_at=at)
         return review
 
     return make
@@ -76,6 +86,15 @@ def make_sign_in(sign_in_factory):
     def make(user, on: date):
         sign_in = sign_in_factory(user=user)
         SignIn.objects.filter(pk=sign_in.pk).update(signed_in_at=_noon(on))
+
+    return make
+
+
+@pytest.fixture
+def make_event(product_event_factory):
+    def make(user, at: datetime, **kwargs):
+        event = product_event_factory(user=user, **kwargs)
+        ProductEvent.objects.filter(pk=event.pk).update(created_at=at)
 
     return make
 
@@ -515,3 +534,152 @@ def test_return_retention_counts_returns_in_each_account_own_30_day_periods(
     }
     returned = {row["period"]: row["returned_users"] for row in rows}
     assert (returned[1], returned[2], returned[3]) == (1, 1, 0)
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.postgres
+def test_visit_to_review_counts_sessions_split_by_a_30_minute_gap(
+    user_factory, student_factory, excluded_account_factory, make_event, make_review
+):
+    def at(day: int, hour: int, minute: int = 0) -> datetime:
+        return datetime(2026, 1, day, hour, minute, tzinfo=UTC)
+
+    def open_form(user, when: datetime):
+        make_event(
+            user,
+            when,
+            name=ProductEventName.RATING_FORM_OPENED,
+            source=RatingFormSource.COURSE_PAGE,
+        )
+
+    reviewer = student_factory(with_user=True)
+    reader = user_factory()
+    excluded = student_factory(user=excluded_account_factory().user)
+    make_event(reviewer.user, at(10, 10))
+    open_form(reviewer.user, at(10, 10, 20))
+    make_event(reviewer.user, at(10, 10, 50))
+    make_review(student=reviewer, at=at(10, 11, 20))
+    make_event(reviewer.user, at(10, 11, 30))
+    open_form(reviewer.user, at(10, 11, 35))
+    make_review(student=reviewer, at=at(10, 12, 30))
+    make_event(reader, datetime(2026, 2, 3, 9, tzinfo=UTC))
+    open_form(excluded.user, at(12, 10))
+    make_review(student=excluded, at=at(12, 10, 5))
+
+    rows = _rows("visit_to_review")
+
+    assert rows == [
+        {
+            "month": date(2026, 1, 1),
+            "sessions": 2,
+            "sessions_with_form": 2,
+            "sessions_with_review": 1,
+            "share_of_sessions": Decimal("0.5000"),
+            "share_of_form_sessions": Decimal("0.5000"),
+        },
+        {
+            "month": date(2026, 2, 1),
+            "sessions": 1,
+            "sessions_with_form": 0,
+            "sessions_with_review": 0,
+            "share_of_sessions": Decimal("0.0000"),
+            "share_of_form_sessions": None,
+        },
+    ]
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.postgres
+def test_reach_counts_course_page_views_after_the_course_got_a_review(
+    user_factory,
+    course_factory,
+    course_offering_factory,
+    student_factory,
+    excluded_account_factory,
+    make_event,
+    make_review,
+):
+    reviewed = course_factory()
+    reviewed_later = course_factory()
+    reviewed_by_excluded = course_factory()
+    excluded = excluded_account_factory().user
+    make_review(course_offering=course_offering_factory(course=reviewed), on=date(2026, 1, 10))
+    make_review(
+        course_offering=course_offering_factory(course=reviewed_later), on=date(2026, 1, 20)
+    )
+    make_review(
+        course_offering=course_offering_factory(course=reviewed_by_excluded),
+        student=student_factory(user=excluded),
+        on=date(2026, 1, 10),
+    )
+    reached = user_factory()
+    too_early = user_factory()
+    elsewhere = user_factory()
+    make_event(reached, _noon(date(2026, 1, 11)), page=COURSE_PAGE, course=reviewed)
+    make_event(too_early, _noon(date(2026, 1, 15)), page=COURSE_PAGE, course=reviewed_later)
+    make_event(too_early, _noon(date(2026, 1, 15)), page=COURSE_PAGE, course=reviewed_by_excluded)
+    make_event(elsewhere, _noon(date(2026, 1, 11)), page="/my-ratings", course=reviewed)
+    make_event(
+        elsewhere,
+        _noon(date(2026, 1, 11)),
+        name=ProductEventName.RATING_FORM_OPENED,
+        page=COURSE_PAGE,
+        course=reviewed,
+        source=RatingFormSource.COURSE_PAGE,
+    )
+    make_event(excluded, _noon(date(2026, 1, 11)), page=COURSE_PAGE, course=reviewed)
+
+    rows = _rows("reach")
+
+    assert rows == [{"users": 3, "reached_review": 1, "share": Decimal("0.3333")}]
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.postgres
+def test_uncovered_demand_ranks_courses_without_a_review_by_viewers(
+    user_factory,
+    course_factory,
+    course_offering_factory,
+    student_factory,
+    excluded_account_factory,
+    make_event,
+    make_review,
+):
+    popular = course_factory(title="Popular")
+    reviewed_by_excluded = course_factory(title="Reviewed by excluded")
+    reviewed_after_view = course_factory(title="Reviewed after view")
+    course_factory(title="Never viewed")
+    opened_from_prompt = course_factory(title="Opened from prompt")
+    excluded = excluded_account_factory().user
+    first, second, third = user_factory(), user_factory(), user_factory()
+    make_event(
+        first,
+        _noon(date(2026, 1, 5)),
+        name=ProductEventName.RATING_FORM_OPENED,
+        page=COURSE_PAGE,
+        course=opened_from_prompt,
+        source=RatingFormSource.RATE_NEXT,
+    )
+    make_event(first, _noon(date(2026, 1, 5)), page="/my-ratings", course=opened_from_prompt)
+    for user in (first, first, second, excluded):
+        make_event(user, _noon(date(2026, 1, 5)), page=COURSE_PAGE, course=popular)
+    make_event(third, _noon(date(2026, 1, 5)), page=COURSE_PAGE, course=reviewed_by_excluded)
+    for user in (first, second, third):
+        make_event(user, _noon(date(2026, 1, 5)), page=COURSE_PAGE, course=reviewed_after_view)
+    make_review(
+        course_offering=course_offering_factory(course=reviewed_after_view), on=date(2026, 1, 6)
+    )
+    make_review(
+        course_offering=course_offering_factory(course=reviewed_by_excluded),
+        student=student_factory(user=excluded),
+    )
+
+    rows = _rows("uncovered_demand")
+
+    assert rows == [
+        {"course_id": popular.id, "title": "Popular", "viewers": 2},
+        {"course_id": reviewed_by_excluded.id, "title": "Reviewed by excluded", "viewers": 1},
+    ]
