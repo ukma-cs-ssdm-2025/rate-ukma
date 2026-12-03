@@ -62,3 +62,4 @@ overrides:
   tinypool@<2.1.2: 2.1.2
   source-map-js@<1.2.2: 1.2.2
   follow-redirects@<1.16.2: 1.16.2
+  cross-spawn@>=7.0.0 <7.1.0: 7.1.2

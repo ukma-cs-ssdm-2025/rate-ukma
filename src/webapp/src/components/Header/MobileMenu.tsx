@@ -10,6 +10,7 @@ import { useHeaderNotifications } from "./HeaderNotificationsProvider";
 import type { NavigationItem, ThemeOption } from "./navigationData";
 import { themeOptions } from "./navigationData";
 import { Logo } from "../Logo";
+import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 
 interface MobileMenuProps {
@@ -39,6 +40,7 @@ function NavigationLinks({
 				>
 					<Link to={item.href} onClick={onClose}>
 						{item.label}
+						{item.badge ? <Badge className="ml-2">{item.badge}</Badge> : null}
 					</Link>
 				</Button>
 			))}

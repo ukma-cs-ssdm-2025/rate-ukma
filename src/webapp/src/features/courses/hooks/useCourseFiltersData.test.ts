@@ -124,7 +124,7 @@ describe("useCourseFiltersData", () => {
 			expect(ranges[1].key).toBe("use");
 			expect(ranges[1].label).toBe("Корисність");
 			expect(ranges[2].key).toBe("credits");
-			expect(ranges[2].label).toBe("Кредити ECTS");
+			expect(ranges[2].label).toBe("Кредити");
 		});
 
 		it("should include current filter values in range configs", () => {

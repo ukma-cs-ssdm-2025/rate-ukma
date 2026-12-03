@@ -5,7 +5,21 @@ export const PLAN_LIMITS = {
 	totalCredits: 240,
 	minProfOrientedCredits: 54,
 	maxElectiveCredits: 25,
+	minYearCredits: 58,
+	maxYearCredits: 62,
 } as const;
+
+export type YearCreditsCheck = "within" | "below" | "above";
+
+export function checkYearCredits(credits: number): YearCreditsCheck {
+	if (credits < PLAN_LIMITS.minYearCredits) {
+		return "below";
+	}
+	if (credits > PLAN_LIMITS.maxYearCredits) {
+		return "above";
+	}
+	return "within";
+}
 
 export const CREDITS_FILTER_RANGE: [number, number] = [0.5, 16];
 export const CREDITS_FILTER_STEP = 0.5;

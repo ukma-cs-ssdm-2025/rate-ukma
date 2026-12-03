@@ -1,5 +1,6 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, CircleCheck } from "lucide-react";
 
+import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import {
 	Collapsible,
@@ -10,8 +11,9 @@ import { formatAcademicYearLabel } from "@/features/courses/courseFormatting";
 import { testIds } from "@/lib/test-ids";
 import type { PlanYear, SemesterTermEnum } from "@/lib/api/generated";
 import type { PlanActions } from "../hooks/usePlanActions";
-import { formatPlanCredits } from "../planFormatting";
 import { yearCredits } from "../planRules";
+import { YearCreditsWarning } from "./PlanLimitWarning";
+import { PlanLoad } from "./PlanLoad";
 import { PlanSemesterGrid } from "./PlanSemesterGrid";
 
 interface PlanYearSectionProps {
@@ -21,6 +23,8 @@ interface PlanYearSectionProps {
 	readonly showBackups: boolean;
 	readonly actions: PlanActions;
 	readonly onAddCourse: (studyYear: number, term: SemesterTermEnum) => void;
+	readonly warningDismissed: boolean;
+	readonly onDismissWarning: () => void;
 }
 
 export function PlanYearSection({
@@ -30,10 +34,13 @@ export function PlanYearSection({
 	showBackups,
 	actions,
 	onAddCourse,
+	warningDismissed,
+	onDismissWarning,
 }: PlanYearSectionProps) {
 	const studyYear = year.study_year ?? 0;
 	const title = `${studyYear} курс`;
 	const editable = year.year_status !== "done";
+	const credits = yearCredits(year);
 
 	return (
 		<Collapsible open={open} onOpenChange={onOpenChange} asChild>
@@ -42,24 +49,41 @@ export function PlanYearSection({
 					aria-label={title}
 					data-testid={testIds.personalPlan.yearSection}
 				>
-					<CollapsibleTrigger className="group flex w-full items-center gap-4 rounded-xl px-5 py-4 text-left">
-						<ChevronDown
-							aria-hidden
-							className="size-4.5 shrink-0 -rotate-90 text-muted-foreground transition-transform group-data-[state=open]:rotate-0"
-						/>
-						<span className="flex min-w-36 grow items-baseline gap-2.5">
-							<span className="text-lg font-semibold">{title}</span>
-							<span className="text-sm text-muted-foreground">
-								{formatAcademicYearLabel(year.academic_year_start, "FALL")}
+					<div className="relative flex items-center gap-4 px-5 py-4">
+						<CollapsibleTrigger className="group flex min-w-0 grow items-center gap-4 rounded-xl text-left after:absolute after:inset-0 after:rounded-xl">
+							<ChevronDown
+								aria-hidden
+								className="size-4.5 shrink-0 -rotate-90 text-muted-foreground transition-transform group-data-[state=open]:rotate-0"
+							/>
+							<span className="flex min-w-36 grow flex-wrap items-center gap-x-2.5 gap-y-1">
+								<span className="text-lg font-semibold">{title}</span>
+								<span className="text-sm text-muted-foreground">
+									{formatAcademicYearLabel(year.academic_year_start, "FALL")}
+								</span>
+								{year.year_status === "current" ? (
+									<Badge variant="secondary">зараз</Badge>
+								) : null}
 							</span>
+						</CollapsibleTrigger>
+						<span className="flex items-center gap-2">
+							{editable ? (
+								warningDismissed ? null : (
+									<span className="relative z-10 flex">
+										<YearCreditsWarning
+											credits={credits}
+											onDismiss={onDismissWarning}
+										/>
+									</span>
+								)
+							) : (
+								<CircleCheck
+									aria-label="Рік пройдено"
+									className="size-4 text-primary"
+								/>
+							)}
+							<PlanLoad credits={credits} />
 						</span>
-						<span className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
-							<strong className="text-foreground">
-								{formatPlanCredits(yearCredits(year))}
-							</strong>{" "}
-							ECTS
-						</span>
-					</CollapsibleTrigger>
+					</div>
 					<CollapsibleContent className="px-5 pt-1 pb-5">
 						<PlanSemesterGrid
 							studyYear={studyYear}

@@ -11,11 +11,8 @@ import { testIds } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
 import { useCourseLoad } from "../hooks/useCourseLoad";
 import { courseKindFor } from "../planOffering";
-import {
-	formatPlanCredits,
-	formatReviewsCount,
-	PLAN_KIND_STYLES,
-} from "../planFormatting";
+import { formatReviewsCount, PLAN_KIND_STYLES } from "../planFormatting";
+import { PlanLoad } from "./PlanLoad";
 
 interface CatalogCourseRowProps {
 	readonly course: CourseList;
@@ -87,14 +84,11 @@ export function CatalogCourseRow({
 					value={hasRatings ? course.avg_usefulness : null}
 					tone={getUsefulnessTone(hasRatings ? course.avg_usefulness : null)}
 				/>
-				<span
-					className={cn(
-						"w-28 text-right font-semibold whitespace-nowrap tabular-nums",
-						load.isLoading && "animate-pulse text-muted-foreground",
-					)}
-				>
-					{formatPlanCredits(load.credits)} ECTS / {load.weeklyHours ?? "—"} год
-				</span>
+				<PlanLoad
+					credits={load.credits}
+					weeklyHours={load.weeklyHours}
+					className={cn("w-32 text-right", load.isLoading && "animate-pulse")}
+				/>
 			</span>
 			<span className="flex shrink-0 gap-1.5">
 				<Button

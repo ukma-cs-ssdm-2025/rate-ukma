@@ -127,15 +127,15 @@ describe("courseFormatting", () => {
 
 	describe("formatCredits", () => {
 		it("should format integer credits without decimals", () => {
-			expect(formatCredits("5")).toBe("5 ECTS");
+			expect(formatCredits("5")).toBe("5 кред.");
 		});
 
 		it("should keep one decimal for fractional credits", () => {
-			expect(formatCredits("4.5")).toBe("4.5 ECTS");
+			expect(formatCredits("4.5")).toBe("4.5 кред.");
 		});
 
-		it("should pass through unparsable credits with the ECTS suffix", () => {
-			expect(formatCredits("багато")).toBe("багато ECTS");
+		it("should pass through unparsable credits with the credits suffix", () => {
+			expect(formatCredits("багато")).toBe("багато кред.");
 		});
 
 		it("should return null when credits are missing", () => {

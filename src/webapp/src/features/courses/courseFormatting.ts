@@ -68,9 +68,9 @@ export function formatCredits(credits?: string | null): string | null {
 	}
 	const parsed = Number.parseFloat(credits);
 	if (!Number.isFinite(parsed)) {
-		return `${credits} ECTS`;
+		return `${credits} кред.`;
 	}
-	return `${Number.isInteger(parsed) ? parsed.toFixed(0) : parsed.toFixed(1)} ECTS`;
+	return `${Number.isInteger(parsed) ? parsed.toFixed(0) : parsed.toFixed(1)} кред.`;
 }
 
 export function formatWeeklyHours(hours?: number | null): string | null {

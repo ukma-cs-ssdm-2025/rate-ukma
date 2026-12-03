@@ -1,7 +1,6 @@
 import { useState } from "react";
 
 import { useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/Button";
 import {
@@ -19,7 +18,6 @@ import { getSemesterTermDisplay } from "@/lib/semester-term";
 import type {
 	CourseOffering,
 	PlanSlot,
-	PlanYear,
 	SemesterTermEnum,
 } from "@/lib/api/generated";
 import { useAuth } from "@/lib/auth/useAuth";
@@ -27,31 +25,25 @@ import { testIds } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
 import { usePersonalPlan } from "../hooks/usePersonalPlan";
 import type { PlanTarget } from "../hooks/usePlanActions";
-import {
-	formatPlanCredits,
-	getSemesterTitle,
-	PLAN_KIND_STYLES,
-} from "../planFormatting";
+import { PLAN_KIND_STYLES } from "../planFormatting";
 import { courseKindFor, offeringForTerm, offeringLoad } from "../planOffering";
-import { isPlanTerm } from "../planTimeline";
+import {
+	firstOpenTarget,
+	plannableYears,
+	yearWithMandatory,
+} from "../planPlacement";
+import type { PlannableYear } from "../planPlacement";
 import type { PlannedPlace } from "../planTimeline";
+import { announcePlaced, announceRemoved } from "../planToasts";
 import type { PlanCandidate } from "./AddToPlanButton";
-
-function offeredTerms(
-	offerings: readonly CourseOffering[],
-): Set<SemesterTermEnum> {
-	const terms = offerings.flatMap((offering) => [
-		offering.semester_term?.toUpperCase(),
-		...(offering.terms ?? []).map((term) => term.semester_term?.toUpperCase()),
-	]);
-	return new Set(terms.filter(isPlanTerm));
-}
+import { PlanLoad } from "./PlanLoad";
 
 interface AddToPlanDialogProps {
 	readonly open: boolean;
 	readonly onOpenChange: (open: boolean) => void;
 	readonly course: PlanCandidate;
 	readonly place: PlannedPlace | null;
+	readonly initialSlot?: PlanSlot;
 }
 
 export function AddToPlanDialog({
@@ -76,6 +68,7 @@ export function AddToPlanDialog({
 function AddToPlanBody({
 	course,
 	place,
+	initialSlot,
 	onDone,
 }: Readonly<
 	Omit<AddToPlanDialogProps, "open" | "onOpenChange"> & {
@@ -86,39 +79,15 @@ function AddToPlanBody({
 	const { speciality } = useAuth();
 	const navigate = useNavigate();
 
-	const runsIn = offeredTerms(course.offerings);
-	const canGo = (term: SemesterTermEnum | undefined) =>
-		runsIn.size === 0 || (term !== undefined && runsIn.has(term));
-	const years = plan.years
-		.filter((year) => year.year_status !== "done")
-		.map((year) => ({
-			...year,
-			semesters: (year.semesters ?? []).filter(
-				(semester) =>
-					!semester.is_graduation_summer && canGo(semester.semester_term),
-			),
-		}))
-		.filter((year) => year.semesters.length > 0);
-	const firstOpen = years
-		.flatMap((year) =>
-			year.semesters.map((semester) => ({
-				study_year: year.study_year ?? 0,
-				semester_term: semester.semester_term ?? "FALL",
-			})),
-		)
-		.at(0);
+	const years = plannableYears(plan.years, course.offerings);
 
 	const [picked, setPicked] = useState<PlanTarget | null>(null);
-	const [slot, setSlot] = useState<PlanSlot>(place?.slot ?? "MAIN");
-	const target = picked ?? place?.target ?? firstOpen ?? null;
-
-	const takenIn = plan.years.find((year) =>
-		(year.semesters ?? []).some((semester) =>
-			(semester.main ?? []).some(
-				(item) => item.course_id === course.courseId && item.is_mandatory,
-			),
-		),
+	const [slot, setSlot] = useState<PlanSlot>(
+		initialSlot ?? place?.slot ?? "MAIN",
 	);
+	const target = picked ?? place?.target ?? firstOpenTarget(years);
+
+	const takenIn = yearWithMandatory(plan.years, course.courseId);
 
 	const kind = courseKindFor(course.specialities, speciality?.id);
 	const load = target
@@ -134,14 +103,10 @@ function AddToPlanBody({
 		}
 		plan.actions.add(target, course.courseId, slot, () => {
 			onDone();
-			toast.success(
-				`${place ? "Перенесено" : "Додано"} в ІНП: ${target.study_year} курс, ${getSemesterTitle(target.semester_term).toLowerCase()}`,
-				{
-					action: {
-						label: "Відкрити ІНП",
-						onClick: () => void navigate({ to: "/plan" }),
-					},
-				},
+			announcePlaced(
+				target,
+				Boolean(place),
+				() => void navigate({ to: "/plan" }),
 			);
 		});
 	};
@@ -152,7 +117,7 @@ function AddToPlanBody({
 		}
 		plan.actions.remove(course.courseId, () => {
 			onDone();
-			toast.success("Прибрано з ІНП");
+			announceRemoved();
 		});
 	};
 
@@ -221,11 +186,8 @@ function AddToPlanBody({
 							<span className={cn("font-medium", PLAN_KIND_STYLES[kind].text)}>
 								{PLAN_KIND_STYLES[kind].groupLabel}
 							</span>
-							<span className="text-muted-foreground tabular-nums">
-								{" · "}
-								{formatPlanCredits(load.credits)} ECTS /{" "}
-								{load.weeklyHours ?? "—"} год
-							</span>
+							<span className="text-muted-foreground">{" · "}</span>
+							<PlanLoad credits={load.credits} weeklyHours={load.weeklyHours} />
 						</p>
 					) : null}
 				</div>
@@ -274,7 +236,7 @@ function YearSemesters({
 	offerings,
 	onPick,
 }: Readonly<{
-	year: PlanYear & { semesters: NonNullable<PlanYear["semesters"]> };
+	year: PlannableYear;
 	selected: PlanTarget | null;
 	offerings: readonly CourseOffering[];
 	onPick: (target: PlanTarget) => void;
@@ -313,9 +275,7 @@ function YearSemesters({
 								{calendarYear(academicYearStart, term)}
 							</span>
 						</span>
-						<span className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">
-							<SemesterLoad offerings={offerings} term={term} />
-						</span>
+						<SemesterLoad offerings={offerings} term={term} />
 					</label>
 				);
 			})}
@@ -331,9 +291,5 @@ function SemesterLoad({
 		offeringForTerm(offerings, term),
 		term,
 	);
-	return (
-		<>
-			{formatPlanCredits(credits)} ECTS / {weeklyHours ?? "—"} год
-		</>
-	);
+	return <PlanLoad credits={credits} weeklyHours={weeklyHours} />;
 }

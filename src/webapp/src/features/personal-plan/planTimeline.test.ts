@@ -24,8 +24,11 @@ const years: PlanYear[] = [
 		semesters: [
 			{
 				semester_term: "FALL",
-				main: [course("taken", { is_mandatory: true })],
-				backup: [],
+				main: [
+					course("taken", { is_mandatory: true }),
+					course("past-elective"),
+				],
+				backup: [course("past-spare")],
 				is_graduation_summer: false,
 			},
 		],
@@ -68,6 +71,13 @@ describe("findPlannedCourse", () => {
 		});
 	});
 
+	it.each(["past-elective", "past-spare"])(
+		"locks %s because its year is already done",
+		(courseId) => {
+			expect(findPlannedCourse(years, courseId)?.locked).toBe(true);
+		},
+	);
+
 	it("answers with the first semester of a multi-semester course", () => {
 		expect(findPlannedCourse(years, "two-terms")?.target).toEqual({
 			study_year: 3,
@@ -83,6 +93,8 @@ describe("findPlannedCourse", () => {
 describe("allCourseIds", () => {
 	it("lists a multi-semester course once", () => {
 		expect([...allCourseIds(years)].sort()).toEqual([
+			"past-elective",
+			"past-spare",
 			"pick",
 			"spare",
 			"taken",

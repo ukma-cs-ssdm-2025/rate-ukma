@@ -5,6 +5,7 @@ import Layout from "@/components/Layout";
 import { useAuth } from "@/lib/auth/useAuth";
 import { useFeatureFlagState } from "@/lib/feature-flags/useFeatureFlag";
 import { testIds } from "@/lib/test-ids";
+import { useDismissedYearWarnings } from "../hooks/useDismissedYearWarnings";
 import { usePersonalPlan } from "../hooks/usePersonalPlan";
 import { allCourseIds } from "../planTimeline";
 import type { PlanYear } from "@/lib/api/generated";
@@ -70,6 +71,8 @@ function PersonalPlan() {
 	const [showBackups, setShowBackups] = useState(true);
 	const [openYears, setOpenYears] = useState<Record<number, boolean>>({});
 	const [addTarget, setAddTarget] = useState<PlanTarget | null>(null);
+	const { user } = useAuth();
+	const warnings = useDismissedYearWarnings(user?.id, plan.years);
 
 	const plannedCourseIds = useMemo(
 		() => allCourseIds(plan.years),
@@ -100,6 +103,8 @@ function PersonalPlan() {
 				showBackups={showBackups}
 				backupCount={plan.summary.backupCount}
 				onShowBackupsChange={setShowBackups}
+				hiddenWarningCount={warnings.hiddenCount}
+				onRestoreWarnings={warnings.restore}
 			/>
 			<PlanCreditsSummary summary={plan.summary} />
 
@@ -119,6 +124,8 @@ function PersonalPlan() {
 						}
 						showBackups={showBackups}
 						actions={plan.actions}
+						warningDismissed={warnings.isDismissed(year)}
+						onDismissWarning={() => warnings.dismiss(year)}
 						onAddCourse={(studyYear, term) =>
 							setAddTarget({ study_year: studyYear, semester_term: term })
 						}

@@ -159,6 +159,10 @@ export const testIds = {
 		catalogRow: "personal-plan-catalog-row",
 		addToPlanButton: "personal-plan-add-to-plan-button",
 		addToPlanDialog: "personal-plan-add-to-plan-dialog",
+		inPlanButton: "personal-plan-in-plan-button",
+		planMenuTrigger: "personal-plan-menu-trigger",
+		limitWarning: "personal-plan-limit-warning",
+		restoreWarnings: "personal-plan-restore-warnings",
 		errorState: "personal-plan-error-state",
 	},
 

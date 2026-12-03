@@ -174,7 +174,7 @@ describe("CourseFiltersPanel", () => {
 			);
 
 			// Assert
-			expect(screen.getByText("Кредити ECTS")).toBeInTheDocument();
+			expect(screen.getByText("Кредити")).toBeInTheDocument();
 			expect(screen.getByText("4–5.5")).toBeInTheDocument();
 		});
 	});
@@ -244,7 +244,7 @@ describe("CourseFiltersPanel", () => {
 			const setParams = vi.fn();
 			render(<TestWrapper setParams={setParams} />);
 
-			screen.getByRole("slider", { name: "Кредити ECTS, від" }).focus();
+			screen.getByRole("slider", { name: "Кредити, від" }).focus();
 			await user.keyboard("{ArrowRight}");
 
 			expect(setParams).toHaveBeenLastCalledWith(
@@ -262,7 +262,7 @@ describe("CourseFiltersPanel", () => {
 				/>,
 			);
 
-			screen.getByRole("slider", { name: "Кредити ECTS, від" }).focus();
+			screen.getByRole("slider", { name: "Кредити, від" }).focus();
 			await user.keyboard("{ArrowRight}");
 
 			expect(setParams).toHaveBeenLastCalledWith(

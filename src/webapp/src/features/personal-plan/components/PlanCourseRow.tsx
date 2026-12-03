@@ -6,19 +6,21 @@ import { ArrowUp, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { testIds } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
-import { formatPlanCredits, PLAN_KIND_STYLES } from "../planFormatting";
+import { PLAN_KIND_STYLES } from "../planFormatting";
 import type { PlanCourse } from "@/lib/api/generated";
 import { parseCredits } from "../planOffering";
+import { PlanLoad } from "./PlanLoad";
 
-function CourseLoad({ course }: Readonly<{ course: PlanCourse }>) {
+function CourseLoad({
+	course,
+	muted = false,
+}: Readonly<{ course: PlanCourse; muted?: boolean }>) {
 	return (
-		<span className="whitespace-nowrap text-sm font-semibold tabular-nums">
-			{formatPlanCredits(parseCredits(course.credits))}{" "}
-			<span className="text-xs font-normal text-muted-foreground">ECTS</span>
-			<span className="text-xs font-normal text-muted-foreground/60"> / </span>
-			{course.weekly_hours ?? "—"}{" "}
-			<span className="text-xs font-normal text-muted-foreground">год</span>
-		</span>
+		<PlanLoad
+			credits={parseCredits(course.credits)}
+			weeklyHours={course.weekly_hours ?? null}
+			muted={muted}
+		/>
 	);
 }
 
@@ -47,24 +49,9 @@ function RowAction({
 	);
 }
 
-function KindStripe({
-	course,
-	faded = false,
-}: Readonly<{ course: PlanCourse; faded?: boolean }>) {
+function KindLabel({ course }: Readonly<{ course: PlanCourse }>) {
 	const style = PLAN_KIND_STYLES[course.type_kind ?? "ELECTIVE"];
-	return (
-		<>
-			<span
-				aria-hidden
-				className={cn(
-					"absolute inset-y-0 left-0 w-1",
-					style.dot,
-					faded && "opacity-50",
-				)}
-			/>
-			<span className="sr-only">{style.groupLabel}: </span>
-		</>
-	);
+	return <span className="sr-only">{style.groupLabel}: </span>;
 }
 
 interface PlanCourseRowProps {
@@ -75,10 +62,10 @@ interface PlanCourseRowProps {
 export function PlanCourseRow({ course, onRemove }: PlanCourseRowProps) {
 	return (
 		<div
-			className="relative flex min-h-11 items-center gap-2.5 overflow-hidden rounded-lg border bg-muted/50 py-1.5 pr-2 pl-4"
+			className="flex min-h-11 items-center gap-2.5 rounded-lg bg-muted/60 py-1.5 pr-2 pl-4"
 			data-testid={testIds.personalPlan.courseRow}
 		>
-			<KindStripe course={course} />
+			<KindLabel course={course} />
 			<Link
 				to="/courses/$courseId"
 				params={{ courseId: course.course_id ?? "" }}
@@ -109,18 +96,14 @@ export function PlanBackupRow({
 }: PlanBackupRowProps) {
 	return (
 		<div
-			className="relative flex min-h-11 items-center gap-2.5 overflow-hidden rounded-lg border border-dashed bg-background py-1.5 pr-2 pl-4"
+			className="flex min-h-11 items-center gap-2.5 rounded-lg border border-dashed bg-background py-1.5 pr-2 pl-4"
 			data-testid={testIds.personalPlan.backupRow}
 		>
-			<KindStripe course={course} faded />
+			<KindLabel course={course} />
 			<span className="min-w-0 grow text-sm leading-snug font-medium text-muted-foreground">
 				{course.title}
 			</span>
-			<span className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
-				{formatPlanCredits(parseCredits(course.credits))}{" "}
-				<span className="text-xs">ECTS</span> / {course.weekly_hours ?? "—"}{" "}
-				<span className="text-xs">год</span>
-			</span>
+			<CourseLoad course={course} muted />
 			{onPromote ? (
 				<RowAction
 					label={`Зробити основною: ${course.title}`}
