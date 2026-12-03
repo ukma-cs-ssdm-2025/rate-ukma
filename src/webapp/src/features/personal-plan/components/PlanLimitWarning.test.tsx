@@ -27,6 +27,19 @@ describe("YearCreditsWarning", () => {
 		);
 	});
 
+	it("stays open after a click on a hover-opened explanation", async () => {
+		const user = userEvent.setup();
+		const trigger = renderWarning();
+
+		await user.hover(trigger);
+		await screen.findByRole("button", DISMISS);
+		await user.click(trigger);
+		await user.unhover(trigger);
+		await new Promise((resolve) => setTimeout(resolve, 300));
+
+		expect(screen.getByRole("button", DISMISS)).toBeTruthy();
+	});
+
 	it("stays open while keyboard focus is inside, even when the mouse leaves", async () => {
 		const user = userEvent.setup();
 		const trigger = renderWarning();

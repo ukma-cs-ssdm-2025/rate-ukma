@@ -29,7 +29,7 @@ const CLOSE_DELAY_MS = 150;
 function useHoverOpen() {
 	const [open, setOpenState] = useState(false);
 	const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-	const openedByHover = useRef(false);
+	const pinned = useRef(false);
 	const focusInside = useRef(false);
 
 	useEffect(() => () => clearTimeout(closeTimer.current), []);
@@ -38,6 +38,7 @@ function useHoverOpen() {
 		clearTimeout(closeTimer.current);
 		if (!next) {
 			focusInside.current = false;
+			pinned.current = false;
 		}
 		setOpenState(next);
 	};
@@ -48,25 +49,30 @@ function useHoverOpen() {
 		}
 		clearTimeout(closeTimer.current);
 		if (!open) {
-			openedByHover.current = true;
+			pinned.current = false;
 			setOpenState(true);
 		}
 	};
 	const onPointerLeave = (event: PointerEvent) => {
-		if (event.pointerType !== "mouse" || focusInside.current) {
+		if (
+			event.pointerType !== "mouse" ||
+			pinned.current ||
+			focusInside.current
+		) {
 			return;
 		}
 		closeTimer.current = setTimeout(() => setOpen(false), CLOSE_DELAY_MS);
 	};
 
 	const openOnClick = () => {
-		openedByHover.current = false;
-		setOpen(true);
+		clearTimeout(closeTimer.current);
+		pinned.current = true;
+		setOpenState(true);
 	};
 
 	const contentFocus = {
 		onOpenAutoFocus: (event: Event) => {
-			if (openedByHover.current) {
+			if (!pinned.current) {
 				event.preventDefault();
 			}
 		},
