@@ -180,7 +180,7 @@ Here's how it looks for us. There's one parser image, and it starts with differe
 
 The API updates step by step, as on the previous slide.
 
-The worker updates differently, with the Recreate strategy. The old one stops first, then the new one starts. Two workers at once would run the same scheduled job, so a short gap is better than an overlap.
+The worker updates differently, with the Recreate strategy. The old one stops first, then the new one starts. Two workers at once would run the same scheduled job, so a short gap is better than an overlap. This holds for a normal update. Force-deleting a running pod can let its replacement start before the old process has stopped, so never force-delete the worker without checking that it has terminated.
 
 The third object has a different type: Job. That's next.
 -->
@@ -240,7 +240,7 @@ An Ingress is a rule: send requests for the domain data.rateukma.com, path slash
 
 It's important to separate the rule from what executes it. An Ingress does nothing by itself. It's read by an ingress controller, which for us is Traefik. Traefik is a regular proxy running in the cluster, and it does the job nginx does in the main app.
 
-k3s ships with Traefik, so we didn't install it separately. We accept HTTPS only, so a client can't send its API key in plain text.
+k3s ships with Traefik, so we didn't install it separately. The API route works over HTTPS only. Port 80 stays open for certificate challenges, so clients must use HTTPS: a key sent over HTTP has already left the client in plain text when the server refuses it.
 -->
 
 ---

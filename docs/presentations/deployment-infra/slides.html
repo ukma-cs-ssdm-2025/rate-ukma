@@ -394,7 +394,7 @@ There's also a liveness probe: it checks a container that's already running and 
 
 The API updates step by step, as on the previous slide.
 
-The worker updates differently, with the Recreate strategy. The old one stops first, then the new one starts. Two workers at once would run the same scheduled job, so a short gap is better than an overlap.
+The worker updates differently, with the Recreate strategy. The old one stops first, then the new one starts. Two workers at once would run the same scheduled job, so a short gap is better than an overlap. This holds for a normal update. Force-deleting a running pod can let its replacement start before the old process has stopped, so never force-delete the worker without checking that it has terminated.
 
 The third object has a different type: Job. That's next.</p></div><div class="bespoke-marp-note" data-index="8" tabindex="0"><p>A Job runs a pod to completion. A database migration is a perfect fit: it has to run once and exit.
 
@@ -412,7 +412,7 @@ The limitation: this address works only inside the cluster. Access from outside 
 
 It's important to separate the rule from what executes it. An Ingress does nothing by itself. It's read by an ingress controller, which for us is Traefik. Traefik is a regular proxy running in the cluster, and it does the job nginx does in the main app.
 
-k3s ships with Traefik, so we didn't install it separately. We accept HTTPS only, so a client can't send its API key in plain text.</p></div><div class="bespoke-marp-note" data-index="11" tabindex="0"><p>The YAML in our public repository has no passwords. It only has references: take the value from this Secret under this key. The pod receives it as an environment variable.
+k3s ships with Traefik, so we didn't install it separately. The API route works over HTTPS only. Port 80 stays open for certificate challenges, so clients must use HTTPS: a key sent over HTTP has already left the client in plain text when the server refuses it.</p></div><div class="bespoke-marp-note" data-index="11" tabindex="0"><p>The YAML in our public repository has no passwords. It only has references: take the value from this Secret under this key. The pod receives it as an environment variable.
 
 Look at the second column. Our workflow creates two Secrets from GitHub secrets. But the other two are created by programs inside the cluster. The database password never passes through GitHub at all.
 
