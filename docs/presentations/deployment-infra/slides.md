@@ -49,7 +49,7 @@ Today we'll walk through how our new service, UKMA Data, is deployed. I don't ex
 ### UKMA Data
 
 - Kubernetes on a VM
-- staging only for now
+- one environment, live
 - Traefik and operators
 
 </div>
@@ -61,6 +61,8 @@ Today we'll walk through how our new service, UKMA Data, is deployed. I don't ex
 To avoid confusion: the main Rate UKMA app hasn't moved anywhere. It runs on Docker Compose, with one virtual machine per environment, and it's updated over SSH.
 
 UKMA Data is a separate service that collects SAZ data. It has its own database, its own release cycle and its own cluster. Kubernetes applies only to this service.
+
+UKMA Data has one environment, live. SAZ has no test copy, so a second environment would crawl the same source with the same account and produce the same data. We check changes locally and in pull request checks instead.
 -->
 
 ---
@@ -234,7 +236,7 @@ The limitation: this address works only inside the cluster. Access from outside 
 <p class="doing">An Ingress is only a record. Traefik, built into k3s, carries it out.</p>
 
 <!--
-An Ingress is a rule: send requests for the domain data.staging.rateukma.com, path slash, to the Service parser-api.
+An Ingress is a rule: send requests for the domain data.rateukma.com, path slash, to the Service parser-api.
 
 It's important to separate the rule from what executes it. An Ingress does nothing by itself. It's read by an ingress controller, which for us is Traefik. Traefik is a regular proxy running in the cluster, and it does the job nginx does in the main app.
 
@@ -388,7 +390,7 @@ The firewall allows three ports in. The Kubernetes API port is closed, and we'll
 
 ---
 
-## Three layers, three workflows
+## Four layers, four workflows
 
 <p class="big">Each layer is updated separately, through GitHub Actions.</p>
 
@@ -397,6 +399,7 @@ The firewall allows three ports in. The Kubernetes API port is closed, and we'll
 | Machine     | VM, firewall, k3s            | Provision Parser VM | required     |
 | Platform    | operators, database, Secrets | Parser Platform     | required     |
 | Application | api, worker, migrations      | Deploy Parser       | not required |
+| Alerts      | Grafana rules, Telegram      | Parser Alerts       | required     |
 
 <p class="doing">The lower the layer, the less often it changes and the more a mistake costs.</p>
 
@@ -407,7 +410,9 @@ The bottom level: Terraform creates the virtual machine and the firewall. We run
 
 The second level is the platform: operators, the namespace, the database. First a diff, then an apply after approval.
 
-The top level is the application. It changes most often, so there's no approval here. Access rights provide the limits instead, and we'll get to those in two slides.
+The application level changes most often, so there's no approval here. Access rights provide the limits instead, and we'll get to those in three slides.
+
+The newest level is the alerts. Terraform keeps the Grafana alert rules and the Telegram channel in code, and a change goes through a plan and an approved apply, the same as the machine.
 -->
 
 ---
@@ -416,18 +421,43 @@ The top level is the application. It changes most often, so there's no approval 
 
 ![w:1000px Five deployment steps](assets/dg-deploy-steps.svg)
 
-<p class="doing">Started by hand: a version and an environment. One deploy per environment at a time.</p>
+<p class="doing">Starts on a merge that changes the parser, or by hand with a version. One deploy at a time.</p>
 
 <!--
 Here's one run of Deploy Parser.
 
 Step one: find the right image tag in ghcr.io. The image is built only when the parser code changes, so we take the newest release at or below the requested version.
 
-Step two: kustomize assembles the final YAML from the base files and the environment settings. For staging, that's the domain, for example.
+Step two: kustomize assembles the final YAML from the base files and the live settings. The domain is one of them, for example.
 
 Then comes the migration as a Job, then the rollout, and finally the check: curl the health endpoint, which also verifies the certificate, and look in the worker logs for the line about connecting to the database.
 
-Right now this is a manual start through Run workflow. There's no automatic start after a merge yet.
+A push to main that changes the parser starts this by itself: the pipeline cuts a parser version and deploys it to live. You can also start it by hand with Run workflow and a version, for a redeploy or a rollback. Parser-only pushes don't run the web app's pipeline.
+-->
+
+---
+
+## Watching the service
+
+<p class="big">Rate UKMA keeps working when UKMA Data fails, so nothing reports it unless we do.</p>
+
+| Step          | What happens                                  |
+| ------------- | --------------------------------------------- |
+| Collect       | Alloy in the cluster reads metrics and logs   |
+| Store         | Grafana Cloud keeps them                      |
+| Evaluate      | alert rules check them every minute           |
+| Notify        | Telegram channel gets the message             |
+
+<p class="doing">Failed crawl, stale data, API down, full disk, failing backup: each has a rule.</p>
+
+<!--
+A failure here is silent. Say SAZ renames a field: every page fails to parse, the data stops changing, and no user sees an error, because Rate UKMA keeps serving what it already has.
+
+So the cluster watches itself. Alloy runs in the cluster and sends metrics and logs to Grafana Cloud. The alert rules live in Terraform, not in the Grafana interface, so a change to a rule is a pull request.
+
+When a rule fires, it sends a message to a Telegram channel. Most rules wait a few minutes before they fire, so a short blip doesn't wake anyone. We also have one check from outside the cluster, which calls the health endpoint every two minutes. It still works when the whole machine is down.
+
+Logs and alerts carry ids and counts, never names, emails or page content.
 -->
 
 ---
@@ -460,17 +490,17 @@ One caveat: this isn't a full boundary for secrets. A pod started by this identi
 ### Reliability
 
 - one node: VM down, everything down
-- no database backups yet
-- data only on the VM's disk
+- daily backup to object storage, kept 7 days
+- data lives on the VM's disk
 
 </div>
 <div class="card">
 
 ### Not done yet
 
-- no live, staging only
-- deploys start by hand
-- no cluster monitoring
+- no restore from a backup tried yet
+- no network policy between pods
+- no staging, by decision
 
 </div>
 </div>
@@ -478,11 +508,13 @@ One caveat: this isn't a full boundary for secrets. A pod started by this identi
 <!--
 To be honest about what we don't have yet.
 
-Everything is on one machine, so automatic failover protects only against a single pod failing. There are no parser-db backups yet, they're planned in issue seven hundred seventy-two. Recreating the machine deletes the data, so the server has delete protection in Terraform.
+Everything is on one machine, so automatic failover protects only against a single pod failing. Recreating the machine deletes the data, so the server has delete protection in Terraform.
 
-For live, the spec plans a separate machine with sixteen gigabytes. Cluster monitoring is also still ahead and needs its own decision.
+There is a daily backup of the database to Hetzner Object Storage, with seven days of history. But a backup nobody has restored is only a hope. Restoring it into a fresh cluster is the next thing we test.
 
-All of this is acceptable for staging. For live, backups and monitoring are mandatory.
+Pods can still talk to each other freely. A network policy that allows only the ingress to the API and the app to the database is planned.
+
+And there's no staging. That's a decision, not a gap: SAZ has no sandbox, so a second environment would crawl the same source. We rehearse changes locally and in pull request checks.
 -->
 
 ---
