@@ -105,10 +105,13 @@ def test_create_rejects_field_when_value_not_allowed(token_client, body, field):
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_create_rejects_rating_form_open_when_source_missing(token_client):
+@pytest.mark.parametrize(
+    "name", [ProductEventName.RATING_FORM_OPENED, ProductEventName.RATING_EDIT_OPENED]
+)
+def test_create_rejects_rating_form_open_when_source_missing(token_client, name):
     response = token_client.post(
         reverse("product-event-create"),
-        data={"name": ProductEventName.RATING_FORM_OPENED, "page": "/courses/$courseId"},
+        data={"name": name, "page": "/courses/$courseId"},
         format="json",
     )
 

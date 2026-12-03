@@ -27,6 +27,7 @@ class Migration(migrations.Migration):
                         choices=[
                             ("page_view", "Page View"),
                             ("rating_form_opened", "Rating Form Opened"),
+                            ("rating_edit_opened", "Rating Edit Opened"),
                         ],
                         max_length=50,
                     ),

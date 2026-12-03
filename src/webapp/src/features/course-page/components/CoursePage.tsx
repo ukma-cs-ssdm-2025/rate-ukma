@@ -36,7 +36,10 @@ import { RatingButton } from "@/features/ratings/components/RatingButton";
 import { RatingContinuationContext } from "@/features/ratings/RatingContinuationContext";
 import { CANNOT_RATE_TOOLTIP_TEXT } from "@/features/ratings/definitions/ratingDefinitions";
 import { useUserCourseRating } from "@/features/ratings/hooks/useUserCourseRating";
-import { sendRatingFormOpened } from "@/features/ratings/sendRatingFormOpened";
+import {
+	sendRatingEditOpened,
+	sendRatingFormOpened,
+} from "@/features/ratings/sendRatingFormOpened";
 import {
 	RatingFormSourceEnum,
 	useCoursesOfferingsList,
@@ -77,6 +80,10 @@ export function CoursePage({ courseId }: Readonly<{ courseId: string }>) {
 		},
 		[courseId],
 	);
+	const openRatingEdit = () => {
+		setIsRatingModalOpen(true);
+		sendRatingEditOpened(RatingFormSourceEnum.course_page, courseId);
+	};
 
 	const {
 		rating: userRating,
@@ -105,6 +112,10 @@ export function CoursePage({ courseId }: Readonly<{ courseId: string }>) {
 		) {
 			return;
 		}
+		if (isCourseError || isOfferingsError) {
+			continuation?.cancelFollowUp();
+			return;
+		}
 		const offering = attendedOfferings.find(
 			(item) => item.id === followUp.course_offering_id,
 		);
@@ -122,6 +133,8 @@ export function CoursePage({ courseId }: Readonly<{ courseId: string }>) {
 		isUserRatingLoading,
 		isCourseLoading,
 		isOfferingsLoading,
+		isCourseError,
+		isOfferingsError,
 	]);
 
 	if (isCourseLoading || isUserRatingLoading || isOfferingsLoading) {
@@ -241,9 +254,7 @@ export function CoursePage({ courseId }: Readonly<{ courseId: string }>) {
 						<CourseRatingsList
 							courseId={courseId}
 							userRating={userRating}
-							onEditUserRating={() =>
-								openRatingForm(RatingFormSourceEnum.course_page)
-							}
+							onEditUserRating={openRatingEdit}
 							onDeleteUserRating={() => setIsDeleteDialogOpen(true)}
 							rateAction={isDesktop ? rateAction : null}
 							hasAttended={hasAttendedCourse}

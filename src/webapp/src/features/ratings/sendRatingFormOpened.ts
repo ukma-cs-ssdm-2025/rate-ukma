@@ -15,14 +15,24 @@ const PAGE_BY_SOURCE = {
 	[RatingFormSourceEnum.my_ratings]: "/my-ratings",
 } satisfies Record<RatingFormSourceEnum, LinkProps["to"]>;
 
+function sendFormEvent(
+	name: ProductEventNameEnum,
+	source: RatingFormSourceEnum,
+	course: string,
+): void {
+	sendProductEvent({ name, page: PAGE_BY_SOURCE[source], course, source });
+}
+
 export function sendRatingFormOpened(
 	source: RatingFormSourceEnum,
 	course: string,
 ): void {
-	sendProductEvent({
-		name: ProductEventNameEnum.rating_form_opened,
-		page: PAGE_BY_SOURCE[source],
-		course,
-		source,
-	});
+	sendFormEvent(ProductEventNameEnum.rating_form_opened, source, course);
+}
+
+export function sendRatingEditOpened(
+	source: RatingFormSourceEnum,
+	course: string,
+): void {
+	sendFormEvent(ProductEventNameEnum.rating_edit_opened, source, course);
 }

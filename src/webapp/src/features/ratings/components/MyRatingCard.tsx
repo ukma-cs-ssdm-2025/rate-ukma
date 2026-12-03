@@ -12,7 +12,10 @@ import type { StudentRatingsDetailed } from "@/lib/api/generated";
 import { RatingFormSourceEnum } from "@/lib/api/generated";
 import { testIds } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
-import { sendRatingFormOpened } from "../sendRatingFormOpened";
+import {
+	sendRatingEditOpened,
+	sendRatingFormOpened,
+} from "../sendRatingFormOpened";
 import { DeleteRatingDialog } from "./DeleteRatingDialog";
 import { RatingModal } from "./RatingModal";
 
@@ -38,7 +41,8 @@ export function MyRatingCard({
 	const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 	const openRatingForm = () => {
 		setShowRatingModal(true);
-		sendRatingFormOpened(RatingFormSourceEnum.my_ratings, courseId);
+		const send = hasRating ? sendRatingEditOpened : sendRatingFormOpened;
+		send(RatingFormSourceEnum.my_ratings, courseId);
 	};
 
 	return (

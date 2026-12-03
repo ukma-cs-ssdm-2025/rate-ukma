@@ -87,6 +87,7 @@ class PlanYearStatus(models.TextChoices):
 class ProductEventName(models.TextChoices):
     PAGE_VIEW = "page_view", "Page View"
     RATING_FORM_OPENED = "rating_form_opened", "Rating Form Opened"
+    RATING_EDIT_OPENED = "rating_edit_opened", "Rating Edit Opened"
 
 
 class RatingFormSource(models.TextChoices):

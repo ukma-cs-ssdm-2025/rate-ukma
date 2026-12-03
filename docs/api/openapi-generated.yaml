@@ -7296,10 +7296,12 @@ components:
       enum:
       - page_view
       - rating_form_opened
+      - rating_edit_opened
       type: string
       description: |-
         * `page_view` - Page View
         * `rating_form_opened` - Rating Form Opened
+        * `rating_edit_opened` - Rating Edit Opened
     PromoBanner:
       type: object
       properties:

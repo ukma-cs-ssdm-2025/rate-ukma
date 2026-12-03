@@ -237,13 +237,12 @@ describe("CourseDetailsRoute", () => {
 			expect(sendProductEvent).toHaveBeenCalledOnce();
 			expect(sendProductEvent).toHaveBeenCalledWith({
 				...COURSE_PAGE_OPENED,
+				name: "rating_edit_opened",
 				source: "course_page",
 			});
 		});
 
-		it("reports the form opened for the follow-up after a review", () => {
-			// Arrange
-			attendCourse();
+		const renderWithFollowUp = (cancelFollowUp = vi.fn()) => {
 			const followUp: FollowUpRating = {
 				course_id: "course-1",
 				course_offering_id: "offering-1",
@@ -253,8 +252,6 @@ describe("CourseDetailsRoute", () => {
 				isAnonymous: false,
 				status: "requested",
 			};
-
-			// Act
 			render(
 				<HelmetProvider>
 					<RatingContinuationContext.Provider
@@ -262,13 +259,21 @@ describe("CourseDetailsRoute", () => {
 							complete: vi.fn(),
 							followUp,
 							beginFollowUp: vi.fn(),
-							cancelFollowUp: vi.fn(),
+							cancelFollowUp,
 						}}
 					>
 						<CourseDetailsRouteComponent />
 					</RatingContinuationContext.Provider>
 				</HelmetProvider>,
 			);
+		};
+
+		it("reports the form opened for the follow-up after a review", () => {
+			// Arrange
+			attendCourse();
+
+			// Act
+			renderWithFollowUp();
 
 			// Assert
 			expect(sendProductEvent).toHaveBeenCalledOnce();
@@ -276,6 +281,24 @@ describe("CourseDetailsRoute", () => {
 				...COURSE_PAGE_OPENED,
 				source: "after_review",
 			});
+		});
+
+		it("cancels the follow-up without an event when the course fails to load", () => {
+			// Arrange
+			attendCourse();
+			vi.mocked(useCoursesRetrieve).mockReturnValue({
+				data: undefined,
+				isLoading: false,
+				isError: true,
+			} as unknown as ReturnType<typeof useCoursesRetrieve>);
+			const cancelFollowUp = vi.fn();
+
+			// Act
+			renderWithFollowUp(cancelFollowUp);
+
+			// Assert
+			expect(sendProductEvent).not.toHaveBeenCalled();
+			expect(cancelFollowUp).toHaveBeenCalledOnce();
 		});
 	});
 });

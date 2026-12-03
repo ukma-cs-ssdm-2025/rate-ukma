@@ -577,7 +577,7 @@ def test_visit_to_review_counts_sessions_split_by_a_30_minute_gap(
     make_event(
         editor.user,
         at(15, 10),
-        name=ProductEventName.RATING_FORM_OPENED,
+        name=ProductEventName.RATING_EDIT_OPENED,
         source=RatingFormSource.MY_RATINGS,
         course=edited.course,
     )

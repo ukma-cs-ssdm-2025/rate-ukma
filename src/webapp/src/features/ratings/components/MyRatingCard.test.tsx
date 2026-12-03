@@ -164,13 +164,14 @@ describe("MyRatingCard", () => {
 	});
 
 	it.each([
-		["the rate button", makeCourse(), "Оцінити"],
+		["the rate button", makeCourse(), "Оцінити", "rating_form_opened"],
 		[
 			"the edit button",
 			makeCourse({
 				rated: createMockInlineRatingDetailed({ id: "rating-1" }),
 			}),
 			"Редагувати оцінку",
+			"rating_edit_opened",
 		],
 		[
 			"the written-review prompt",
@@ -181,24 +182,28 @@ describe("MyRatingCard", () => {
 				}),
 			}),
 			"Додати текстовий відгук",
+			"rating_edit_opened",
 		],
-	])("reports the form opened from %s", async (_name, course, button) => {
-		// Arrange
-		vi.mocked(sendProductEvent).mockClear();
-		renderWithProviders(
-			<MyRatingCard course={course} onRatingChanged={vi.fn()} />,
-		);
+	])(
+		"reports the form opened from %s",
+		async (_label, course, button, name) => {
+			// Arrange
+			vi.mocked(sendProductEvent).mockClear();
+			renderWithProviders(
+				<MyRatingCard course={course} onRatingChanged={vi.fn()} />,
+			);
 
-		// Act
-		await userEvent.click(screen.getByRole("button", { name: button }));
+			// Act
+			await userEvent.click(screen.getByRole("button", { name: button }));
 
-		// Assert
-		expect(sendProductEvent).toHaveBeenCalledOnce();
-		expect(sendProductEvent).toHaveBeenCalledWith({
-			name: "rating_form_opened",
-			page: "/my-ratings",
-			course: "course-1",
-			source: "my_ratings",
-		});
-	});
+			// Assert
+			expect(sendProductEvent).toHaveBeenCalledOnce();
+			expect(sendProductEvent).toHaveBeenCalledWith({
+				name,
+				page: "/my-ratings",
+				course: "course-1",
+				source: "my_ratings",
+			});
+		},
+	);
 });

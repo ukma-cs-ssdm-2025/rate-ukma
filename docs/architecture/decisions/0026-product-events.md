@@ -24,7 +24,7 @@ Three questions in the product analytics spec ([docs/product/metrics.md](../../p
 We will record product events in a table in our own Postgres database.
 
 1. **Table:** one row per event: the account, the event name, the page as its route pattern, the course when there is one, where a rating form was opened from, and the server time. No full URLs.
-2. **Events:** a page view on every page, and an opened rating form. A saved review is read from the reviews table.
+2. **Events:** a page view on every page, and an opened rating form, with a separate event when it opens to edit a review. A saved review is read from the reviews table.
 3. **Adding an event:** the allowed names are one list in the backend. A new event is a name in that list and a call in the webapp.
 4. **Endpoint:** the webapp sends each event to `POST /api/v1/events/`. Only signed-in users can send.
 5. **Webapp:** one helper sends events, and a failure never reaches the user. A 400 or 5xx answer goes to Sentry.
