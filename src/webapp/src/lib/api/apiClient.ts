@@ -106,9 +106,9 @@ const isSyncDecisionRequest = (error: unknown): boolean => {
 const isProductEventRequest = (error: unknown): boolean =>
 	axios.isAxiosError(error) && error.config?.url === PRODUCT_EVENTS_PATH;
 
-const isProductEventBug = (error: unknown): boolean => {
+const isProductEventServerError = (error: unknown): boolean => {
 	const status = axios.isAxiosError(error) ? error.response?.status : undefined;
-	return status === 400 || (status !== undefined && status >= 500);
+	return status !== undefined && status >= 500;
 };
 
 const logErrorToSentry = (error: unknown) => {
@@ -139,7 +139,7 @@ authorizedHttpClient.interceptors.response.use(
 	(response) => response,
 	(error) => {
 		if (isProductEventRequest(error)) {
-			if (isProductEventBug(error)) {
+			if (isProductEventServerError(error)) {
 				logErrorToSentry(error);
 			}
 			return Promise.reject(error);

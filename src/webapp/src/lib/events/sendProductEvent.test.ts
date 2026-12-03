@@ -53,7 +53,7 @@ describe("sendProductEvent", () => {
 		expect(JSON.parse(mockAxios.history.post[0].data)).toEqual(COURSE_VIEW);
 	});
 
-	it.each([401, 403])(
+	it.each([400, 401, 403])(
 		"stays silent when the endpoint answers %i",
 		async (status) => {
 			// Arrange
@@ -70,7 +70,7 @@ describe("sendProductEvent", () => {
 		},
 	);
 
-	it.each([400, 500])(
+	it.each([500, 503])(
 		"reports to Sentry without telling the user when the endpoint answers %i",
 		async (status) => {
 			// Arrange
