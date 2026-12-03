@@ -14,6 +14,7 @@ from rating_app.ioc_container.repositories import (
     notification_cursor_repository,
     notification_repository,
     personal_plan_repository,
+    product_event_repository,
     promo_banner_repository,
     rating_repository,
     rating_vote_mapper,
@@ -65,6 +66,7 @@ from rating_app.services.feed_item_provider import FeedItemProvider
 from rating_app.services.feed_service import FeedService
 from rating_app.services.feed_update_service import FeedUpdateService
 from rating_app.services.notification_service import NotificationService
+from rating_app.services.product_event_service import ProductEventService
 from rating_app.services.ukma_data_service import UkmaDataService
 
 
@@ -250,6 +252,11 @@ def notification_service() -> NotificationService:
 
 
 @once
+def product_event_service() -> ProductEventService:
+    return ProductEventService(product_event_repository=product_event_repository())
+
+
+@once
 def vote_notification_observer() -> VoteNotificationObserver:
     return VoteNotificationObserver(
         notification_service=notification_service(),
@@ -299,4 +306,5 @@ __all__ = [
     "speciality_service",
     "vote_service",
     "notification_service",
+    "product_event_service",
 ]

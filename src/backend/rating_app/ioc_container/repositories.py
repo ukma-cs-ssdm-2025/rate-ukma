@@ -6,6 +6,7 @@ from rating_app.repositories.notification_repository import (
     NotificationCursorRepository,
     NotificationRepository,
 )
+from rating_app.repositories.product_event_repository import ProductEventRepository
 from rating_app.repositories.to_domain_mappers import (
     CourseInstructorMapper,
     CourseOfferingMapper,
@@ -260,6 +261,11 @@ def notification_group_mapper() -> NotificationGroupMapper:
 @once
 def notification_repository() -> NotificationRepository:
     return NotificationRepository(mapper=notification_group_mapper())
+
+
+@once
+def product_event_repository() -> ProductEventRepository:
+    return ProductEventRepository()
 
 
 @once

@@ -19,6 +19,7 @@ import { RatingContinuationProvider } from "@/features/ratings/components/Rating
 import { SentryUserSync } from "@/integrations/sentry/SentryUserSync";
 import { AppMetadataDefaults } from "@/lib/app-metadata";
 import { AuthProvider } from "@/lib/auth/AuthContext";
+import { PageViewEvents } from "@/lib/events/PageViewEvents";
 import { FeatureFlagsProvider } from "@/lib/feature-flags/FeatureFlagsContext";
 
 const TanStackRouterDevtools = import.meta.env.PROD
@@ -47,6 +48,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 				<AuthProvider>
 					<FeatureFlagsProvider>
 						<SentryUserSync />
+						<PageViewEvents />
 						<ThemeProvider defaultTheme="system" storageKey="rate-ukma-theme">
 							<HeaderNotificationsProvider value={headerNotifications}>
 								<RatingContinuationProvider>

@@ -7,6 +7,7 @@ from .flags_viewset import FlagsViewSet
 from .instructor_viewset import InstructorViewSet
 from .notification_viewset import NotificationViewSet
 from .personal_plan_viewset import PersonalPlanViewSet
+from .product_event_viewset import ProductEventViewSet
 from .promo_banner_viewset import PromoBannerViewSet
 from .rating_viewset import RatingViewSet
 from .student_viewset import StudentStatisticsViewSet
@@ -27,6 +28,7 @@ __all__ = [
     "RatingVoteViewSet",
     "CommentViewset",
     "NotificationViewSet",
+    "ProductEventViewSet",
     "FlagsViewSet",
     "PromoBannerViewSet",
     "FeedViewSet",

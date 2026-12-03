@@ -9,8 +9,13 @@ import { ExpandableText } from "@/components/ui/ExpandableText";
 import { getDifficultyTone, getUsefulnessTone } from "@/lib/score-tone";
 import { CANNOT_RATE_TOOLTIP_TEXT } from "@/features/ratings/definitions/ratingDefinitions";
 import type { StudentRatingsDetailed } from "@/lib/api/generated";
+import { RatingFormSourceEnum } from "@/lib/api/generated";
 import { testIds } from "@/lib/test-ids";
 import { cn } from "@/lib/utils";
+import {
+	sendRatingEditOpened,
+	sendRatingFormOpened,
+} from "../sendRatingFormOpened";
 import { DeleteRatingDialog } from "./DeleteRatingDialog";
 import { RatingModal } from "./RatingModal";
 
@@ -34,6 +39,11 @@ export function MyRatingCard({
 
 	const [showRatingModal, setShowRatingModal] = useState(false);
 	const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+	const openRatingForm = () => {
+		setShowRatingModal(true);
+		const send = hasRating ? sendRatingEditOpened : sendRatingFormOpened;
+		send(RatingFormSourceEnum.my_ratings, courseId);
+	};
 
 	return (
 		<div
@@ -69,7 +79,7 @@ export function MyRatingCard({
 				{rating && !comment && canModify ? (
 					<button
 						type="button"
-						onClick={() => setShowRatingModal(true)}
+						onClick={openRatingForm}
 						className="text-sm text-primary underline-offset-4 hover:underline"
 					>
 						Додати текстовий відгук
@@ -116,7 +126,7 @@ export function MyRatingCard({
 						courseId={courseId}
 						offeringId={offeringId}
 						canRate={canRate}
-						onEdit={() => setShowRatingModal(true)}
+						onEdit={openRatingForm}
 						onDelete={() => setShowDeleteDialog(true)}
 					/>
 				</div>

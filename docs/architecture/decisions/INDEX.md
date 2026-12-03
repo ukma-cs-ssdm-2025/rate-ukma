@@ -32,3 +32,4 @@ This document serves as the central index and log for all significant **Architec
 * [ADR-0023](0023-analytics-views.md) - Compute Product Metrics in Postgres Views in an `analytics` Schema
 * [ADR-0024](0024-parser-alerting.md) - UKMA Data Alerts in Grafana, Managed by Terraform, Sent to Telegram
 * [ADR-0025](0025-analytics-in-grafana-cloud.md) - Read Product Metrics in Grafana Cloud Through Private Data Source Connect
+* [ADR-0026](0026-product-events.md) - Record Product Events in Our Own Postgres Table
