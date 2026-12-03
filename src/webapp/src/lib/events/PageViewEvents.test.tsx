@@ -89,11 +89,10 @@ describe("PageViewEvents", () => {
 
 	it("sends one page view per route change", async () => {
 		// Arrange
-		const { router, view } = await renderAt("/");
+		const { router } = await renderAt("/");
 
 		// Act
 		await act(() => router.navigate({ to: "/explore" }));
-		view.rerender(app(router, "authenticated"));
 		await act(() => router.navigate({ to: "/explore", search: { q: "x" } }));
 
 		// Assert

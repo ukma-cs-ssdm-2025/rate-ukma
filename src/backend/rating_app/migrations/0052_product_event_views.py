@@ -5,8 +5,17 @@ CREATE VIEW analytics.visit_to_review AS
 WITH event AS (
     SELECT
         e.user_id,
-        e.name,
         e.created_at,
+        -- An edit opens the form but saves no new review
+        e.name = 'rating_form_opened' AND NOT EXISTS (
+            SELECT 1
+            FROM rating_app_rating r
+            JOIN rating_app_courseoffering o ON o.id = r.course_offering_id
+            JOIN rating_app_student st ON st.id = r.student_id
+            WHERE st.user_id = e.user_id
+              AND o.course_id = e.course_id
+              AND r.created_at < e.created_at
+        ) AS opens_new_review,
         CASE
             WHEN e.created_at - lag(e.created_at) OVER w <= interval '30 minutes' THEN 0
             ELSE 1
@@ -24,7 +33,7 @@ session AS (
         user_id,
         min(created_at) AS started_at,
         max(created_at) AS last_event_at,
-        bool_or(name = 'rating_form_opened') AS reached_form
+        bool_or(opens_new_review) AS reached_form
     FROM numbered
     GROUP BY user_id, session
 ),
@@ -49,7 +58,7 @@ SELECT
     count(*) FILTER (WHERE reviewed) AS sessions_with_review,
     round(count(*) FILTER (WHERE reviewed)::numeric / count(*), 4) AS share_of_sessions,
     round(
-        count(*) FILTER (WHERE reviewed)::numeric
+        count(*) FILTER (WHERE reviewed AND reached_form)::numeric
             / nullif(count(*) FILTER (WHERE reached_form), 0),
         4
     ) AS share_of_form_sessions

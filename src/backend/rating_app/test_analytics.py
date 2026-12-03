@@ -540,7 +540,12 @@ def test_return_retention_counts_returns_in_each_account_own_30_day_periods(
 @pytest.mark.integration
 @pytest.mark.postgres
 def test_visit_to_review_counts_sessions_split_by_a_30_minute_gap(
-    user_factory, student_factory, excluded_account_factory, make_event, make_review
+    user_factory,
+    student_factory,
+    course_offering_factory,
+    excluded_account_factory,
+    make_event,
+    make_review,
 ):
     def at(day: int, hour: int, minute: int = 0) -> datetime:
         return datetime(2026, 1, day, hour, minute, tzinfo=UTC)
@@ -566,15 +571,28 @@ def test_visit_to_review_counts_sessions_split_by_a_30_minute_gap(
     make_event(reader, datetime(2026, 2, 3, 9, tzinfo=UTC))
     open_form(excluded.user, at(12, 10))
     make_review(student=excluded, at=at(12, 10, 5))
+    editor = student_factory(with_user=True)
+    edited = course_offering_factory()
+    make_review(student=editor, course_offering=edited, at=at(1, 9))
+    make_event(
+        editor.user,
+        at(15, 10),
+        name=ProductEventName.RATING_FORM_OPENED,
+        source=RatingFormSource.MY_RATINGS,
+        course=edited.course,
+    )
+    without_form = student_factory(with_user=True)
+    make_event(without_form.user, at(20, 10))
+    make_review(student=without_form, at=at(20, 10, 10))
 
     rows = _rows("visit_to_review")
 
     assert rows == [
         {
             "month": date(2026, 1, 1),
-            "sessions": 2,
+            "sessions": 4,
             "sessions_with_form": 2,
-            "sessions_with_review": 1,
+            "sessions_with_review": 2,
             "share_of_sessions": Decimal("0.5000"),
             "share_of_form_sessions": Decimal("0.5000"),
         },

@@ -43,7 +43,7 @@ describe("sendProductEvent", () => {
 
 	it("posts the event body to the events endpoint", async () => {
 		// Arrange
-		mockAxios.onPost(EVENTS_URL).reply(201);
+		mockAxios.onPost(EVENTS_URL).reply(204);
 
 		// Act
 		sendProductEvent(COURSE_VIEW);
