@@ -22,6 +22,7 @@ const AUTH_PATH_PREFIX = "/auth";
 const AUTH_SESSION_ENDPOINT_SUBSTRING = "/auth/session";
 const UKMA_DATA_PATH_PREFIX = "/api/v1/ukma-data/";
 const UKMA_DATA_SYNC_PATH_PREFIX = "/api/v1/ukma-data/sync/";
+const PRODUCT_EVENTS_PATH = "/api/v1/events/";
 
 const getCsrfToken = () => {
 	if (typeof document === "undefined") {
@@ -102,6 +103,9 @@ const isSyncDecisionRequest = (error: unknown): boolean => {
 	);
 };
 
+const isProductEventRequest = (error: unknown): boolean =>
+	axios.isAxiosError(error) && error.config?.url === PRODUCT_EVENTS_PATH;
+
 const logErrorToSentry = (error: unknown) => {
 	if (!axios.isAxiosError(error) || axios.isCancel(error)) {
 		return;
@@ -129,6 +133,10 @@ const logErrorToSentry = (error: unknown) => {
 authorizedHttpClient.interceptors.response.use(
 	(response) => response,
 	(error) => {
+		if (isProductEventRequest(error)) {
+			return Promise.reject(error);
+		}
+
 		if (!isSyncDecisionRequest(error)) {
 			handleConnectionIssue(error);
 		}
