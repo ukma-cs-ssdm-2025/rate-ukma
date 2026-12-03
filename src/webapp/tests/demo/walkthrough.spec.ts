@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 import { testIds } from "@/lib/test-ids";
-import { Demo } from "./demo-kit";
+import { Demo, quickSignIn } from "./demo-kit";
 
 const USERNAME = process.env.DEMO_USERNAME ?? "student";
 const PASSWORD = process.env.DEMO_PASSWORD ?? "student";
 const VIDEO_DIR = process.env.DEMO_VIDEO_DIR;
+const AUTOLOGIN = process.env.DEMO_AUTOLOGIN === "1";
 
 test.use(
 	VIDEO_DIR
@@ -17,20 +18,27 @@ test("Rate UKMA: основний сценарій студента", async ({ p
 	const demo = await Demo.start(page);
 
 	// 1. Вхід
-	await page.goto("/login");
-	await demo.say(
-		"Rate UKMA: студенти НаУКМА оцінюють дисципліни, щоб наступні курси обирали свідомо.",
-	);
-	await demo.say(
-		"На сайті вхід через корпоративну пошту Microsoft. Для локального демо є вхід паролем: Ctrl+Shift+D.",
-	);
-	await page.keyboard.press("Control+Shift+D");
-	await demo.wait(600);
-	await demo.type(page.getByLabel("Username"), USERNAME);
-	await demo.type(page.locator("input[type=password]"), PASSWORD);
-	await demo.click(page.getByRole("button", { name: "Login" }), {
-		after: 1500,
-	});
+	if (AUTOLOGIN) {
+		await quickSignIn(page, USERNAME, PASSWORD);
+		await demo.say(
+			"Rate UKMA: студенти НаУКМА оцінюють дисципліни, щоб наступні курси обирали свідомо.",
+		);
+	} else {
+		await page.goto("/login");
+		await demo.say(
+			"Rate UKMA: студенти НаУКМА оцінюють дисципліни, щоб наступні курси обирали свідомо.",
+		);
+		await demo.say(
+			"На сайті вхід через корпоративну пошту Microsoft. Для локального демо є вхід паролем: Ctrl+Shift+D.",
+		);
+		await page.keyboard.press("Control+Shift+D");
+		await demo.wait(600);
+		await demo.type(page.getByLabel("Username"), USERNAME);
+		await demo.type(page.locator("input[type=password]"), PASSWORD);
+		await demo.click(page.getByRole("button", { name: "Login" }), {
+			after: 1500,
+		});
+	}
 	await expect(page.getByText("Стрічка оновлень")).toBeVisible();
 
 	// 2. Головна: стрічка і каталог
@@ -42,13 +50,15 @@ test("Rate UKMA: основний сценарій студента", async ({ p
 	await demo.say("Знайдімо дисципліну за назвою.");
 	const search = page.getByPlaceholder(/Пошук дисциплін/);
 	await demo.type(search, "програмування");
-	await demo.wait(1200);
+	// The search runs on the server; wait until the table shows only matches.
+	const table = page.getByRole("table");
+	await expect(table.getByText("Мікроекономіка")).toHaveCount(0);
+	const row = table.getByText("Функціональне програмування").first();
+	await expect(row).toBeVisible();
+	await demo.wait(600);
 	await demo.say(
 		"Таблиця відфільтрувалась. Відкриймо «Функціональне програмування».",
 	);
-	const row = page
-		.getByRole("link", { name: /Функціональне програмування/ })
-		.first();
 	await demo.click(row, { after: 1800 });
 
 	// 3. Сторінка дисципліни

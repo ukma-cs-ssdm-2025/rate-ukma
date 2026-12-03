@@ -1,3 +1,4 @@
+import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 /** Speeds the walkthrough up or down: DEMO_SPEED=2 is twice as fast. */
@@ -80,9 +81,43 @@ export class Demo {
 		});
 	}
 
+	/** Outlines the element the walkthrough is about to use. */
+	async highlight(target: Locator) {
+		const box = await target.boundingBox();
+		if (!box) {
+			return;
+		}
+		await this.page.evaluate((rect) => {
+			document.getElementById("__demo-ring")?.remove();
+			const ring = document.createElement("div");
+			ring.id = "__demo-ring";
+			const pad = 6;
+			ring.style.cssText =
+				"position:fixed;z-index:2147483644;pointer-events:none;border:2px solid #0074a3;border-radius:10px;background:rgba(0,116,163,.06);opacity:0;transition:opacity 180ms ease-out;" +
+				`left:${rect.x - pad}px;top:${rect.y - pad}px;width:${rect.width + pad * 2}px;height:${rect.height + pad * 2}px;`;
+			document.documentElement.append(ring);
+			requestAnimationFrame(() => {
+				ring.style.opacity = "1";
+			});
+		}, box);
+	}
+
+	async unhighlight() {
+		await this.page.evaluate(() => {
+			const ring = document.getElementById("__demo-ring");
+			if (!ring) {
+				return;
+			}
+			ring.style.opacity = "0";
+			setTimeout(() => ring.remove(), 200);
+		});
+	}
+
 	async hover(target: Locator) {
 		await target.waitFor({ state: "visible" });
 		await target.scrollIntoViewIfNeeded();
+		await this.wait(150);
+		await this.highlight(target);
 		const box = await target.boundingBox();
 		if (!box) {
 			throw new Error("no box for hover target");
@@ -95,9 +130,11 @@ export class Demo {
 
 	async click(target: Locator, { after = 700 } = {}) {
 		await this.hover(target);
+		await this.wait(250);
 		await this.page.mouse.down();
 		await this.wait(90);
 		await this.page.mouse.up();
+		await this.unhighlight();
 		await this.wait(after);
 	}
 
@@ -122,4 +159,25 @@ export class Demo {
 		);
 		await this.wait(600);
 	}
+}
+
+/** Signs in through the password form without any show, for autologin. */
+export async function quickSignIn(
+	page: Page,
+	username: string,
+	password: string,
+) {
+	await page.goto("/login");
+	const usernameField = page.getByLabel("Username");
+	// The shortcut listener mounts with the page; press until the form shows.
+	await expect(async () => {
+		if (!(await usernameField.isVisible())) {
+			await page.keyboard.press("Control+Shift+D");
+		}
+		await expect(usernameField).toBeVisible({ timeout: 1000 });
+	}).toPass({ timeout: 15_000 });
+	await usernameField.fill(username);
+	await page.locator("input[type=password]").fill(password);
+	await page.keyboard.press("Enter");
+	await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 }

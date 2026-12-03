@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Rate UKMA from a clean clone in one command: a fresh seeded database, the API,
-# the webapp and a slow, captioned walkthrough of the main student scenario.
+# the webapp and, if you like, Chromium that walks through the main scenario.
 #
-#   ./scripts/demo.sh            start everything and play the walkthrough
-#   ./scripts/demo.sh --record   also save the walkthrough as demo-video/rate-ukma-demo.mp4
-#   ./scripts/demo.sh --app-only start the seeded app and wait (to try it by hand)
+#   ./scripts/demo.sh                 asks what to start (a short menu)
+#   ./scripts/demo.sh --auto          Chromium shows the scenario by itself, with captions
+#   ./scripts/demo.sh --self          Chromium opens for you, with a checklist of the steps
+#   ./scripts/demo.sh --app-only      just the seeded app, open it in any browser
+#   --autologin / --no-autologin      sign in as student automatically (default: yes)
+#   --record                          with --auto: save demo-video/rate-ukma-demo.mp4 and exit
 #
 # Needs Docker, uv (Python 3.13) and Node 22 with pnpm. Uses its own containers and
 # ports (DB 5442, Redis 6390, API 8100, web 3100), so a running dev stack is not touched.
@@ -15,22 +18,53 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKEND="$ROOT/src/backend"
 WEBAPP="$ROOT/src/webapp"
 
-MODE="walkthrough"
+MODE=""
+AUTOLOGIN=""
 RECORD=0
 for arg in "$@"; do
 	case "$arg" in
-	--record) RECORD=1 ;;
+	--auto) MODE="auto" ;;
+	--self) MODE="self" ;;
 	--app-only) MODE="app" ;;
+	--autologin) AUTOLOGIN=1 ;;
+	--no-autologin) AUTOLOGIN=0 ;;
+	--record) RECORD=1 ;;
 	-h | --help)
-		sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*)
-		echo "Unknown option: $arg (see --help)" >&2
+		echo "Невідома опція: $arg (див. --help)" >&2
 		exit 2
 		;;
 	esac
 done
+
+if [ -z "$MODE" ] && [ -t 0 ]; then
+	printf '\n\033[1mRate UKMA · локальне демо\033[0m\n\n'
+	printf '  1  Автодемо: браузер сам показує основний сценарій з підписами\n'
+	printf '  2  Сам: браузер відкривається для вас, у кутку список кроків\n'
+	printf '  3  Лише застосунок: відкриєте у своєму браузері\n\n'
+	read -r -p "Режим [1]: " choice
+	case "${choice:-1}" in
+	2) MODE="self" ;;
+	3) MODE="app" ;;
+	*) MODE="auto" ;;
+	esac
+	if [ "$MODE" != "app" ] && [ -z "$AUTOLOGIN" ]; then
+		read -r -p "Увійти автоматично як student? [Т/н]: " answer
+		case "${answer:-т}" in
+		[нНnN]*) AUTOLOGIN=0 ;;
+		*) AUTOLOGIN=1 ;;
+		esac
+	fi
+fi
+MODE="${MODE:-auto}"
+AUTOLOGIN="${AUTOLOGIN:-1}"
+[ "$RECORD" = "1" ] && [ "$MODE" != "auto" ] && {
+	echo "--record працює лише з --auto" >&2
+	exit 2
+}
 
 DB_PORT="${DEMO_DB_PORT:-5442}"
 REDIS_PORT="${DEMO_REDIS_PORT:-6390}"
@@ -50,16 +84,26 @@ fail() {
 need() { command -v "$1" >/dev/null 2>&1 || fail "Потрібна програма «$1»: $2"; }
 
 PIDS=()
+# pnpm and uv start the real server as a child, so stop the whole tree.
+kill_tree() {
+	local child
+	for child in $(pgrep -P "$1" 2>/dev/null); do
+		kill_tree "$child"
+	done
+	kill "$1" 2>/dev/null || true
+}
 cleanup() {
+	trap - EXIT INT TERM
 	say "Зупиняю демо"
 	for pid in "${PIDS[@]:-}"; do
-		[ -n "$pid" ] && kill "$pid" 2>/dev/null || true
+		[ -n "$pid" ] && kill_tree "$pid"
 	done
 	if [ "${DEMO_NO_DOCKER:-0}" != "1" ]; then
 		docker rm -f "$DB_CONTAINER" "$REDIS_CONTAINER" >/dev/null 2>&1 || true
 	fi
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'cleanup; exit 130' INT TERM
 
 wait_for() {
 	local url="$1" name="$2"
@@ -136,21 +180,31 @@ cat <<EOF
 EOF
 
 if [ "$MODE" = "app" ]; then
-	say "Готово. Ctrl+C, щоб зупинити."
+	say "Готово. Відкрийте http://localhost:$WEB_PORT, Ctrl+C щоб зупинити."
+	wait
+	exit 0
+fi
+
+if [ -z "${DEMO_CHROMIUM:-}" ]; then
+	pnpm exec playwright install chromium >"$LOGS/playwright.log" 2>&1 || fail "Не вдалося встановити Chromium, див. $LOGS/playwright.log"
+fi
+export DEMO_BASE_URL="http://localhost:$WEB_PORT" DEMO_AUTOLOGIN="$AUTOLOGIN"
+
+if [ "$MODE" = "self" ]; then
+	say "5/5 Відкриваю Chromium. Закрийте вікно, коли закінчите."
+	pnpm exec playwright test -c playwright.demo.config.ts tests/demo/explore.spec.ts --reporter=dot >/dev/null 2>&1 || true
+	say "Браузер закрито. Застосунок ще працює на http://localhost:$WEB_PORT, Ctrl+C щоб зупинити."
 	wait
 	exit 0
 fi
 
 say "5/5 Показ основного сценарію в Chromium"
-if [ -z "${DEMO_CHROMIUM:-}" ]; then
-	pnpm exec playwright install chromium >"$LOGS/playwright.log" 2>&1 || fail "Не вдалося встановити Chromium, див. $LOGS/playwright.log"
-fi
 VIDEO_DIR="$ROOT/demo-video"
 if [ "$RECORD" = "1" ]; then
 	rm -rf "$VIDEO_DIR/raw"
 	export DEMO_VIDEO_DIR="$VIDEO_DIR/raw"
 fi
-DEMO_BASE_URL="http://localhost:$WEB_PORT" pnpm exec playwright test -c playwright.demo.config.ts
+pnpm exec playwright test -c playwright.demo.config.ts tests/demo/walkthrough.spec.ts
 
 if [ "$RECORD" = "1" ]; then
 	webm="$(find "$VIDEO_DIR/raw" -name '*.webm' | head -n 1)"
