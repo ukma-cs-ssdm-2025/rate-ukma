@@ -1,6 +1,8 @@
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { useStudentsMeRatingSuggestionsList } from "@/lib/api/generated";
+import { sendProductEvent } from "@/lib/events/sendProductEvent";
 import { render, screen } from "@/test-utils/render";
 import { RatingSuggestionPrompt } from "./RatingSuggestionPrompt";
 
@@ -18,6 +20,10 @@ vi.mock("@/lib/auth/useAuth", async (importOriginal) => {
 });
 
 vi.mock("./RatingModal", () => ({ RatingModal: () => null }));
+
+vi.mock("@/lib/events/sendProductEvent", () => ({
+	sendProductEvent: vi.fn(),
+}));
 
 const SUGGESTION = {
 	course_id: "c-db",
@@ -67,4 +73,26 @@ describe("RatingSuggestionPrompt behind fe_rate_flow", () => {
 			}
 		},
 	);
+});
+
+describe("RatingSuggestionPrompt events", () => {
+	it("reports the form opened for the suggested course", async () => {
+		// Arrange
+		vi.mocked(sendProductEvent).mockClear();
+		renderPrompt({ fe_rate_flow: true });
+
+		// Act
+		await userEvent.click(
+			screen.getByRole("button", { name: "Оцінити «Бази даних»" }),
+		);
+
+		// Assert
+		expect(sendProductEvent).toHaveBeenCalledOnce();
+		expect(sendProductEvent).toHaveBeenCalledWith({
+			name: "rating_form_opened",
+			page: "/courses/$courseId",
+			course: "c-db",
+			source: "rate_next",
+		});
+	});
 });

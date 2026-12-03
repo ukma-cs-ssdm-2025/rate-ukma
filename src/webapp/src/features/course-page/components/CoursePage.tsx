@@ -36,7 +36,9 @@ import { RatingButton } from "@/features/ratings/components/RatingButton";
 import { RatingContinuationContext } from "@/features/ratings/RatingContinuationContext";
 import { CANNOT_RATE_TOOLTIP_TEXT } from "@/features/ratings/definitions/ratingDefinitions";
 import { useUserCourseRating } from "@/features/ratings/hooks/useUserCourseRating";
+import { sendRatingFormOpened } from "@/features/ratings/sendRatingFormOpened";
 import {
+	RatingFormSourceEnum,
 	useCoursesOfferingsList,
 	useCoursesRetrieve,
 } from "@/lib/api/generated";
@@ -68,6 +70,13 @@ export function CoursePage({ courseId }: Readonly<{ courseId: string }>) {
 	const [isRatingModalOpen, setIsRatingModalOpen] = React.useState(false);
 	const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
 	const isDesktop = useMediaQuery("(min-width: 1024px)");
+	const openRatingForm = React.useCallback(
+		(source: RatingFormSourceEnum) => {
+			setIsRatingModalOpen(true);
+			sendRatingFormOpened(source, courseId);
+		},
+		[courseId],
+	);
 
 	const {
 		rating: userRating,
@@ -100,7 +109,7 @@ export function CoursePage({ courseId }: Readonly<{ courseId: string }>) {
 			(item) => item.id === followUp.course_offering_id,
 		);
 		if (offering?.can_rate && !offering.rated) {
-			setIsRatingModalOpen(true);
+			openRatingForm(RatingFormSourceEnum.after_review);
 			continuation?.beginFollowUp();
 		} else {
 			continuation?.cancelFollowUp();
@@ -109,6 +118,7 @@ export function CoursePage({ courseId }: Readonly<{ courseId: string }>) {
 		followUp,
 		attendedOfferings,
 		continuation,
+		openRatingForm,
 		isUserRatingLoading,
 		isCourseLoading,
 		isOfferingsLoading,
@@ -156,7 +166,7 @@ export function CoursePage({ courseId }: Readonly<{ courseId: string }>) {
 				</div>
 				<RatingButton
 					canRate={canRateNow}
-					onClick={() => setIsRatingModalOpen(true)}
+					onClick={() => openRatingForm(RatingFormSourceEnum.course_page)}
 				>
 					Оцінити дисципліну
 				</RatingButton>
@@ -231,7 +241,9 @@ export function CoursePage({ courseId }: Readonly<{ courseId: string }>) {
 						<CourseRatingsList
 							courseId={courseId}
 							userRating={userRating}
-							onEditUserRating={() => setIsRatingModalOpen(true)}
+							onEditUserRating={() =>
+								openRatingForm(RatingFormSourceEnum.course_page)
+							}
 							onDeleteUserRating={() => setIsDeleteDialogOpen(true)}
 							rateAction={isDesktop ? rateAction : null}
 							hasAttended={hasAttendedCourse}

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { StudentRatingsDetailed } from "@/lib/api/generated";
+import { sendProductEvent } from "@/lib/events/sendProductEvent";
 import { testIds } from "@/lib/test-ids";
 import { renderWithProviders } from "@/test-utils/render";
 import { CANNOT_RATE_TOOLTIP_TEXT } from "../definitions/ratingDefinitions";
@@ -21,6 +22,10 @@ vi.mock("@tanstack/react-router", async () => {
 		),
 	};
 });
+
+vi.mock("@/lib/events/sendProductEvent", () => ({
+	sendProductEvent: vi.fn(),
+}));
 
 function makeCourse(
 	overrides?: Partial<StudentRatingsDetailed>,
@@ -156,5 +161,44 @@ describe("MyRatingCard", () => {
 			CANNOT_RATE_TOOLTIP_TEXT,
 		);
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+	});
+
+	it.each([
+		["the rate button", makeCourse(), "Оцінити"],
+		[
+			"the edit button",
+			makeCourse({
+				rated: createMockInlineRatingDetailed({ id: "rating-1" }),
+			}),
+			"Редагувати оцінку",
+		],
+		[
+			"the written-review prompt",
+			makeCourse({
+				rated: createMockInlineRatingDetailed({
+					id: "rating-1",
+					comment: "",
+				}),
+			}),
+			"Додати текстовий відгук",
+		],
+	])("reports the form opened from %s", async (_name, course, button) => {
+		// Arrange
+		vi.mocked(sendProductEvent).mockClear();
+		renderWithProviders(
+			<MyRatingCard course={course} onRatingChanged={vi.fn()} />,
+		);
+
+		// Act
+		await userEvent.click(screen.getByRole("button", { name: button }));
+
+		// Assert
+		expect(sendProductEvent).toHaveBeenCalledOnce();
+		expect(sendProductEvent).toHaveBeenCalledWith({
+			name: "rating_form_opened",
+			page: "/my-ratings",
+			course: "course-1",
+			source: "my_ratings",
+		});
 	});
 });
