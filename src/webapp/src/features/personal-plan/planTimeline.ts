@@ -31,6 +31,7 @@ export function findPlannedCourse(
 	courseId: string,
 ): PlannedPlace | null {
 	for (const year of years) {
+		const yearDone = year.year_status === "done";
 		for (const semester of year.semesters ?? []) {
 			const target = {
 				study_year: year.study_year ?? 0,
@@ -38,10 +39,14 @@ export function findPlannedCourse(
 			};
 			const main = semester.main?.find((item) => item.course_id === courseId);
 			if (main) {
-				return { target, slot: "MAIN", locked: Boolean(main.is_mandatory) };
+				return {
+					target,
+					slot: "MAIN",
+					locked: yearDone || Boolean(main.is_mandatory),
+				};
 			}
 			if (semester.backup?.some((item) => item.course_id === courseId)) {
-				return { target, slot: "BACKUP", locked: false };
+				return { target, slot: "BACKUP", locked: yearDone };
 			}
 		}
 	}
