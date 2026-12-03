@@ -1,6 +1,6 @@
 import { test } from "@playwright/test";
 
-import { quickSignIn } from "./demo-kit";
+import { LANG, quickSignIn } from "./demo-kit";
 
 const USERNAME = process.env.DEMO_USERNAME ?? "student";
 const PASSWORD = process.env.DEMO_PASSWORD ?? "student";
@@ -10,15 +10,49 @@ const AUTOLOGIN = process.env.DEMO_AUTOLOGIN === "1";
  * A small checklist in the corner that ticks itself as the person walks the
  * main scenario; the browser stays open until they close it.
  */
-const guideScript = (username: string, password: string) => `
+const COPY = {
+	uk: {
+		title: "Перевірка Rate UKMA",
+		of: "з",
+		hide: "Згорнути",
+		show: "Показати",
+		label: "Кроки перевірки",
+		steps: [
+			["Увійти", "На сторінці входу натисніть Ctrl+Shift+D: {login}"],
+			["Знайти дисципліну", "Пошук і фільтри на головній"],
+			["Відкрити сторінку дисципліни", "Оцінки, відгуки, викладачі"],
+			["Оцінити дисципліну", "«Мої оцінки», потім «Оцінити»"],
+			["Подивитися «Мій ІНП»", "План на всі роки навчання"],
+		],
+	},
+	en: {
+		title: "Try Rate UKMA",
+		of: "of",
+		hide: "Hide",
+		show: "Show",
+		label: "Steps to try",
+		steps: [
+			["Sign in", "On the sign-in page press Ctrl+Shift+D: {login}"],
+			["Find a course", "Search and filters on the home page"],
+			["Open a course page", "Scores, reviews, teachers"],
+			["Rate a course", "«Мої оцінки» (My ratings), then «Оцінити» (Rate)"],
+			["Look at «Мій ІНП»", "The study plan for every year"],
+		],
+	},
+};
+
+const guideScript = (username: string, password: string) => {
+	const copy = COPY[LANG];
+	const ids = ["login", "search", "course", "rate", "plan"];
+	const steps = copy.steps.map(([title, hint], index) => ({
+		id: ids[index],
+		title,
+		hint: hint.replace("{login}", `${username} / ${password}`),
+	}));
+	return `
 (() => {
-	const STEPS = [
-		{ id: "login", title: "Увійти", hint: "На сторінці входу натисніть Ctrl+Shift+D: ${username} / ${password}" },
-		{ id: "search", title: "Знайти дисципліну", hint: "Пошук і фільтри на головній" },
-		{ id: "course", title: "Відкрити сторінку дисципліни", hint: "Оцінки, відгуки, викладачі" },
-		{ id: "rate", title: "Оцінити курс", hint: "«Мої оцінки» → «Оцінити»" },
-		{ id: "plan", title: "Подивитися «Мій ІНП»", hint: "План на всі роки навчання" },
-	];
+	const STEPS = ${JSON.stringify(steps)};
+	const COPY = ${JSON.stringify({ title: copy.title, of: copy.of, hide: copy.hide, show: copy.show, label: copy.label })};
 	const KEY = "__demo-guide";
 	const read = () => {
 		try { return JSON.parse(sessionStorage.getItem(KEY) || "{}"); } catch { return {}; }
@@ -30,7 +64,7 @@ const guideScript = (username: string, password: string) => `
 		if (document.getElementById(KEY)) return;
 		const panel = document.createElement("aside");
 		panel.id = KEY;
-		panel.setAttribute("aria-label", "Кроки перевірки");
+		panel.setAttribute("aria-label", COPY.label);
 		panel.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:2147483640;width:300px;background:#fff;color:#111827;border:1px solid #e5e7eb;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);font:400 14px/1.4 system-ui,-apple-system,'Segoe UI',sans-serif;";
 		document.documentElement.appendChild(panel);
 		render();
@@ -52,8 +86,8 @@ const guideScript = (username: string, password: string) => `
 		}).join("");
 		panel.innerHTML =
 			'<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;' + (open ? "border-bottom:1px solid #e5e7eb" : "") + '">' +
-			'<span style="font-weight:500">Перевірка Rate UKMA · ' + done + ' з ' + STEPS.length + '</span>' +
-			'<button type="button" style="font:inherit;color:#0074a3;background:none;border:0;cursor:pointer;padding:2px 4px">' + (open ? "Згорнути" : "Показати") + '</button></div>' +
+			'<span><span style="font-weight:500">' + COPY.title + '</span> <span style="color:#6b7280">' + done + ' ' + COPY.of + ' ' + STEPS.length + '</span></span>' +
+			'<button type="button" style="font:inherit;color:#0074a3;background:none;border:0;cursor:pointer;padding:2px 4px">' + (open ? COPY.hide : COPY.show) + '</button></div>' +
 			(open ? '<ul style="list-style:none;margin:0;padding:8px 14px 12px">' + rows + '</ul>' : "");
 		panel.querySelector("button").onclick = () => {
 			const next = read();
@@ -85,6 +119,7 @@ const guideScript = (username: string, password: string) => `
 	else start();
 })();
 `;
+};
 
 test("Rate UKMA: самостійна перевірка", async ({ page }) => {
 	test.setTimeout(0);

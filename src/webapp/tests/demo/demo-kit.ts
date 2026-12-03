@@ -1,6 +1,13 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+/** Captions and the checklist speak Ukrainian unless DEMO_LANG=en. */
+export const LANG = process.env.DEMO_LANG === "en" ? "en" : "uk";
+
+export function t(uk: string, en: string): string {
+	return LANG === "en" ? en : uk;
+}
+
 /** Speeds the walkthrough up or down: DEMO_SPEED=2 is twice as fast. */
 const SPEED = Number(process.env.DEMO_SPEED ?? "1") || 1;
 

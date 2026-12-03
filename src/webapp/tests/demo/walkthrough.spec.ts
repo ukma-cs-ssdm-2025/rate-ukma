@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { testIds } from "@/lib/test-ids";
-import { Demo, quickSignIn } from "./demo-kit";
+import { Demo, quickSignIn, t } from "./demo-kit";
 
 const USERNAME = process.env.DEMO_USERNAME ?? "student";
 const PASSWORD = process.env.DEMO_PASSWORD ?? "student";
@@ -21,15 +21,24 @@ test("Rate UKMA: основний сценарій студента", async ({ p
 	if (AUTOLOGIN) {
 		await quickSignIn(page, USERNAME, PASSWORD);
 		await demo.say(
-			"Rate UKMA: студенти НаУКМА оцінюють дисципліни, щоб наступні курси обирали свідомо.",
+			t(
+				"Rate UKMA: студенти НаУКМА оцінюють дисципліни, щоб наступні курси обирали свідомо.",
+				"Rate UKMA: NaUKMA students rate their courses so the next students can choose with open eyes.",
+			),
 		);
 	} else {
 		await page.goto("/login");
 		await demo.say(
-			"Rate UKMA: студенти НаУКМА оцінюють дисципліни, щоб наступні курси обирали свідомо.",
+			t(
+				"Rate UKMA: студенти НаУКМА оцінюють дисципліни, щоб наступні курси обирали свідомо.",
+				"Rate UKMA: NaUKMA students rate their courses so the next students can choose with open eyes.",
+			),
 		);
 		await demo.say(
-			"На сайті вхід через корпоративну пошту Microsoft. Для локального демо є вхід паролем: Ctrl+Shift+D.",
+			t(
+				"На сайті вхід через корпоративну пошту Microsoft. Для локального демо є вхід паролем: Ctrl+Shift+D.",
+				"On the live site you sign in with your university Microsoft account. For a local demo there is a password sign-in: Ctrl+Shift+D.",
+			),
 		);
 		await page.keyboard.press("Control+Shift+D");
 		await demo.wait(600);
@@ -42,12 +51,22 @@ test("Rate UKMA: основний сценарій студента", async ({ p
 	await expect(page.getByText("Стрічка оновлень")).toBeVisible();
 
 	// 2. Головна: стрічка і каталог
-	await demo.say("Головна. Згори стрічка: свіжі відгуки інших студентів.");
 	await demo.say(
-		"Нижче каталог: карта дисциплін за корисністю й складністю та таблиця з середніми оцінками.",
+		t(
+			"Головна. Згори стрічка: свіжі відгуки інших студентів.",
+			"The home page. At the top, the feed: the latest reviews from other students.",
+		),
+	);
+	await demo.say(
+		t(
+			"Нижче каталог: карта дисциплін за корисністю й складністю та таблиця з середніми оцінками.",
+			"Below is the catalogue: a map of courses by usefulness and difficulty, and a table of average scores.",
+		),
 	);
 	await demo.scroll(350);
-	await demo.say("Знайдімо дисципліну за назвою.");
+	await demo.say(
+		t("Знайдімо дисципліну за назвою.", "Let's find a course by its name."),
+	);
 	const search = page.getByPlaceholder(/Пошук дисциплін/);
 	await demo.type(search, "програмування");
 	// The search runs on the server; wait until the table shows only matches.
@@ -57,18 +76,27 @@ test("Rate UKMA: основний сценарій студента", async ({ p
 	await expect(row).toBeVisible();
 	await demo.wait(600);
 	await demo.say(
-		"Таблиця відфільтрувалась. Відкриймо «Функціональне програмування».",
+		t(
+			"Таблиця відфільтрувалась. Відкриймо «Функціональне програмування».",
+			"The table is filtered. Let's open «Функціональне програмування» (Functional programming).",
+		),
 	);
 	await demo.click(row, { after: 1800 });
 
 	// 3. Сторінка дисципліни
 	await expect(page.getByTestId(testIds.courseDetails.title)).toBeVisible();
 	await demo.say(
-		"Сторінка дисципліни: середня корисність і складність, кількість відгуків, викладачі й семестри.",
+		t(
+			"Сторінка дисципліни: середня корисність і складність, кількість відгуків, викладачі й семестри.",
+			"The course page: average usefulness and difficulty, the number of reviews, teachers and semesters.",
+		),
 	);
 	await demo.scroll(600);
 	await demo.say(
-		"Відгуки студентів. Кожен можна підтримати або ні, анонімні відгуки без імені.",
+		t(
+			"Відгуки студентів. Кожен можна підтримати або ні, анонімні відгуки без імені.",
+			"Student reviews. Each one can be upvoted or downvoted; anonymous reviews show no name.",
+		),
 	);
 	await demo.scroll(500);
 	await demo.wait(800);
@@ -76,13 +104,19 @@ test("Rate UKMA: основний сценарій студента", async ({ p
 
 	// 4. Мої оцінки → оцінити
 	await demo.say(
-		"Перейдімо до «Мої оцінки»: тут дисципліни, які студентка прослухала.",
+		t(
+			"Перейдімо до «Мої оцінки»: тут дисципліни, які студентка прослухала.",
+			"Now «Мої оцінки» (My ratings): the courses this student has taken.",
+		),
 	);
 	await demo.click(page.getByRole("link", { name: "Мої оцінки" }).first(), {
 		after: 1500,
 	});
 	await demo.say(
-		"Оцінено 4 з 7. Три ще чекають на відгук. Оцінімо «Логічне програмування».",
+		t(
+			"Оцінено 4 з 7. Три ще чекають на відгук. Оцінімо «Логічне програмування».",
+			"4 of 7 are rated and three still wait for a review. Let's rate «Логічне програмування» (Logic programming).",
+		),
 	);
 	const card = page
 		.getByTestId(testIds.myRatings.card)
@@ -97,7 +131,10 @@ test("Rate UKMA: основний сценарій студента", async ({ p
 	const modal = page.getByTestId(testIds.rating.modal);
 	await expect(modal).toBeVisible();
 	await demo.say(
-		"Дві оцінки від 1 до 5: складність і корисність. Коментар за бажанням.",
+		t(
+			"Дві оцінки від 1 до 5: складність і корисність. Коментар за бажанням.",
+			"Two scores from 1 to 5, difficulty and usefulness. A comment is optional.",
+		),
 	);
 	await demo.click(
 		page
@@ -113,19 +150,25 @@ test("Rate UKMA: основний сценарій студента", async ({ p
 		page.getByTestId(testIds.rating.commentTextarea),
 		"Prolog спершу дивний, але задачі на логіку дуже розвивають мислення.",
 	);
-	await demo.say("Зберігаємо.");
+	await demo.say(t("Зберігаємо.", "Save."));
 	await demo.click(page.getByTestId(testIds.rating.submitButton), {
 		after: 600,
 	});
 	await expect(page.getByRole("dialog")).toBeVisible();
 	await demo.say(
-		"Відгук збережено. Rate UKMA одразу пропонує, що оцінити далі.",
+		t(
+			"Відгук збережено. Rate UKMA одразу пропонує, що оцінити далі.",
+			"The review is saved, and Rate UKMA suggests what to rate next.",
+		),
 	);
 	await page.keyboard.press("Escape");
 	await expect(page.getByRole("dialog")).toBeHidden();
 	await demo.wait(1000);
 	await demo.say(
-		"Тепер оцінено 5 з 7, а відгук з'явився в стрічці на головній.",
+		t(
+			"Тепер оцінено 5 з 7, а відгук з'явився в стрічці на головній.",
+			"Now 5 of 7 are rated, and the review is in the feed on the home page.",
+		),
 	);
 
 	// 5. Мій ІНП
@@ -133,13 +176,19 @@ test("Rate UKMA: основний сценарій студента", async ({ p
 		after: 1500,
 	});
 	await demo.say(
-		"«Мій ІНП» — індивідуальний навчальний план: кредити за всі роки й вибір дисциплін на наступні семестри.",
+		t(
+			"«Мій ІНП» — індивідуальний навчальний план: кредити за всі роки й вибір дисциплін на наступні семестри.",
+			"«Мій ІНП» is the personal study plan: credits across all years and the choice of courses for the next semesters.",
+		),
 	);
 	await demo.scroll(400);
 	await demo.wait(1500);
 	await demo.top();
 	await demo.say(
-		"Ось і весь основний сценарій: знайти, порівняти, оцінити, спланувати. Дякуємо!",
+		t(
+			"Ось і весь основний сценарій: знайти, порівняти, оцінити, спланувати. Дякуємо!",
+			"That is the main scenario: find, compare, rate, plan. Thank you!",
+		),
 		{
 			min: 3500,
 		},
