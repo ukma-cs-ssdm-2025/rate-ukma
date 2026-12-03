@@ -53,7 +53,7 @@ describe("sendProductEvent", () => {
 		expect(JSON.parse(mockAxios.history.post[0].data)).toEqual(COURSE_VIEW);
 	});
 
-	it.each([401, 403, 500])(
+	it.each([401, 403])(
 		"stays silent when the endpoint answers %i",
 		async (status) => {
 			// Arrange
@@ -67,6 +67,24 @@ describe("sendProductEvent", () => {
 			await new Promise((resolve) => setTimeout(resolve, 0));
 			expect(notifySessionExpired).not.toHaveBeenCalled();
 			expect(Sentry.captureException).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each([400, 500])(
+		"reports to Sentry without telling the user when the endpoint answers %i",
+		async (status) => {
+			// Arrange
+			mockAxios.onPost(EVENTS_URL).reply(status);
+
+			// Act
+			sendProductEvent(COURSE_VIEW);
+
+			// Assert
+			await vi.waitFor(() =>
+				expect(Sentry.captureException).toHaveBeenCalledTimes(1),
+			);
+			expect(notifySessionExpired).not.toHaveBeenCalled();
+			expect(mockWindowReplace).not.toHaveBeenCalled();
 		},
 	);
 
