@@ -168,14 +168,14 @@ else
 	need docker "https://docs.docker.com/get-docker/"
 	docker info >/dev/null 2>&1 || fail "$(msg "Docker не запущений. Відкрийте Docker Desktop і спробуйте ще раз." "Docker is not running. Start Docker Desktop and try again.")"
 	docker rm -f "$DB_CONTAINER" "$REDIS_CONTAINER" >/dev/null 2>&1 || true
-	docker run -d --name "$DB_CONTAINER" -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" -e POSTGRES_DB="$DB_NAME" \
+	docker run -d --name "$DB_CONTAINER" -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" -e POSTGRES_DB="$DB_NAME" -e POSTGRES_USER="$POSTGRES_USER" \
 		-p "127.0.0.1:$DB_PORT:5432" postgres:15 >/dev/null
 	docker run -d --name "$REDIS_CONTAINER" -p "127.0.0.1:$REDIS_PORT:6379" redis:8.4-alpine >/dev/null
 	for _ in $(seq 1 60); do
-		docker exec "$DB_CONTAINER" pg_isready -U postgres -d "$DB_NAME" >/dev/null 2>&1 && break
+		docker exec "$DB_CONTAINER" pg_isready -U "$POSTGRES_USER" -d "$DB_NAME" >/dev/null 2>&1 && break
 		sleep 1
 	done
-	docker exec "$DB_CONTAINER" pg_isready -U postgres -d "$DB_NAME" >/dev/null || fail "$(msg "Postgres не запустився" "Postgres did not start")"
+	docker exec "$DB_CONTAINER" pg_isready -U "$POSTGRES_USER" -d "$DB_NAME" >/dev/null || fail "$(msg "Postgres не запустився" "Postgres did not start")"
 fi
 
 say "2/5 $(msg "API: залежності, міграції, тестові дані" "API: dependencies, migrations, seed data")"

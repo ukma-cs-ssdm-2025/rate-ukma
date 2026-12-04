@@ -136,7 +136,10 @@ class Command(BaseCommand):
                 .first()
             )
             if offering is None:
-                continue
+                raise CommandError(
+                    f"No offering of «{title}»: seed_demo needs the mock catalogue, "
+                    "run it on an empty database."
+                )
             Enrollment.objects.get_or_create(
                 student=student,
                 offering=offering,

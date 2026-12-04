@@ -106,11 +106,14 @@ export class Demo {
 		await this.checkPaused();
 	}
 
-	async checkPaused() {
-		const paused = await this.page
+	async isPaused() {
+		return this.page
 			.evaluate(() => sessionStorage.getItem("__demo-paused") === "1")
 			.catch(() => false);
-		if (paused) {
+	}
+
+	async checkPaused() {
+		if (await this.isPaused()) {
 			throw new DemoPaused();
 		}
 	}

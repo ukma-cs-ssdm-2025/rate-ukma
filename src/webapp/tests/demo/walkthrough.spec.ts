@@ -20,7 +20,8 @@ test("Rate UKMA: основний сценарій студента", async ({ p
 	try {
 		await play(demo);
 	} catch (error) {
-		if (!(error instanceof DemoPaused)) {
+		// After a take-over the person may leave the page an assertion waits on.
+		if (!(error instanceof DemoPaused) && !(await demo.isPaused())) {
 			throw error;
 		}
 	}
