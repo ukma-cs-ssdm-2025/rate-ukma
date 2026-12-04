@@ -79,7 +79,7 @@ A surge means САЗ itself is unwell: check it in a browser and let the next cr
 
 ### No logs
 
-No log line arrived for 30 minutes, so the log alerts are blind.
+No log line arrived for 2 hours, so the log alerts are blind.
 Check Alloy: `sudo k3s kubectl -n monitoring logs deploy/alloy`.
 
 ## Service
