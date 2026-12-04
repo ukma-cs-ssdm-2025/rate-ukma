@@ -60,6 +60,15 @@ class Command(BaseCommand):
         if not Course.objects.exists():
             call_command("generate_mock_data")
 
+        missing = [
+            t for t, *_ in TAKEN if not CourseOffering.objects.filter(course__title=t).exists()
+        ]
+        if missing or not Speciality.objects.exists():
+            raise CommandError(
+                "seed_demo needs the mock catalogue; run it on an empty database. "
+                f"Missing: {', '.join(missing) or 'specialities'}"
+            )
+
         with transaction.atomic():
             for name in DEMO_FLAGS:
                 Flag.objects.update_or_create(name=name, defaults={"everyone": True})
