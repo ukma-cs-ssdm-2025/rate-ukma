@@ -56,7 +56,7 @@ Conventions: [docs/testing/backend-tests.md](../../docs/testing/backend-tests.md
 - `token_client.user` has no `Student` row. Anything behind `require_student` or an enrolment check needs `student_factory(user=token_client.user)` plus `enrollment_factory(...)`, or the happy path returns `403` and looks like broken auth.
 - Unauthenticated requests get `403`, not `401` — `SessionAuthentication` sends no `WWW-Authenticate`.
 - A database test carries `@pytest.mark.django_db` and `@pytest.mark.integration`; there is no module-level `pytestmark` and nothing derives the second from the first.
-- Run from `src/backend`: `uv run pytest <file> -q`, after `uv sync --extra test` and a `.env` copied from `src/.env.sample`.
+- Run from `src/backend`: `uv run pytest <file> -q`, after `uv sync --extra test` and a `.env` copied from `src/.env.example`.
 
 ## Catalog sync decisions
 

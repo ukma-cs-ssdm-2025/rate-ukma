@@ -10,7 +10,7 @@
 #   --record                          with --auto: save demo-video/rate-ukma-demo.mp4 and exit
 #   --lang uk | --lang en             language of the menu, captions and checklist (default: uk)
 #
-# Needs Docker, uv (Python 3.13) and Node 22 with pnpm. Uses its own containers and
+# Needs Docker, uv (Python 3.12+) and Node 22 with pnpm. Uses its own containers and
 # ports (DB 5442, Redis 6390, API 8100, web 3100), so a running dev stack is not touched.
 # Ctrl+C stops everything and removes the demo containers.
 set -euo pipefail

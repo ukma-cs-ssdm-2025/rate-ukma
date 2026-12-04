@@ -34,8 +34,8 @@
 
 ### Project Management & Requirements
 
-- [Team Charter](../TeamCharter.md) - Team structure, roles, responsibilities and collaboration guidelines
-- [Project Description](../Project-Description.md) - Project vision, goals and key features
+- [Team Charter](../docs/team-charter.md) - Team structure, roles, responsibilities and collaboration guidelines
+- [Project Description](../docs/product-discovery/project-description.md) - Project vision, goals and key features
 - [Requirements Document](../docs/requirements/requirements.md) - Detailed functional and non-functional requirements
 - [User Stories](../docs/requirements/user-stories.md) - User-centric feature descriptions
 - [Traceability Matrix](../docs/traceability-matrix.md) - Mapping requirements to implementation and tests

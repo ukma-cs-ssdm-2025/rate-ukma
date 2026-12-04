@@ -30,7 +30,7 @@ flowchart LR
 | Path | What lives there |
 | --- | --- |
 | [`src/docker-compose.yml`](../src/docker-compose.yml) | postgres, redis, backend `:8000`, webapp `:3000` |
-| [`src/.env.sample`](../src/.env.sample) | Copy to `src/.env` before the first `docker compose` run |
+| [`src/.env.example`](../src/.env.example) | Copy to `src/.env` before the first `docker compose` run |
 | [`src/backend/rating_app/`](../src/backend/rating_app/) | The product: [`views/`](../src/backend/rating_app/views/), [`services/`](../src/backend/rating_app/services/), [`repositories/`](../src/backend/rating_app/repositories/), [`models/`](../src/backend/rating_app/models/), [`serializers/`](../src/backend/rating_app/serializers/), [`exception/`](../src/backend/rating_app/exception/) |
 | [`src/backend/rateukma/`](../src/backend/rateukma/) | Plumbing: [`settings/`](../src/backend/rateukma/settings/), [`ioc/`](../src/backend/rateukma/ioc/), [`caching/`](../src/backend/rateukma/caching/), [`protocols/`](../src/backend/rateukma/protocols/) |
 | [`src/backend/scraper/`](../src/backend/scraper/) | University-portal importer |
@@ -43,16 +43,15 @@ flowchart LR
 
 ## 3. Run it
 
-1. Copy [`src/.env.sample`](../src/.env.sample) to `src/.env`.
+1. Copy [`src/.env.example`](../src/.env.example) to `src/.env`.
 2. From `src/`: `docker compose --profile dev up -d --build`. Webapp on `:3000`,
    API and `/admin` on `:8000`. More in
-   [README § Running Project](../README.md#-running-project).
-3. Seed data with `python manage.py generate_mock_data` and
-   `generate_mock_ratings` ([commands](../src/backend/rating_app/management/commands/)),
-   locally or through `docker exec -it <backend> ...`.
-
-Seeded students have no login or enrollments: browsing works at once, submitting
-a rating needs an enrolled user (easiest: Django admin). For IDE support without
+   [README § Development setup](../README.md#development-setup).
+3. Seed data with `docker compose exec backend-dev python manage.py seed_demo`
+   ([commands](../src/backend/rating_app/management/commands/)): the mock
+   catalogue, a `student` / `student` account with enrolments to rate, and an
+   `admin` / `admin` superuser. Sign in with the password form (Ctrl+Shift+D on
+   `/login`). Or run everything at once with `./scripts/demo.sh --app-only`. For IDE support without
 Docker see the [backend README](../src/backend/README.md) (`uv sync`) and the
 [webapp README](../src/webapp/README.md) (`pnpm install`).
 

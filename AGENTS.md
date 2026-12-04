@@ -2,7 +2,7 @@
 
 Course reviews for NaUKMA students: difficulty and usefulness ratings, written reviews, a course map. Live at rateukma.com, staging at staging.rateukma.com. The repo is public.
 
-This semester has three tracks: the ІНП planner, САЗ data (UKMA Data) and analytics. Scope: `Project-Description.md`, `docs/requirements/`.
+This semester has three tracks: the ІНП planner, САЗ data (UKMA Data) and analytics. Scope: `README.md` (MVP), `docs/requirements/story_mapping_scope.md`.
 
 ## Apps
 
