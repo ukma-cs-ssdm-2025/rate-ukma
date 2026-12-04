@@ -30,7 +30,7 @@ Story ids link to the [story map](docs/requirements/story_mapping_scope.md); the
 | Plan (ІНП) | Plan by year and semester: add courses from the catalog, mark backups, promote or remove them; picks are saved on the server | US-5.1, US-5.2, US-5.9, US-5.10 |
 | Plan limits | Credits for the whole programme, profession-oriented and free-choice credits against their limits, a warning when a year is outside the norm | US-6.1, US-6.3 |
 | Keep up | Feed of new reviews and announcements, notifications about votes and comments | |
-| Team | Course data from the university portal refreshed by a scheduled parser, staff review of each run's changes at `/data` before they reach students, alerts when a run fails, product events and analytics views | US-E.1, US-E.2, US-E.3, US-E.5, US-E.6 |
+| Team | Course data from the university portal refreshed by a scheduled parser, staff review of each run's changes at `/data` before they reach students, alerts when a run fails, product events and analytics views (needs the parser and Grafana, so not in the local demo) | US-E.1, US-E.2, US-E.3, US-E.5, US-E.6 |
 
 **Postponed**
 
@@ -56,6 +56,8 @@ One command starts a separate database, the API and the web app with demo data, 
 | pnpm | 11.20+ (`corepack enable`) | `pnpm --version` |
 | uv | recent, installs Python 3.12+ itself ([install](https://docs.astral.sh/uv/getting-started/installation/)) | `uv --version` |
 
+macOS or Linux. On Windows, run it inside WSL 2 with Docker Desktop's WSL integration on. The first run also downloads Chromium for the browser modes (about 150 MB).
+
 **Start**
 
 ```bash
@@ -74,7 +76,7 @@ Flags skip the questions: `./scripts/demo.sh --app-only`, `--auto`, `--self`, `-
 
 The first run takes a few minutes for dependencies. The script uses its own containers and ports (database 5442, Redis 6390, API 8100, web 3100), so it doesn't touch a running dev stack, and Ctrl+C stops and removes everything. Logs are in `.demo-logs/`.
 
-**Demo data.** [`seed_demo`](src/backend/rating_app/management/commands/seed_demo.py) fills a fresh database with the mock catalogue (courses, teachers, about 600 ratings), a student who took 7 courses and rated 4 of them, an admin, and turns on the feature flags. The script runs it for you; it refuses to run outside a local database.
+**Demo data.** [`seed_demo`](src/backend/rating_app/management/commands/seed_demo.py) fills a fresh database with the mock catalogue (courses, teachers, several hundred ratings), a student who took 7 courses and rated 4 of them, an admin, and turns on the feature flags. The script runs it for you; it refuses to run outside a local database.
 
 ## How to check it works (Як перевірити роботу програми)
 
@@ -119,7 +121,7 @@ The deeper ІНП scenario with checks in the admin is in [how to test the perso
 For working on the code, run the full dev stack with hot reload instead of the demo script:
 
 ```bash
-cp src/.env.example src/.env      # works as is for local development
+cp src/.env.example src/.env      # placeholders are enough to run locally
 cd src
 docker compose --profile dev up -d --build
 docker compose exec backend-dev python manage.py seed_demo
