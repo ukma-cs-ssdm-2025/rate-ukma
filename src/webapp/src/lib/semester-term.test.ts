@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { getSemesterDisplay, getSemesterTermDisplay } from "./semester-term";
+import {
+	getSemesterDisplay,
+	getSemesterTermDisplay,
+	semesterTiming,
+} from "./semester-term";
 
 describe("getSemesterTermDisplay", () => {
 	it.each([
@@ -45,5 +49,25 @@ describe("getSemesterDisplay", () => {
 
 		// Assert
 		expect(result).toBe("Невідомо 2024");
+	});
+});
+
+describe("semesterTiming", () => {
+	const now = new Date(2026, 11, 4);
+
+	it.each([
+		[2027, "SPRING", "future"],
+		[2026, "FALL", "current"],
+		[2026, "SPRING", "past"],
+		[2025, "FALL", "past"],
+	] as const)("treats %s %s as %s on 4 Dec 2026", (year, season, expected) => {
+		expect(semesterTiming(year, season, now)).toBe(expected);
+	});
+
+	it("switches from current to past when the semester ends", () => {
+		expect(semesterTiming(2026, "FALL", new Date(2026, 11, 31))).toBe(
+			"current",
+		);
+		expect(semesterTiming(2026, "FALL", new Date(2027, 0, 1))).toBe("past");
 	});
 });

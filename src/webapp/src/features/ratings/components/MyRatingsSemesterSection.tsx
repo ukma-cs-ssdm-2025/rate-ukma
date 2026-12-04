@@ -10,36 +10,19 @@ import {
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { SemesterGroup } from "@/features/ratings/groupRatings";
 import type { SemesterTermEnum } from "@/lib/api/generated";
+import type { SemesterTiming } from "@/lib/semester-term";
+import { semesterTiming, TERM_START_MONTH } from "@/lib/semester-term";
 import { localStorageAdapter } from "@/lib/storage";
 import { testIds } from "@/lib/test-ids";
 import { MyRatingCard } from "./MyRatingCard";
 
 const OPEN_STATE_KEY = "my-ratings-open-semesters";
 
-const TERM_START_MONTH = {
-	SPRING: 0,
-	SUMMER: 4,
-	FALL: 8,
-} satisfies Record<SemesterTermEnum, number>;
 const TERM_MIDTERM_MONTH = {
 	SPRING: 2,
 	SUMMER: 5,
 	FALL: 10,
 } satisfies Record<SemesterTermEnum, number>;
-
-type SemesterTiming = "past" | "current" | "future";
-
-function semesterTiming(
-	year: number,
-	season: SemesterTermEnum,
-	now: Date,
-): SemesterTiming {
-	const startMonth = TERM_START_MONTH[season];
-	if (now < new Date(year, startMonth, 1)) {
-		return "future";
-	}
-	return now < new Date(year, startMonth + 4, 1) ? "current" : "past";
-}
 
 function currentPeriod(now: Date): string {
 	const month = now.getMonth();

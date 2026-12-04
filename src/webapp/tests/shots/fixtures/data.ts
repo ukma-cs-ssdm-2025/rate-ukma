@@ -629,7 +629,7 @@ export const EMPTY_COMMENT_LIST = {
 	previous_page: null,
 } satisfies CommentList;
 
-export type MyCourseState = "rateable" | "not-yet" | "rated";
+export type MyCourseState = "rateable" | "not-yet" | "rated" | "upcoming";
 
 export const myCourses = (state: MyCourseState) =>
 	[
@@ -639,9 +639,9 @@ export const myCourses = (state: MyCourseState) =>
 				{
 					id: "offering-1",
 					course_id: COURSE.id,
-					year: 2026,
+					year: state === "upcoming" ? 2027 : 2026,
 					season: "SPRING",
-					can_rate: state !== "not-yet",
+					can_rate: state !== "not-yet" && state !== "upcoming",
 					rated:
 						state === "rated"
 							? {
