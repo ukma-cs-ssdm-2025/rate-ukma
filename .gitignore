@@ -66,3 +66,8 @@ scripts/dora-metrics/results/*
 src/backend/rateukma/profiling/*
 # agent config: skills live in .agents/skills, .claude/skills/* symlinks to them
 .claude/settings.local.json
+
+# Local demo (scripts/demo.sh)
+.demo-logs/
+demo-video/
+dump.rdb

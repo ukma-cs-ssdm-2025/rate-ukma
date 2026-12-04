@@ -85,7 +85,7 @@ Six scenarios per endpoint. Skipping one is fine; skipping it silently is not â€
 ```bash
 cd src/backend
 uv sync --extra test --extra linting
-cp ../.env.sample .env                 # settings read DJANGO_SECRET_KEY even under settings.testing
+cp ../.env.example .env                 # settings read DJANGO_SECRET_KEY even under settings.testing
 uv run pytest rating_app/repositories/test_course_repository.py -q
 uv run ruff check --select PT .
 ```

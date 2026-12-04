@@ -47,7 +47,7 @@ jobs:
       - name: Copy default .env file
         working-directory: ${{ env.SOURCE_CODE_DIR }}
         run: |
-          cp .env.sample .env
+          cp .env.example .env
 
       - name: Regenerate OpenAPI schema
         working-directory: ${{ env.DJANGO_DIR }}

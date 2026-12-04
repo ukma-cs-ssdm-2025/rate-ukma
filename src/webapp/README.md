@@ -81,7 +81,7 @@ CORPORATE_PASSWORD=your-password
 BASE_URL=http://localhost:3000  # optional, defaults to http://localhost:3000
 ```
 
-Copy from `src/.env.sample` if you haven't set up your `.env` file yet.
+Copy from `src/.env.example` if you haven't set up your `.env` file yet.
 
 ### Screenshots
 

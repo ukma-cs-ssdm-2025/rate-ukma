@@ -53,7 +53,7 @@ jobs:
       - name: Copy default .env file
         working-directory: ${{ env.SOURCE_CODE_DIR }}
         run: |
-          cp .env.sample .env
+          cp .env.example .env
 
       - name: Extract name from docker-compose.yml
         id: extract_name
@@ -92,7 +92,7 @@ jobs:
       - name: Copy default .env file
         working-directory: ${{ env.SOURCE_CODE_DIR }}
         run: |
-          cp .env.sample .env
+          cp .env.example .env
 
       - name: Extract name from docker-compose.yml
         id: extract_name
@@ -148,7 +148,7 @@ jobs:
       - name: Copy default .env file
         working-directory: ${{ env.SOURCE_CODE_DIR }}
         run: |
-          cp .env.sample .env
+          cp .env.example .env
 
       - name: Extract name from docker-compose.yml
         id: extract_name
