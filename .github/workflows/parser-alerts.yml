@@ -6,7 +6,6 @@ on:
     paths:
       - infra/deploy/parser/grafana/**
       - .github/workflows/parser-alerts.yml
-  # A merge plans and then waits for the apply job's reviewer, so the live rules follow main without a manual run.
   push:
     branches: [main]
     paths:
