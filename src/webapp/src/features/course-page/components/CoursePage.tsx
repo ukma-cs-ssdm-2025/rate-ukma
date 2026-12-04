@@ -47,6 +47,7 @@ import {
 } from "@/lib/api/generated";
 import { buildCourseOgDescription, formatPageTitle } from "@/lib/app-metadata";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
+import { semesterTiming } from "@/lib/semester-term";
 
 export function CoursePage({ courseId }: Readonly<{ courseId: string }>) {
 	const continuation = React.useContext(RatingContinuationContext);
@@ -158,6 +159,10 @@ export function CoursePage({ courseId }: Readonly<{ courseId: string }>) {
 
 	const offerings = courseOfferings?.course_offerings ?? [];
 	const canRateNow = Boolean(selectedOffering?.can_rate);
+	const isEnrolledNow = attendedOfferings.some(
+		(offering) =>
+			semesterTiming(offering.year, offering.season, new Date()) !== "past",
+	);
 	const latestOffering = getLatestOffering(offerings);
 	const terms = getLatestOfferingTerms(offerings);
 	const load = offeringLoad(latestOffering);
@@ -170,7 +175,11 @@ export function CoursePage({ courseId }: Readonly<{ courseId: string }>) {
 		!ratedOffering && hasAttendedCourse && selectedOffering ? (
 			<div className="flex flex-col gap-3 rounded-xl bg-card-user p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
 				<div className="min-w-0 space-y-0.5">
-					<p className="font-medium">Ви слухали цю дисципліну</p>
+					<p className="font-medium">
+						{isEnrolledNow
+							? "Ви записані на цю дисципліну"
+							: "Ви слухали цю дисципліну"}
+					</p>
 					<p className="text-sm text-muted-foreground">
 						{canRateNow
 							? "Ваша оцінка допоможе іншим обрати"

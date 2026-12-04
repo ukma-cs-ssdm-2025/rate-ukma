@@ -155,6 +155,7 @@ describe("CourseDetailsRoute", () => {
 			rating: null,
 			ratingId: null,
 			ratedOffering: null,
+			attendedOfferings: [],
 			hasAttendedCourse: false,
 			selectedOffering: null,
 			attendedCourseId: null,
