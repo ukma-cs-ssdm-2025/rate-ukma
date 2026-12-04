@@ -1836,6 +1836,56 @@ paths:
                     detail: You do not have permission to perform this action
                     status: 403
           description: Forbidden
+  /api/v1/events/:
+    post:
+      operationId: events_create
+      summary: Record a product event for the authenticated user
+      tags:
+      - events
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductEvent'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProductEvent'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProductEvent'
+        required: true
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '204':
+          description: Event recorded
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                ValidationError:
+                  value:
+                    detail: Validation failed
+                    status: 400
+                    fields:
+                      difficulty:
+                      - Must be between 1 and 5.
+                  summary: Validation error
+          description: Bad request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              examples:
+                Unauthorized:
+                  value:
+                    detail: Authentication credentials were not provided
+                    status: 401
+          description: Unauthorized
   /api/v1/feed/:
     get:
       operationId: feed_list
@@ -7223,6 +7273,35 @@ components:
       description: |-
         * `PRACTICE` - Practice
         * `SEMINAR` - Seminar
+    ProductEvent:
+      type: object
+      properties:
+        name:
+          $ref: '#/components/schemas/ProductEventNameEnum'
+        page:
+          type: string
+          maxLength: 255
+        course:
+          type: string
+          format: uuid
+          nullable: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/RatingFormSourceEnum'
+          nullable: true
+      required:
+      - name
+      - page
+    ProductEventNameEnum:
+      enum:
+      - page_view
+      - rating_form_opened
+      - rating_edit_opened
+      type: string
+      description: |-
+        * `page_view` - Page View
+        * `rating_form_opened` - Rating Form Opened
+        * `rating_edit_opened` - Rating Edit Opened
     PromoBanner:
       type: object
       properties:
@@ -7337,6 +7416,18 @@ components:
       - usefulness
       title: RatingCreateRequest
       type: object
+    RatingFormSourceEnum:
+      enum:
+      - course_page
+      - my_ratings
+      - after_review
+      - rate_next
+      type: string
+      description: |-
+        * `course_page` - Course Page
+        * `my_ratings` - My Ratings
+        * `after_review` - After Review
+        * `rate_next` - Rate Next
     RatingInstructor:
       type: object
       properties:

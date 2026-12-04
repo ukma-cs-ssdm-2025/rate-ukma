@@ -279,6 +279,7 @@ HANDLED_BY_ANONYMISE = {
     "rating_app_comment",
     "rating_app_feedpost",
     "rating_app_instructor",
+    "rating_app_productevent",
     "rating_app_rating",
     "rating_app_signin",
     "rating_app_student",

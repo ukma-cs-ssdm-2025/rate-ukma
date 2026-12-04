@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils";
 import { useRatingFlowEnabled } from "../hooks/useRatingFlowEnabled";
 import { useRatingSuggestions } from "../hooks/useRatingSuggestions";
 import type { RatingSuggestion } from "@/lib/api/generated";
+import { RatingFormSourceEnum } from "@/lib/api/generated";
+import { sendRatingFormOpened } from "../sendRatingFormOpened";
 import { RatingModal } from "./RatingModal";
 import { RatingSuggestions } from "./RatingSuggestions";
 
@@ -21,6 +23,10 @@ export function RatingSuggestionPrompt({
 	const { data } = useRatingSuggestions(excludeCourse);
 	const [selected, setSelected] = useState<RatingSuggestion | null>(null);
 	const items = data?.slice(0, 1) ?? [];
+	const openRatingForm = (suggestion: RatingSuggestion) => {
+		setSelected(suggestion);
+		sendRatingFormOpened(RatingFormSourceEnum.rate_next, suggestion.course_id);
+	};
 
 	if (!flowEnabled) {
 		return null;
@@ -36,7 +42,11 @@ export function RatingSuggestionPrompt({
 					<h2 id={titleId} className="text-lg font-semibold">
 						Що оцінити далі
 					</h2>
-					<RatingSuggestions items={items} onSelect={setSelected} highlight />
+					<RatingSuggestions
+						items={items}
+						onSelect={openRatingForm}
+						highlight
+					/>
 				</section>
 			)}
 			{selected && (

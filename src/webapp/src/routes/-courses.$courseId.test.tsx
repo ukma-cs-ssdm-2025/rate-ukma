@@ -1,15 +1,19 @@
 import type { ReactNode } from "react";
 
-import { render, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HelmetProvider } from "react-helmet-async";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { FollowUpRating } from "@/features/ratings/RatingContinuationContext";
+import { RatingContinuationContext } from "@/features/ratings/RatingContinuationContext";
 import { useUserCourseRating } from "@/features/ratings/hooks/useUserCourseRating";
 import {
 	useCoursesOfferingsList,
 	useCoursesRetrieve,
 } from "@/lib/api/generated";
 import { AppMetadataDefaults } from "@/lib/app-metadata";
+import { sendProductEvent } from "@/lib/events/sendProductEvent";
 import { DEFAULT_PAGE_TITLE } from "@/lib/site-metadata";
 import { Route } from "./courses.$courseId";
 
@@ -59,7 +63,17 @@ vi.mock("@/features/courses/components/CourseStatsCards", () => ({
 }));
 
 vi.mock("@/features/ratings/components/CourseRatingsList", () => ({
-	CourseRatingsList: () => <div data-testid="course-ratings" />,
+	CourseRatingsList: ({
+		onEditUserRating,
+	}: {
+		onEditUserRating: () => void;
+	}) => (
+		<div data-testid="course-ratings">
+			<button type="button" onClick={onEditUserRating}>
+				Редагувати
+			</button>
+		</div>
+	),
 	CourseRatingsHeaderSkeleton: () => null,
 	CourseRatingsListSkeleton: () => (
 		<div data-testid="course-ratings-skeleton" />
@@ -70,6 +84,10 @@ vi.mock("@/features/ratings/components/DeleteRatingDialog", () => ({
 	DeleteRatingDialog: () => null,
 }));
 
+vi.mock("@/features/ratings/components/RatingSuggestionPrompt", () => ({
+	RatingSuggestionPrompt: () => null,
+}));
+
 vi.mock("@/features/ratings/components/RatingModal", () => ({
 	RatingModal: () => null,
 }));
@@ -78,9 +96,14 @@ vi.mock("@/lib/auth/withAuth", () => ({
 	withAuth: <P extends object>(Component: React.ComponentType<P>) => Component,
 }));
 
-vi.mock("@/lib/api/generated", () => ({
+vi.mock("@/lib/api/generated", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/api/generated")>()),
 	useCoursesRetrieve: vi.fn(),
 	useCoursesOfferingsList: vi.fn(),
+}));
+
+vi.mock("@/lib/events/sendProductEvent", () => ({
+	sendProductEvent: vi.fn(),
 }));
 
 vi.mock("@/features/ratings/hooks/useUserCourseRating", () => ({
@@ -103,6 +126,7 @@ describe("CourseDetailsRoute", () => {
 
 	beforeEach(() => {
 		document.title = DEFAULT_PAGE_TITLE;
+		vi.mocked(sendProductEvent).mockClear();
 
 		vi.mocked(useCoursesRetrieve).mockReturnValue({
 			data: {
@@ -160,5 +184,121 @@ describe("CourseDetailsRoute", () => {
 		);
 
 		expect(document.title).toBe(DEFAULT_PAGE_TITLE);
+	});
+
+	describe("rating form events", () => {
+		const OFFERING = { id: "offering-1", can_rate: true, rated: null };
+		const COURSE_PAGE_OPENED = {
+			name: "rating_form_opened",
+			page: "/courses/$courseId",
+			course: "course-1",
+		};
+
+		const attendCourse = (rated: object | null = null) => {
+			vi.mocked(useUserCourseRating).mockReturnValue({
+				rating: null,
+				ratingId: null,
+				ratedOffering: rated ? { ...OFFERING, rated } : null,
+				attendedOfferings: [OFFERING],
+				hasAttendedCourse: true,
+				selectedOffering: OFFERING,
+				attendedCourseId: "course-1",
+				isLoading: false,
+			} as unknown as ReturnType<typeof useUserCourseRating>);
+		};
+
+		it("reports the form opened from the rate button", async () => {
+			// Arrange
+			attendCourse();
+			renderWithMetadata();
+
+			// Act
+			await userEvent.click(
+				screen.getByRole("button", { name: "Оцінити дисципліну" }),
+			);
+
+			// Assert
+			expect(sendProductEvent).toHaveBeenCalledOnce();
+			expect(sendProductEvent).toHaveBeenCalledWith({
+				...COURSE_PAGE_OPENED,
+				source: "course_page",
+			});
+		});
+
+		it("reports the form opened to edit the user's rating", async () => {
+			// Arrange
+			attendCourse({ id: "rating-1" });
+			renderWithMetadata();
+
+			// Act
+			await userEvent.click(screen.getByRole("button", { name: "Редагувати" }));
+
+			// Assert
+			expect(sendProductEvent).toHaveBeenCalledOnce();
+			expect(sendProductEvent).toHaveBeenCalledWith({
+				...COURSE_PAGE_OPENED,
+				name: "rating_edit_opened",
+				source: "course_page",
+			});
+		});
+
+		const renderWithFollowUp = (cancelFollowUp = vi.fn()) => {
+			const followUp: FollowUpRating = {
+				course_id: "course-1",
+				course_offering_id: "offering-1",
+				course_title: "Основи фреймворків",
+				semester: { year: 2026, season: "SPRING" },
+				ratings_count: 0,
+				isAnonymous: false,
+				status: "requested",
+			};
+			render(
+				<HelmetProvider>
+					<RatingContinuationContext.Provider
+						value={{
+							complete: vi.fn(),
+							followUp,
+							beginFollowUp: vi.fn(),
+							cancelFollowUp,
+						}}
+					>
+						<CourseDetailsRouteComponent />
+					</RatingContinuationContext.Provider>
+				</HelmetProvider>,
+			);
+		};
+
+		it("reports the form opened for the follow-up after a review", () => {
+			// Arrange
+			attendCourse();
+
+			// Act
+			renderWithFollowUp();
+
+			// Assert
+			expect(sendProductEvent).toHaveBeenCalledOnce();
+			expect(sendProductEvent).toHaveBeenCalledWith({
+				...COURSE_PAGE_OPENED,
+				source: "after_review",
+			});
+		});
+
+		it("cancels the follow-up without an event when the course fails to load", () => {
+			// Arrange
+			attendCourse();
+			vi.mocked(useCoursesRetrieve).mockReturnValue({
+				data: undefined,
+				isLoading: false,
+				isError: true,
+			} as unknown as ReturnType<typeof useCoursesRetrieve>);
+			const cancelFollowUp = vi.fn();
+
+			// Act
+			renderWithFollowUp(cancelFollowUp);
+
+			// Assert
+			expect(sendProductEvent).not.toHaveBeenCalled();
+			expect(cancelFollowUp).toHaveBeenCalledOnce();
+		});
 	});
 });

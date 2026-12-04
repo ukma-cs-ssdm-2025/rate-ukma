@@ -29,8 +29,8 @@ BEGIN
         last_name = '',
         password = '!';
 
-    -- Sessions, API tokens, social logins and the audit trail describe a person's
-    -- activity and are not needed on staging.
+    -- Sessions, API tokens, social logins, product events and the audit trail
+    -- describe a person's activity and are not needed on staging.
     DELETE FROM django_session;
     DELETE FROM authtoken_token;
     DELETE FROM socialaccount_socialtoken;
@@ -43,6 +43,7 @@ BEGIN
     DELETE FROM reversion_version;
     DELETE FROM reversion_revision;
     DELETE FROM rating_app_signin;
+    DELETE FROM rating_app_productevent;
     DELETE FROM waffle_flag_users;
 
     -- Students and instructors: synthetic names and addresses, the row number keeps

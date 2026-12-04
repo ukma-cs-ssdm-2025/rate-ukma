@@ -71,7 +71,7 @@ The container and its anonymous data volume are removed on any exit, success or 
 - `auth_user`: username `user-<id>`, email `user-<id>@example.invalid`, empty names, unusable password (`!`); superuser, staff and active flags stay.
 - Students and instructors: `Студент <n>` / `Викладач <n>` names and `student-<n>@example.invalid` / `teacher-<n>@example.invalid` emails. Student avatars are cleared.
 - `rating_app_rating.comment`, `rating_app_comment.content`, `rating_app_feedpost.title` and `.body`: `Текст прихований на staging.` where the text was not empty; empty stays empty. The deprecated `rating_app_rating.instructor` text is cleared.
-- Empty: `django_session`, `authtoken_token`, `socialaccount_socialtoken`, `socialaccount_socialaccount`, `account_emailaddress` (and its confirmations), `django_admin_log`, `reversion_version`, `reversion_revision`, `rating_app_signin`, `waffle_flag_users` (staging's own flags replace live's on staging).
+- Empty: `django_session`, `authtoken_token`, `socialaccount_socialtoken`, `socialaccount_socialaccount`, `account_emailaddress` (and its confirmations), `django_admin_log`, `reversion_version`, `reversion_revision`, `rating_app_signin`, `rating_app_productevent`, `waffle_flag_users` (staging's own flags replace live's on staging).
 - Notifications and feed events carry no name-bearing JSON; they keep their rows and point at the anonymised users.
 
 Catalog tables, rating scores, votes, enrollments, planned courses and every count stay.
