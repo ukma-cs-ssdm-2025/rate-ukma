@@ -241,7 +241,12 @@ if [ "$RECORD" = "1" ]; then
 	rm -rf "$VIDEO_DIR/raw"
 	export DEMO_VIDEO_DIR="$VIDEO_DIR/raw"
 fi
-pnpm exec playwright test -c playwright.demo.config.ts tests/demo/walkthrough.spec.ts
+if [ "$RECORD" = "1" ]; then
+	pnpm exec playwright test -c playwright.demo.config.ts tests/demo/walkthrough.spec.ts
+else
+	# Closing the window ends the run; Playwright calls that a failure, so keep its report in the log.
+	pnpm exec playwright test -c playwright.demo.config.ts tests/demo/walkthrough.spec.ts >"$LOGS/walkthrough.log" 2>&1 || true
+fi
 
 if [ "$RECORD" = "1" ]; then
 	webm="$(find "$VIDEO_DIR/raw" -name '*.webm' | head -n 1)"
@@ -256,5 +261,5 @@ if [ "$RECORD" = "1" ]; then
 	exit 0
 fi
 
-say "$(msg "Показ завершено. Застосунок ще працює на" "Walkthrough done. The app is still running at") http://localhost:$WEB_PORT, $(msg "Ctrl+C щоб зупинити." "Ctrl+C to stop.")"
+say "$(msg "Браузер закрито. Застосунок ще працює на" "Browser closed. The app is still running at") http://localhost:$WEB_PORT, $(msg "Ctrl+C щоб зупинити." "Ctrl+C to stop.")"
 wait
