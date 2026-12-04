@@ -47,7 +47,9 @@ flowchart LR
 2. From `src/`: `docker compose --profile dev up -d --build`. Webapp on `:3000`,
    API and `/admin` on `:8000`. More in
    [README § Development setup](../README.md#development-setup).
-3. Seed data with `docker compose exec backend-dev python manage.py seed_demo`
+3. Once the backend has finished its start-up migrations (see
+   [README § Development setup](../README.md#development-setup) for a wait loop),
+   seed data with `docker compose exec backend-dev python manage.py seed_demo`
    ([commands](../src/backend/rating_app/management/commands/)): the mock
    catalogue, a `student` / `student` account with enrolments to rate, and an
    `admin` / `admin` superuser. Sign in with the password form (Ctrl+Shift+D on

@@ -124,7 +124,8 @@ For working on the code, run the full dev stack with hot reload instead of the d
 cp src/.env.example src/.env      # placeholders are enough to run locally
 cd src
 docker compose --profile dev up -d --build
-until docker compose exec -T backend-dev python manage.py migrate --check >/dev/null 2>&1; do sleep 2; done   # the backend migrates on start
+# the backend migrates on start; wait up to 2 minutes, see `docker compose logs backend-dev` if it never finishes
+for _ in $(seq 60); do docker compose exec -T backend-dev python manage.py migrate --check >/dev/null 2>&1 && break; sleep 2; done
 docker compose exec backend-dev python manage.py seed_demo
 ```
 
