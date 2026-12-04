@@ -8,6 +8,7 @@ superuser, and turns on the public feature flags. Safe to run again.
 from __future__ import annotations
 
 import random
+from datetime import date
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -22,10 +23,11 @@ from rating_app.models import (
     CourseOffering,
     Enrollment,
     Rating,
+    Semester,
     Speciality,
     Student,
 )
-from rating_app.models.choices import EducationLevel, EnrollmentStatus
+from rating_app.models.choices import EducationLevel, EnrollmentStatus, SemesterTerm
 from rating_app.sync.handlers.mapping import recompute_aggregates
 
 STUDENT_USERNAME = "student"
@@ -59,6 +61,7 @@ class Command(BaseCommand):
         with transaction.atomic():
             for name in DEMO_FLAGS:
                 Flag.objects.update_or_create(name=name, defaults={"everyone": True})
+            self._current_semester()
             self._admin()
             student = self._student()
             self._enrol(student)
@@ -73,6 +76,17 @@ class Command(BaseCommand):
                 f"  Адмін:   {ADMIN_USERNAME} / {ADMIN_PASSWORD}\n"
             )
         )
+
+    def _current_semester(self) -> None:
+        # Mock data stops at 2026; without today's semester «Мої оцінки» fails.
+        today = date.today()
+        if today.month >= 9:
+            term = SemesterTerm.FALL
+        elif today.month < 5:
+            term = SemesterTerm.SPRING
+        else:
+            term = SemesterTerm.SUMMER
+        Semester.objects.get_or_create(year=today.year, term=term)
 
     def _admin(self) -> None:
         user, _ = User.objects.get_or_create(

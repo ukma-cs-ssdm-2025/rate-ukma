@@ -225,11 +225,18 @@ fi
 if [ -z "${DEMO_CHROMIUM:-}" ]; then
 	pnpm exec playwright install chromium >"$LOGS/playwright.log" 2>&1 || fail "$(msg "Не вдалося встановити Chromium, див." "Could not install Chromium, see") $LOGS/playwright.log"
 fi
+# A closed window counts as a failure in Playwright; anything else is a real error.
+check_browser() {
+	if grep -q "Error:" "$1" && ! grep -q "has been closed" "$1"; then
+		fail "$(msg "Браузер завершився з помилкою, див." "The browser run failed, see") $1"
+	fi
+}
 export DEMO_BASE_URL="http://localhost:$WEB_PORT" DEMO_AUTOLOGIN="$AUTOLOGIN" DEMO_LANG="$LANG_CHOICE"
 
 if [ "$MODE" = "self" ]; then
 	say "5/5 $(msg "Відкриваю Chromium. Закрийте вікно, коли закінчите." "Opening Chromium. Close the window when you are done.")"
-	pnpm exec playwright test -c playwright.demo.config.ts tests/demo/explore.spec.ts --reporter=dot >/dev/null 2>&1 || true
+	pnpm exec playwright test -c playwright.demo.config.ts tests/demo/explore.spec.ts --reporter=line >"$LOGS/browser.log" 2>&1 || true
+	check_browser "$LOGS/browser.log"
 	say "$(msg "Браузер закрито. Застосунок ще працює на" "Browser closed. The app is still running at") http://localhost:$WEB_PORT, $(msg "Ctrl+C щоб зупинити." "Ctrl+C to stop.")"
 	wait
 	exit 0
@@ -245,7 +252,8 @@ if [ "$RECORD" = "1" ]; then
 	pnpm exec playwright test -c playwright.demo.config.ts tests/demo/walkthrough.spec.ts
 else
 	# Closing the window ends the run; Playwright calls that a failure, so keep its report in the log.
-	pnpm exec playwright test -c playwright.demo.config.ts tests/demo/walkthrough.spec.ts >"$LOGS/walkthrough.log" 2>&1 || true
+	pnpm exec playwright test -c playwright.demo.config.ts tests/demo/walkthrough.spec.ts >"$LOGS/browser.log" 2>&1 || true
+	check_browser "$LOGS/browser.log"
 fi
 
 if [ "$RECORD" = "1" ]; then

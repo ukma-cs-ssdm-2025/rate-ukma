@@ -184,7 +184,9 @@ async function play(demo: Demo) {
 	await demo.click(page.getByTestId(testIds.rating.submitButton), {
 		after: 600,
 	});
-	await expect(page.getByRole("dialog")).toBeVisible();
+	await expect(
+		page.getByRole("heading", { name: "Дякуємо за оцінку!", exact: true }),
+	).toBeVisible();
 	await demo.say(
 		t(
 			"Відгук збережено. Rate UKMA одразу пропонує, що оцінити далі.",
