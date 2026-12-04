@@ -51,16 +51,48 @@ print_backups() {
     -o jsonpath='{range .items[*]}{.metadata.name}: {.status.phase} {.status.error}{"\n"}{end}'
 }
 
+# A backup that is neither completed nor failed: still pending or running.
+has_active_backup() {
+  local phases
+  phases=$(kubectl -n parser get backup -o jsonpath='{range .items[*]}phase={.status.phase}{"\n"}{end}')
+  printf '%s\n' "$phases" | grep -qE '^phase=(pending|started|running|walArchiving)?$' || return 1
+}
+
+request_backup() {
+  local name
+  name="parser-db-ci-$(date +%s)"
+  echo "Requesting base backup $name."
+  kubectl -n parser apply -f - << EOF
+apiVersion: postgresql.cnpg.io/v1
+kind: Backup
+metadata:
+  name: $name
+  namespace: parser
+spec:
+  cluster:
+    name: parser-db
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+EOF
+}
+
 # WAL alone is not a restore point: a base backup has to complete too.
-# The ScheduledBackup takes the first one right after the first apply (immediate: true);
-# later runs find it done.
+# The ScheduledBackup takes the first one right after the first apply (immediate: true), only once.
+# On a fresh cluster it can run before the operator has loaded the barman-cloud plugin and fail
+# with "requested plugin is not available". Nothing retries it, so a failed one is replaced here.
 wait_for_base_backup() {
-  local completed=""
+  local completed="" requested=0
   for _ in $(seq 1 60); do
     completed=$(first_completed_backup)
     if [ -n "$completed" ]; then
       echo "Base backup $completed is completed."
       return
+    fi
+    if [ "$requested" -lt 2 ] && ! has_active_backup; then
+      print_backups
+      request_backup
+      requested=$((requested + 1))
     fi
     sleep 10
   done
