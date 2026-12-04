@@ -16,6 +16,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from decouple import config
 from waffle.models import Flag
 
 from rating_app.models import (
@@ -52,7 +53,8 @@ class Command(BaseCommand):
     help = "Seed a local demo: mock catalog, a student and an admin who sign in with a password."
 
     def handle(self, *args, **options) -> None:
-        if not settings.DEBUG or getattr(settings, "ENVIRONMENT", "") in ("staging", "live"):
+        environment = getattr(settings, "ENVIRONMENT", None) or config("ENVIRONMENT", default="")
+        if not settings.DEBUG or environment in ("staging", "live"):
             raise CommandError("seed_demo is for local databases only.")
 
         if not Course.objects.exists():

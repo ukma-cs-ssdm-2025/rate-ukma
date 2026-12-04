@@ -51,7 +51,8 @@ flowchart LR
    ([commands](../src/backend/rating_app/management/commands/)): the mock
    catalogue, a `student` / `student` account with enrolments to rate, and an
    `admin` / `admin` superuser. Sign in with the password form (Ctrl+Shift+D on
-   `/login`). Or run everything at once with `./scripts/demo.sh --app-only`. For IDE support without
+   `/login`). Or, from the repository root, run everything at once with
+   `./scripts/demo.sh --app-only`. For IDE support without
 Docker see the [backend README](../src/backend/README.md) (`uv sync`) and the
 [webapp README](../src/webapp/README.md) (`pnpm install`).
 

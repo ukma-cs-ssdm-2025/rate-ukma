@@ -124,10 +124,11 @@ For working on the code, run the full dev stack with hot reload instead of the d
 cp src/.env.example src/.env      # placeholders are enough to run locally
 cd src
 docker compose --profile dev up -d --build
+until docker compose exec -T backend-dev python manage.py migrate --check >/dev/null 2>&1; do sleep 2; done   # the backend migrates on start
 docker compose exec backend-dev python manage.py seed_demo
 ```
 
-The web app is on <http://localhost:3000>, the API and `/admin` on <http://localhost:8000>. Migrations run on start. Microsoft sign-in needs real `MICROSOFT_*` values in `.env`; without them use the password form (Ctrl+Shift+D) and the seeded accounts.
+The web app is on <http://localhost:3000>, the API and `/admin` on <http://localhost:8000>. Microsoft sign-in needs real `MICROSOFT_*` values in `.env`; without them use the password form (Ctrl+Shift+D) and the seeded accounts.
 
 Where to go next:
 
