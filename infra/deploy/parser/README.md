@@ -360,7 +360,7 @@ sudo k3s kubectl -n parser get certificate parser-api-tls   # READY True
 Alert rules, the Telegram contact point, the notification policy and one outside check of the API, decided in [ADR-0024](../../../docs/architecture/decisions/0024-parser-alerting.md).
 What each alert means: [the runbook](../../../docs/runbooks/parser-alerts.md).
 
-[`.github/workflows/parser-alerts.yml`](../../../.github/workflows/parser-alerts.yml) runs it like the VM's Terraform: pull requests check format and validate, and **Actions → Parser Alerts → Run workflow** runs `plan`, or `plan` followed by a reviewed `apply`.
+[`.github/workflows/parser-alerts.yml`](../../../.github/workflows/parser-alerts.yml) runs it like the VM's Terraform: pull requests check format and validate, a push to `main` runs `plan` followed by a reviewed `apply`, and **Actions → Parser Alerts → Run workflow** runs `plan`, or `plan` followed by a reviewed `apply`, by hand.
 The rules are read-only in the Grafana UI.
 Change a rule in `rules.tf` or a threshold's default in `variables.tf`, through a PR.
 Terraform owns the stack's whole notification policy, so routes added in the UI are removed by the next apply.
