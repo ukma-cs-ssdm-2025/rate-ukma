@@ -175,7 +175,10 @@ else
 		docker exec "$DB_CONTAINER" pg_isready -U "$POSTGRES_USER" -d "$DB_NAME" >/dev/null 2>&1 && break
 		sleep 1
 	done
-	docker exec "$DB_CONTAINER" pg_isready -U "$POSTGRES_USER" -d "$DB_NAME" >/dev/null || fail "$(msg "Postgres не запустився" "Postgres did not start")"
+	if ! docker exec "$DB_CONTAINER" pg_isready -U "$POSTGRES_USER" -d "$DB_NAME" >/dev/null 2>&1; then
+		docker logs --tail 15 "$DB_CONTAINER" >&2 || true
+		fail "$(msg "Postgres не запустився (журнал вище; часто це повний диск Docker: docker system df)" "Postgres did not start (log above; often a full Docker disk: docker system df)")"
+	fi
 fi
 
 say "2/5 $(msg "API: залежності, міграції, тестові дані" "API: dependencies, migrations, seed data")"
