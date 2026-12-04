@@ -159,13 +159,10 @@ export function CoursePage({ courseId }: Readonly<{ courseId: string }>) {
 
 	const offerings = courseOfferings?.course_offerings ?? [];
 	const canRateNow = Boolean(selectedOffering?.can_rate);
-	const isEnrolledNow =
-		!!selectedOffering &&
-		semesterTiming(
-			selectedOffering.year,
-			selectedOffering.season,
-			new Date(),
-		) !== "past";
+	const isEnrolledNow = attendedOfferings.some(
+		(offering) =>
+			semesterTiming(offering.year, offering.season, new Date()) !== "past",
+	);
 	const latestOffering = getLatestOffering(offerings);
 	const terms = getLatestOfferingTerms(offerings);
 	const load = offeringLoad(latestOffering);
