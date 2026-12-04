@@ -11,11 +11,25 @@ export function t(uk: string, en: string): string {
 /** Speeds the walkthrough up or down: DEMO_SPEED=2 is twice as fast. */
 const SPEED = Number(process.env.DEMO_SPEED ?? "1") || 1;
 
-/** A visible arrow pointer and a caption bar, so a recording reads on its own. */
-const overlayScript = `
+/** Thrown inside the walkthrough once the person presses «Далі сам». */
+export class DemoPaused extends Error {
+	constructor() {
+		super("The person took over the demo.");
+	}
+}
+
+/**
+ * A visible arrow pointer and a caption bar, so a recording reads on its own,
+ * and a «Далі сам» button that stops the show and hands the browser over.
+ */
+const overlayScript = (takeOverLabel: string | null) => `
 (() => {
+	const PAUSED = "__demo-paused";
+	const isPaused = () => {
+		try { return sessionStorage.getItem(PAUSED) === "1"; } catch { return false; }
+	};
 	const install = () => {
-		if (document.getElementById("__demo-cursor")) return;
+		if (isPaused() || document.getElementById("__demo-cursor")) return;
 		const cursor = document.createElement("div");
 		cursor.id = "__demo-cursor";
 		cursor.style.cssText = "position:fixed;left:0;top:0;z-index:2147483647;pointer-events:none;transition:transform 40ms linear;";
@@ -39,6 +53,22 @@ const overlayScript = `
 		caption.style.cssText = "position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483645;pointer-events:none;max-width:880px;padding:14px 22px;border-radius:12px;background:rgba(17,24,39,.92);color:#fff;font:500 18px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity 200ms;opacity:0;";
 		document.documentElement.appendChild(caption);
 		if (window.__demoCaption) { caption.textContent = window.__demoCaption; caption.style.opacity = "1"; }
+		const label = ${JSON.stringify(takeOverLabel)};
+		if (label) {
+			const button = document.createElement("button");
+			button.id = "__demo-takeover";
+			button.type = "button";
+			button.textContent = label;
+			button.style.cssText = "position:fixed;right:20px;bottom:28px;z-index:2147483646;padding:10px 16px;border-radius:10px;border:1px solid #d1d5db;background:#fff;color:#111827;font:500 15px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.12);";
+			button.addEventListener("click", (event) => {
+				event.stopPropagation();
+				try { sessionStorage.setItem(PAUSED, "1"); } catch {}
+				for (const id of ["__demo-cursor", "__demo-caption", "__demo-ring", "__demo-takeover"]) {
+					document.getElementById(id)?.remove();
+				}
+			}, true);
+			document.documentElement.appendChild(button);
+		}
 	};
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install);
 	else install();
@@ -49,7 +79,11 @@ export class Demo {
 	constructor(readonly page: Page) {}
 
 	static async start(page: Page): Promise<Demo> {
-		await page.context().addInitScript(overlayScript);
+		// No button in a recording: nobody can press it there.
+		const takeOver = process.env.DEMO_VIDEO_DIR
+			? null
+			: t("Далі сам", "Take over");
+		await page.context().addInitScript(overlayScript(takeOver));
 		await page.context().addInitScript(() => {
 			try {
 				localStorage.setItem("rate-ukma-theme", "light");
@@ -60,8 +94,25 @@ export class Demo {
 		return new Demo(page);
 	}
 
+	/** Waits, and stops the walkthrough as soon as the person takes over. */
 	async wait(ms: number) {
-		await this.page.waitForTimeout(ms / SPEED);
+		let left = ms / SPEED;
+		do {
+			await this.checkPaused();
+			const step = Math.min(left, 200);
+			await this.page.waitForTimeout(step);
+			left -= step;
+		} while (left > 0);
+		await this.checkPaused();
+	}
+
+	async checkPaused() {
+		const paused = await this.page
+			.evaluate(() => sessionStorage.getItem("__demo-paused") === "1")
+			.catch(() => false);
+		if (paused) {
+			throw new DemoPaused();
+		}
 	}
 
 	/** Shows a caption and leaves time to read it (about 55 ms a character). */

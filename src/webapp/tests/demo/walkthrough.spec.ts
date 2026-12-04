@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 import { testIds } from "@/lib/test-ids";
-import { Demo, quickSignIn, t } from "./demo-kit";
+import { Demo, DemoPaused, quickSignIn, t } from "./demo-kit";
+import { installGuide, waitForClose } from "./guide";
 
 const USERNAME = process.env.DEMO_USERNAME ?? "student";
 const PASSWORD = process.env.DEMO_PASSWORD ?? "student";
@@ -16,6 +17,35 @@ test.use(
 
 test("Rate UKMA: основний сценарій студента", async ({ page }) => {
 	const demo = await Demo.start(page);
+	try {
+		await play(demo);
+	} catch (error) {
+		if (!(error instanceof DemoPaused)) {
+			throw error;
+		}
+	}
+	if (VIDEO_DIR) {
+		return;
+	}
+	// Stopped or finished: the browser is the person's now, with the checklist.
+	test.setTimeout(0);
+	await page.evaluate(() => {
+		sessionStorage.setItem("__demo-paused", "1");
+		for (const id of [
+			"__demo-cursor",
+			"__demo-caption",
+			"__demo-ring",
+			"__demo-takeover",
+		]) {
+			document.getElementById(id)?.remove();
+		}
+	});
+	await installGuide(page, USERNAME, PASSWORD);
+	await waitForClose(page);
+});
+
+async function play(demo: Demo) {
+	const { page } = demo;
 
 	// 1. Вхід
 	if (AUTOLOGIN) {
@@ -195,4 +225,4 @@ test("Rate UKMA: основний сценарій студента", async ({ p
 	);
 	await demo.hush();
 	await demo.wait(800);
-});
+}
