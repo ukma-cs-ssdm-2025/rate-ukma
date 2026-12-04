@@ -60,9 +60,8 @@ class Command(BaseCommand):
         if not Course.objects.exists():
             call_command("generate_mock_data")
 
-        missing = [
-            t for t, *_ in TAKEN if not CourseOffering.objects.filter(course__title=t).exists()
-        ]
+        past = CourseOffering.objects.exclude(semester__year__gte=2027)
+        missing = [t for t, *_ in TAKEN if not past.filter(course__title=t).exists()]
         if missing or not Speciality.objects.exists():
             raise CommandError(
                 "seed_demo needs the mock catalogue; run it on an empty database. "
