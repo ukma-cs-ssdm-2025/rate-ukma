@@ -388,13 +388,14 @@ locals {
       severity   = "warning"
       datasource = "loki"
       expr       = <<-EOT
-        sum(count_over_time({cluster="parser-live"}[30m]))
+        sum(count_over_time({cluster="parser-live"}[2h]))
       EOT
       operator   = "lt"
       threshold  = 1
+      pending    = "15m"
       no_data    = "Alerting"
       on_error   = "Alerting"
-      summary    = "No logs for 30 minutes, or Loki cannot be queried, so the log alerts see nothing."
+      summary    = "No logs for 2 hours, or Loki cannot be queried, so the log alerts see nothing."
     }
   }
 }
