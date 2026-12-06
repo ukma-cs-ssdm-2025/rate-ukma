@@ -720,9 +720,11 @@ class Command(BaseCommand):
         courses = []
         course_specialities = {}
         for course_data in courses_data:
-            department = Department.objects.filter(
-                faculty=faculties[course_data["faculty"]]
-            ).first()
+            department = (
+                Department.objects.filter(faculty=faculties[course_data["faculty"]])
+                .order_by("name")
+                .first()
+            )
             course = Course.objects.create(
                 title=course_data["title"],
                 description=course_data["description"],

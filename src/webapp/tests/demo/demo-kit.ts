@@ -29,8 +29,8 @@ const overlayScript = (takeOverLabel: string | null) => `
 		try { return sessionStorage.getItem(PAUSED) === "1"; } catch { return false; }
 	};
 	// The caption docks at the bottom of the frame and moves to the top whenever
-	// it would cover what the demo is showing: the outlined target or an open
-	// dialog.
+	// it would cover what the demo is showing (the outlined target or an open
+	// dialog) or the «Далі сам» button.
 	const EDGE = 24;
 	const TOP = 72;
 	const overlap = (a, b) =>
@@ -45,8 +45,10 @@ const overlayScript = (takeOverLabel: string | null) => `
 		const atBottom = { left, right: left + width, top: window.innerHeight - EDGE - height - 8, bottom: window.innerHeight };
 		const atTop = { left, right: left + width, top: TOP - 8, bottom: TOP + height + 8 };
 		const busy = [];
-		const ring = document.getElementById("__demo-ring");
-		if (ring) busy.push(ring.getBoundingClientRect());
+		for (const id of ["__demo-ring", "__demo-takeover"]) {
+			const element = document.getElementById(id);
+			if (element) busy.push(element.getBoundingClientRect());
+		}
 		for (const dialog of document.querySelectorAll("[role=dialog],[role=alertdialog]")) {
 			const rect = dialog.getBoundingClientRect();
 			if (rect.width && rect.height) busy.push(rect);
