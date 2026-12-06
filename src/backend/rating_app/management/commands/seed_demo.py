@@ -142,7 +142,7 @@ class Command(BaseCommand):
             offering = (
                 CourseOffering.objects.filter(course__title=title)
                 .exclude(semester__year__gte=2027)
-                .order_by("-semester__year", "-semester__term")
+                .order_by("-semester__year", "-semester__term", "code")
                 .first()
             )
             if offering is None:
