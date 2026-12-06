@@ -66,6 +66,12 @@ def test_has_site_access_follows_role_and_allowlist_when_limited(
     assert has_site_access(user) is expected
 
 
+def test_has_site_access_allows_anyone_when_not_limited(settings, user_factory):
+    settings.ADMINS_ONLY_ACCESS = False
+
+    assert has_site_access(user_factory.build())
+
+
 @pytest.mark.django_db
 @pytest.mark.integration
 @pytest.mark.parametrize("registered", [True, False])
@@ -83,6 +89,23 @@ def test_pre_social_login_refuses_when_user_is_not_admin(
     # Assert
     assert exc.value.response.url == REFUSAL_URL
     sociallogin.connect.assert_not_called()
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.parametrize("stored_email", ["staff@ukma.edu.ua", "Staff.Name@ukma.edu.ua"])
+def test_pre_social_login_connects_admin_when_stored_email_differs_in_case(
+    admins_only, user_factory, stored_email: str
+):
+    # Arrange
+    admin = user_factory(email=stored_email, is_staff=True)
+    sociallogin = _social_login(user_factory.build(email=stored_email.lower()))
+
+    # Act
+    _pre_social_login(sociallogin)
+
+    # Assert
+    assert sociallogin.connect.call_args.args[1] == admin
 
 
 @pytest.mark.django_db
@@ -156,6 +179,19 @@ def test_middleware_ends_session_when_user_loses_access(api_client, user_factory
     # Assert
     assert response.status_code == 401
     assert "_auth_user_id" not in api_client.session
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.parametrize(("is_staff", "expected_status"), [(False, 401), (True, 200)])
+def test_login_admits_only_admins_when_limited(
+    admins_only, api_client, make_password_user, is_staff: bool, expected_status: int
+):
+    user = make_password_user(is_staff=is_staff)
+
+    response = api_client.post(reverse("login"), {"username": user.username, "password": PASSWORD})
+
+    assert response.status_code == expected_status
 
 
 @pytest.mark.django_db

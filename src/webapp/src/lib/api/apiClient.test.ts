@@ -97,6 +97,22 @@ describe("apiClient axios interceptor integration", () => {
 		expectConnectionErrorRedirect("server");
 	});
 
+	it("prevents multiple redirects from race condition", async () => {
+		// Arrange
+		mockAxios.onGet("/api/test1").networkError();
+		mockAxios.onGet("/api/test2").networkError();
+
+		// Act
+		const results = await Promise.allSettled([
+			authorizedHttpClient.get("/api/test1"),
+			authorizedHttpClient.get("/api/test2"),
+		]);
+
+		// Assert
+		expect(results.every((result) => result.status === "rejected")).toBe(true);
+		expect(mockWindowReplace).toHaveBeenCalledOnce();
+	});
+
 	it("treats a 403 as an expired session", async () => {
 		// Arrange
 		mockAxios.onGet("/api/v1/courses/").reply(403);

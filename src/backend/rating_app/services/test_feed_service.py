@@ -51,6 +51,16 @@ def test_new_post_invalidates_the_cached_page(service, make_post):
 
 @pytest.mark.django_db
 @pytest.mark.integration
+def test_a_cache_hit_costs_no_database_query(service, django_assert_num_queries, rating_factory):
+    rating_factory(comment="Корисний курс")
+    service.get_feed_page(cursor=None, limit=10)
+
+    with django_assert_num_queries(0):
+        service.get_feed_page(cursor=None, limit=10)
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
 def test_a_page_costs_one_index_query_plus_one_per_kind(
     service, django_assert_num_queries, rating_factory, feed_post_factory
 ):

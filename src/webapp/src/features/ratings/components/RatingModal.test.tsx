@@ -194,7 +194,10 @@ describe("RatingModal new-rating continuation behind fe_rate_flow", () => {
 		expect(onClose).toHaveBeenCalled();
 	});
 
-	it.each([["off", { fe_rate_flow: false }, true]])(
+	it.each([
+		["off", { fe_rate_flow: false }, true],
+		["unresolved", { fe_rate_flow: true }, false],
+	])(
 		"saves and closes without a continuation when the flag is %s",
 		async (_name, flags, flagsReady) => {
 			const { complete, onClose, onSuccess } = renderCreate(flags, flagsReady);

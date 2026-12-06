@@ -71,7 +71,7 @@ describe("findPlannedCourse", () => {
 		});
 	});
 
-	it.each(["past-elective"])(
+	it.each(["past-elective", "past-spare"])(
 		"locks %s because its year is already done",
 		(courseId) => {
 			expect(findPlannedCourse(years, courseId)?.locked).toBe(true);

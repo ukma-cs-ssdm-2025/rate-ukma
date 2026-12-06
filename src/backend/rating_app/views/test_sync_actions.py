@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 import pytest
 
@@ -467,6 +468,28 @@ def test_apply_writes_the_previewed_selection(
 
 @pytest.mark.django_db
 @pytest.mark.integration
+def test_apply_returns_the_first_result_for_a_repeated_client_key(
+    superuser_client, free_sync_locks, catalog_run, course_factory, make_change
+):
+    course = course_factory(title="Тестова дисципліна А")
+    make_change(course)
+    token = _token(superuser_client, catalog_run)
+    key = uuid.uuid4()
+
+    first = _apply(superuser_client, catalog_run, token, key)
+    second = _apply(superuser_client, catalog_run, token, key)
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert second.json()["decision_id"] == first.json()["decision_id"]
+    assert second.json()["counts"] == first.json()["counts"]
+    assert SyncApproval.objects.count() == 1
+    course.refresh_from_db()
+    assert course.title == NEW_TITLE
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
 def test_apply_returns_409_when_the_selection_changed(
     superuser_client, free_sync_locks, catalog_run, course_factory, make_change
 ):
@@ -481,6 +504,23 @@ def test_apply_returns_409_when_the_selection_changed(
     assert response.json()["detail"] == "Список змінився. Перегляньте ще раз."
     first.refresh_from_db()
     assert first.state == SyncChangeState.PROPOSED
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_apply_returns_409_when_the_lock_is_held(
+    superuser_client, free_sync_locks, monkeypatch, catalog_run, course_factory, make_change
+):
+    change = make_change(course_factory(title="Тестова дисципліна А"))
+    token = _token(superuser_client, catalog_run)
+    monkeypatch.setattr("rating_app.sync.apply.advisory_lock", _lock_taken)
+
+    response = _apply(superuser_client, catalog_run, token, uuid.uuid4())
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "lock_held"
+    change.refresh_from_db()
+    assert change.state == SyncChangeState.PROPOSED
 
 
 @pytest.mark.django_db
@@ -536,6 +576,26 @@ def test_apply_of_an_empty_group_answers_409_selection_changed(
     assert response.status_code == 409
     assert response.json()["code"] == "selection_changed"
     assert response.json()["detail"] == "Список змінився. Перегляньте ще раз."
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_a_refused_attempt_replays_its_refusal(
+    superuser_client, free_sync_locks, monkeypatch, catalog_run, course_factory, make_change
+):
+    make_change(course_factory(title="Тестова дисципліна А"))
+    token = _token(superuser_client, catalog_run)
+    key = uuid.uuid4()
+    monkeypatch.setattr("rating_app.sync.apply.advisory_lock", _lock_taken)
+
+    first = _apply(superuser_client, catalog_run, token, key)
+    second = _apply(superuser_client, catalog_run, token, key)
+
+    assert first.status_code == 409
+    assert second.status_code == 409
+    assert second.json()["code"] == "lock_held"
+    assert second.json()["decision_id"] == first.json()["decision_id"]
+    assert SyncApproval.objects.count() == 1
 
 
 @pytest.mark.django_db
@@ -629,6 +689,23 @@ def test_reject_marks_changes_rejected_with_a_ukrainian_result(
     course.refresh_from_db()
     assert change.state == SyncChangeState.REJECTED
     assert course.title == "Тестова дисципліна А"
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_reject_returns_the_first_result_for_a_repeated_client_key(
+    superuser_client, free_sync_locks, catalog_run, course_factory, make_change
+):
+    make_change(course_factory(title="Тестова дисципліна А"))
+    key = uuid.uuid4()
+
+    first = _reject(superuser_client, catalog_run, key)
+    second = _reject(superuser_client, catalog_run, key)
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert second.json()["decision_id"] == first.json()["decision_id"]
+    assert SyncApproval.objects.count() == 1
 
 
 @pytest.mark.django_db
@@ -739,6 +816,26 @@ def test_revert_dry_run_lists_blockers(
         }
     ]
     assert body["detail"] == f"Не можна відкотити рішення #{decision_id}: 1 зміна заважає."
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_revert_returns_409_with_blockers_when_writing(
+    superuser_client, free_sync_locks, catalog_run, course_factory, make_change
+):
+    course = course_factory(title="Тестова дисципліна А")
+    make_change(course)
+    decision_id = _applied_decision(superuser_client, catalog_run)
+    course.title = "Інша тестова дисципліна"
+    course.save(update_fields=["title"])
+
+    response = _revert(superuser_client, decision_id, dry_run=False)
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "revert_blocked"
+    assert len(response.json()["blockers"]) == 1
+    course.refresh_from_db()
+    assert course.title == "Інша тестова дисципліна"
 
 
 @pytest.mark.django_db
@@ -859,6 +956,21 @@ def test_journal_returns_400_for_a_limit_over_100(superuser_client):
 
 @pytest.mark.django_db
 @pytest.mark.integration
+def test_a_post_without_the_csrf_token_is_refused(user_factory, catalog_run):
+    user = user_factory(is_superuser=True)
+    client = APIClient(enforce_csrf_checks=True)
+    assert client.login(username=user.username, password="test-password")
+
+    response = client.post(
+        reverse(PREVIEW), {"run": catalog_run.pk, "group": "change"}, format="json"
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"].startswith("CSRF Failed")
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
 @pytest.mark.parametrize("action", ["preview", "apply", "reject"])
 def test_change_ids_from_another_run_answer_400(
     superuser_client,
@@ -909,6 +1021,31 @@ def test_a_running_reject_answers_409_in_progress(
 
     assert response.status_code == 409
     assert response.json()["code"] == "in_progress"
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_a_replayed_reject_reports_the_first_counts(
+    superuser_client, free_sync_locks, catalog_run, course_factory, make_change
+):
+    proposed = make_change(course_factory(title="Тестова дисципліна А"))
+    applied = make_change(
+        course_factory(title="Тестова дисципліна В"),
+        state=SyncChangeState.APPLIED,
+        decided_at=timezone.now(),
+    )
+    key = uuid.uuid4()
+
+    first = _reject(superuser_client, catalog_run, key, change_ids=[proposed.pk, applied.pk])
+    second = _reject(superuser_client, catalog_run, key, change_ids=[proposed.pk, applied.pk])
+
+    assert first.status_code == 200, first.json()
+    assert second.status_code == 200
+    assert first.json()["counts"]["rejected"] == 1
+    assert first.json()["counts"]["skipped"] == 1
+    assert second.json()["counts"] == first.json()["counts"]
+    assert second.json()["decision_id"] == first.json()["decision_id"]
+    assert SyncApproval.objects.filter(action="reject").count() == 1
 
 
 @pytest.mark.django_db

@@ -52,6 +52,25 @@ def test_get_or_create_with_return_model_returns_orm_model(repo):
     assert hasattr(instructor, "save")
 
 
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_get_or_create_is_idempotent_on_email(repo):
+    data = InstructorDTO(
+        id=uuid4(),
+        first_name="Alex",
+        last_name="Kovalenko",
+        patronymic="",
+        email="a.kovalenko@ukma.edu.ua",
+    )
+
+    first, created_first = repo.get_or_create(data)
+    second, created_second = repo.get_or_create(data)
+
+    assert created_first is True
+    assert created_second is False
+    assert first.id == second.id
+
+
 def test_get_many_by_ids_with_empty_list_returns_empty(repo):
     assert repo.get_many_by_ids([]) == []
 

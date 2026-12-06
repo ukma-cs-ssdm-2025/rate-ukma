@@ -32,6 +32,27 @@ def test_comments_list_returns_top_level_comments_only(
 
 @pytest.mark.django_db
 @pytest.mark.integration
+def test_comments_list_response_is_cached_between_calls(
+    token_client,
+    rating_factory,
+    comment_factory,
+):
+    rating = rating_factory()
+    comment = comment_factory(rating=rating)
+
+    response = token_client.get(f"/api/v1/ratings/{rating.id}/comments/")
+    assert response.status_code == 200
+    assert response.json()["items"][0]["id"] == str(comment.id)
+
+    Comment.objects.filter(id=comment.id).delete()
+
+    response = token_client.get(f"/api/v1/ratings/{rating.id}/comments/")
+    assert response.status_code == 200
+    assert response.json()["items"][0]["id"] == str(comment.id)
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
 def test_nested_reply_create_invalidates_parent_replies_cache(
     token_client,
     rating_factory,

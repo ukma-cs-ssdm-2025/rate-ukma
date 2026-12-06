@@ -176,6 +176,7 @@ describe("AuthShell course carousel", () => {
 
 	it.each([
 		["in a window too short for the tooltips", { ...WIDE_SCREEN, height: 600 }],
+		["with reduced motion", { ...WIDE_SCREEN, reducedMotion: true }],
 	])("stays off %s", async (_, viewport) => {
 		renderShell(viewport);
 

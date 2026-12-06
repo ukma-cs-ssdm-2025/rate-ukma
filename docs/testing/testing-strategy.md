@@ -47,14 +47,16 @@ Store SQL is tested against real Postgres; see `src/parser/AGENTS.md`.
 
 ## Deleting tests
 
-Delete a test when another test already fails on every bug it catches, or when it tests a library. A test written with a bug fix stays: it pins a bug that already happened once. When in doubt, mutation testing decides: run Stryker (webapp) or mutmut (backend) on the module with and without the test; if no mutant escapes, the test goes.
+Delete a test when another test already fails on every bug it catches, or when it tests a library. A test written with a bug fix stays: it pins a bug that already happened once. So does a test of what mutation testing can't see: security settings (CSRF, who may sign in), concurrency and locks, idempotent retries, query counts and caching, database cascades, timeouts, an unresolved feature flag, reduced motion and accessible names. When in doubt, mutation testing decides: run Stryker (webapp) or mutmut (backend) on the module with and without the test; if no mutant escapes, the test goes.
 
 ## Running
 
 ```bash
 cd src/backend && uv run pytest -q              # ~20 s
 cd src/webapp && pnpm test                       # ~40 s
-cd src/webapp && pnpm test:e2e                   # needs a Microsoft session, see onboarding
+cd src/webapp && pnpm test:e2e                   # see below
 ```
+
+E2E runs against `BASE_URL` (default `http://localhost:3000`) and signs in with Microsoft: set `CORPORATE_EMAIL` and `CORPORATE_PASSWORD` in `src/.env`, which `pnpm test:e2e` loads. The `login` project stores the session in `playwright/.auth/microsoft.json` for the `chromium-auth` project. Pick a spec with `pnpm test:e2e -- tests/e2e/courses/search.spec.ts`, the smoke subset with `-- --grep @smoke`, a visible browser with `-- --headed`.
 
 Coverage is reported in CI, not gated. A drop on a critical path (auth, ratings, the plan) is a review objection.

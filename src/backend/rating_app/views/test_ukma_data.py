@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 from django.urls import reverse
 
 import pytest
+import requests
 from pydantic.alias_generators import to_snake
 from structlog.testing import capture_logs
 
@@ -329,6 +330,29 @@ def test_offerings_does_not_log_the_invalid_query_input(superuser_client, ukma_d
 
     assert [log["event"] for log in logs] == ["validation_error"]
     assert "secret-value" not in str(logs)
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_offerings_gives_connect_a_shorter_timeout_than_read(
+    superuser_client, ukma_data, settings, offerings_url, monkeypatch
+):
+    ukma_data.reply("/v1/offerings", _page())
+    settings.UKMA_DATA_TIMEOUT_SECONDS = 7
+    timeouts = []
+    real_get = requests.get
+
+    def spy(*args, **kwargs):
+        timeouts.append(kwargs["timeout"])
+        return real_get(*args, **kwargs)
+
+    monkeypatch.setattr(requests, "get", spy)
+
+    superuser_client.get(offerings_url)
+
+    ((connect, read),) = timeouts
+    assert read == 7
+    assert connect < read
 
 
 @pytest.mark.django_db

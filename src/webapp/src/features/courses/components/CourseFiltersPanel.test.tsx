@@ -403,6 +403,33 @@ describe("CourseFiltersPanel", () => {
 			expect(deptSelect).not.toBeDisabled();
 		});
 	});
+
+	describe("Accessibility", () => {
+		it("should have proper labels for range filters", () => {
+			// Arrange & Act
+			render(<TestWrapper />);
+
+			// Assert
+			expect(screen.getByText("Складність")).toBeInTheDocument();
+			expect(screen.getByText("Корисність")).toBeInTheDocument();
+		});
+
+		it("should have reset button with proper text", () => {
+			// Arrange & Act
+			render(
+				<TestWrapper
+					initialParams={{
+						...DEFAULT_PARAMS,
+						q: "Test",
+					}}
+				/>,
+			);
+
+			// Assert
+			const resetButton = screen.getByRole("button", { name: /скинути/i });
+			expect(resetButton).toHaveAttribute("type", "button");
+		});
+	});
 });
 
 describe("ActiveFilterChips", () => {

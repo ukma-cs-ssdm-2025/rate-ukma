@@ -632,6 +632,24 @@ def test_remove_invalidates_cached_plan(token_client, me, offered_course, planne
 @pytest.mark.django_db
 @pytest.mark.integration
 @freeze_time(TODAY)
+def test_get_plan_does_not_share_cache_between_students(
+    api_client, user_factory, student_factory, offered_course, planned_course_factory
+):
+    first = student_factory(user=user_factory(), program_start_academic_year_start=PROGRAM_START)
+    second = student_factory(user=user_factory(), program_start_academic_year_start=PROGRAM_START)
+    planned_course_factory(student=first, offering=offered_course.offerings.first())
+
+    api_client.force_authenticate(user=first.user)
+    api_client.get(plan_url())
+    api_client.force_authenticate(user=second.user)
+    response = api_client.get(plan_url())
+
+    assert semester(response.json(), 3, "FALL")["main"] == []
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@freeze_time(TODAY)
 @pytest.mark.parametrize("slot", ["MAIN", "BACKUP"])
 def test_place_keeps_stored_offering_when_course_does_not_move(
     token_client, me, course_factory, make_offering, planned_course_factory, slot

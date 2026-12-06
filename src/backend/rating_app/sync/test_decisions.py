@@ -11,6 +11,7 @@ from rating_app.models import (
     SyncApproval,
     SyncApprovalOutcome,
     SyncChangeState,
+    SyncPreview,
     SyncRunStatus,
     SyncSource,
 )
@@ -357,6 +358,50 @@ def test_approve_returns_the_first_result_for_a_repeated_client_key(
     assert SyncApproval.objects.count() == 1
     course.refresh_from_db()
     assert course.title == "Тестова дисципліна Б"
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_preview_token_refuses_a_changed_selection(
+    admin, catalog_run, course_factory, sync_change_factory
+):
+    def build():
+        course = course_factory(title="Тестова дисципліна А")
+        return sync_change_factory(
+            run=catalog_run,
+            source="catalog",
+            group="change",
+            kind="change_course",
+            key=str(course.pk),
+            target_id=str(course.pk),
+            before={"title": "Тестова дисципліна А"},
+            after={"title": "Тестова дисципліна Б"},
+        )
+
+    first, second = build(), build()
+    preview = decisions.preview([first.pk, second.pk], admin, group="change")
+
+    assert preview.token
+    assert SyncPreview.objects.get(token=preview.token).count == 2
+
+    refused = decisions.approve(
+        [first.pk], admin, dry_run=False, group="change", preview_token=preview.token
+    )
+
+    assert refused.outcome == "refused"
+    assert refused.error == "selection_changed"
+    first.refresh_from_db()
+    assert first.state == SyncChangeState.PROPOSED
+
+    applied = decisions.approve(
+        [first.pk, second.pk], admin, dry_run=False, group="change", preview_token=preview.token
+    )
+
+    assert applied.outcome == "applied"
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert first.state == SyncChangeState.APPLIED
+    assert second.state == SyncChangeState.APPLIED
 
 
 @pytest.mark.django_db

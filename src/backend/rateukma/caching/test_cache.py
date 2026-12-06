@@ -233,6 +233,17 @@ class TestInvalidatePatternSkipKeys:
         client.delete.assert_not_called()
         assert deleted == 0
 
+    def test_inmemory_skip_keys_preserves_session_keys(self):
+        manager = InMemoryCacheManager()
+        manager.set("course:1", 1)
+        manager.set("1:django.contrib.sessions.cache<abc123>", "session-data")
+
+        deleted = manager.invalidate_pattern("*", skip_keys=[self.SESSION_MARKER])
+
+        assert deleted == 1
+        assert manager.get("course:1") is None
+        assert manager.get("1:django.contrib.sessions.cache<abc123>") == "session-data"
+
 
 @pytest.mark.integration
 class TestCacheInvalidation:

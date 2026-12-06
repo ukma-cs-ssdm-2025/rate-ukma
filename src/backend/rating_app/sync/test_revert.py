@@ -278,6 +278,29 @@ def test_revert_refuses_kinds_that_need_a_person(
 
 @pytest.mark.django_db
 @pytest.mark.integration
+def test_revert_lists_a_changed_record_as_a_blocker(
+    make_applied, applied_approval, user, course_factory
+):
+    course = course_factory()
+    Course.objects.filter(pk=course.pk).update(ukma_data_id="ud-other")
+    make_applied(
+        "link_course",
+        str(course.pk),
+        target_id=str(course.pk),
+        before={"ukma_data_id": None},
+        after={"ukma_data_id": "ud-new"},
+    )
+
+    result = decisions.revert(applied_approval.pk, user, dry_run=True)
+
+    assert result.error == "revert_blocked"
+    assert result.blockers[0].reason == "changed"
+    assert "запис змінився після застосування" in result.blockers[0].text
+    assert Course.objects.get(pk=course.pk).ukma_data_id == "ud-other"
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
 def test_revert_lists_a_later_decision_touching_the_same_record_as_a_blocker(
     make_applied,
     applied_approval,

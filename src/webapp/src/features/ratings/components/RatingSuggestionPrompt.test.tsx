@@ -47,7 +47,10 @@ function renderPrompt(flags: Record<string, boolean>, flagsReady = true) {
 }
 
 describe("RatingSuggestionPrompt behind fe_rate_flow", () => {
-	it.each([["off", { fe_rate_flow: false }, true]])(
+	it.each([
+		["off", { fe_rate_flow: false }, true],
+		["unresolved", { fe_rate_flow: true }, false],
+	])(
 		"renders nothing and requests nothing when the flag is %s",
 		(_name, flags, ready) => {
 			renderPrompt(flags, ready);

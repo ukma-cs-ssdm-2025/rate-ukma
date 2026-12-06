@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import time
 from collections.abc import Sequence
+from dataclasses import replace
 
 import pytest
 
@@ -597,3 +599,57 @@ def test_every_mapping_draft_after_validates_against_its_payload():
     assert {draft.kind for draft in drafts} == MAPPING_KINDS
     for draft in drafts:
         PAYLOADS[draft.kind].model_validate({**draft.after, "display": draft.display})
+
+
+def test_the_builder_stays_linear_in_the_catalog_size():
+    groups = 1_000
+    courses_per_group = 2
+    offerings_per_course = 5
+    ud_courses = []
+    ud_offerings = []
+    ru_courses = []
+    ru_offerings = []
+    for group in range(groups):
+        ud_course_id = f"ud-{group:05d}"
+        ud_courses.append(_ud_course(ud_course_id))
+        for index in range(courses_per_group):
+            ru_course_id = f"ru-{group:05d}-{index}"
+            ru_courses.append(_ru_course(ru_course_id, ukma_data_id=ud_course_id))
+            for offering_index in range(offerings_per_course):
+                number = group * courses_per_group * offerings_per_course + (
+                    index * offerings_per_course + offering_index
+                )
+                saz_code = f"{number:06d}"
+                ud_offering_id = f"ud-offering-{group}-{index}-{offering_index}"
+                ud_offerings.append(
+                    _ud_offering(ud_offering_id, course_id=ud_course_id, saz_code=saz_code)
+                )
+                ru_offerings.append(
+                    _ru_offering(
+                        f"ru-offering-{group}-{index}-{offering_index}",
+                        code=saz_code,
+                        course_id=ru_course_id,
+                        ukma_data_id=ud_offering_id,
+                    )
+                )
+
+    ud = _ud_snapshot(
+        departments=[_ud_department()],
+        courses=ud_courses,
+        offerings=ud_offerings,
+    )
+    ru = _ru_snapshot(
+        departments=[_ru_department()],
+        courses=ru_courses,
+        offerings=ru_offerings,
+    )
+    offerings = _CountingOfferings(dict(ru.offerings))
+    ru = replace(ru, offerings=offerings)
+
+    started = time.perf_counter()
+    drafts = _propose(ud, ru)
+    elapsed = time.perf_counter() - started
+
+    assert len(_by_kind(drafts, "merge_courses")) == groups
+    assert offerings.values_calls <= 2
+    assert elapsed < 5.0
