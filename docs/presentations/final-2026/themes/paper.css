@@ -1,0 +1,14 @@
+/* @theme paper */
+/* Direction C, «Папір»: editorial. Warm paper, serif headlines, ink-and-terracotta charts, like a magazine data story. */
+@import "final-base";
+:root {
+  --bg: #f6f1e7; --bg2: #ece5d6; --ink: #1d1a16; --muted: #6f675b; --line: #ddd3c1; --card: #fbf8f2;
+  --primary: #b4471b; --accent2: #2f6f6a; --dot: #e2d8c6; --dot-on: #b4471b;
+  --head: "Iowan Old Style", "Charter", "Georgia", "Times New Roman", serif;
+  --head-weight: 600;
+}
+h1, h2, .hero, .stat .n { font-style: normal; letter-spacing: -0.02em; }
+h2 { border-bottom: 1px solid var(--ink); padding-bottom: 10px; display: inline-block; }
+.fcard, .route div, .lesson { border-radius: 6px; }
+.fcard img { filter: sepia(0.12) saturate(0.9); }
+.shot { border-radius: 4px; box-shadow: 0 10px 30px rgba(60, 40, 10, 0.15); }

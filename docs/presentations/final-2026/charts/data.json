@@ -1,0 +1,273 @@
+{
+ "_sources": {
+  "coverage,reach,reviews,authors,return,funnel": "rate-ukma-live Postgres, schema analytics, read as role analytics_reader in a READ ONLY transaction, 2026-12-06 ~02:30 Kyiv",
+  "parser_runs": "Grafana Cloud Prometheus cnpg_parser_runs_total{cluster=parser-live}, 2026-12-06",
+  "repo": "git log origin/main and gh pr/issue list on ukma-cs-ssdm-2025/rate-ukma, 2026-12-06; merged PRs counted by mergedAt month",
+  "flags": "GET https://rateukma.com/api/v1/flags/ anonymous, 2026-12-06"
+ },
+ "coverage": {
+  "academic_year": 2026,
+  "courses_available": 3008,
+  "courses_covered": 535,
+  "share": 0.1779
+ },
+ "reach_all": {
+  "students": 6177,
+  "accounts": 1332,
+  "share": 0.2156
+ },
+ "reach_by_faculty": [
+  {
+   "short": "Інформатики",
+   "students": 884,
+   "accounts": 485
+  },
+  {
+   "short": "Економічних наук",
+   "students": 1295,
+   "accounts": 298
+  },
+  {
+   "short": "Гуманітарних наук",
+   "students": 1067,
+   "accounts": 182
+  },
+  {
+   "short": "Охорони здоров'я і психології",
+   "students": 513,
+   "accounts": 83
+  },
+  {
+   "short": "Соціальних наук",
+   "students": 1258,
+   "accounts": 194
+  },
+  {
+   "short": "Природничих наук",
+   "students": 247,
+   "accounts": 30
+  },
+  {
+   "short": "Правничих наук",
+   "students": 723,
+   "accounts": 50
+  },
+  {
+   "short": "Школа неперервної освіти",
+   "students": 182,
+   "accounts": 10
+  }
+ ],
+ "reach_by_degree": {
+  "bachelor": {
+   "students": 5122,
+   "accounts": 1238
+  },
+  "master": {
+   "students": 1055,
+   "accounts": 94
+  }
+ },
+ "reviews_by_month": [
+  [
+   "2025-11",
+   2
+  ],
+  [
+   "2025-12",
+   234
+  ],
+  [
+   "2026-01",
+   0
+  ],
+  [
+   "2026-02",
+   1
+  ],
+  [
+   "2026-03",
+   794
+  ],
+  [
+   "2026-04",
+   361
+  ],
+  [
+   "2026-05",
+   108
+  ],
+  [
+   "2026-06",
+   95
+  ],
+  [
+   "2026-07",
+   58
+  ],
+  [
+   "2026-08",
+   41
+  ],
+  [
+   "2026-09",
+   88
+  ],
+  [
+   "2026-10",
+   18
+  ],
+  [
+   "2026-11",
+   171
+  ],
+  [
+   "2026-12",
+   17
+  ]
+ ],
+ "substance": {
+  "reviews": 1988,
+  "with_text": 940,
+  "median_text_length": 153
+ },
+ "authors": {
+  "can_rate": 1463,
+  "authors": 241
+ },
+ "habit": {
+  "authors": 187,
+  "wrote_again": 47
+ },
+ "active_30d": {
+  "active": 228,
+  "returning": 182,
+  "new": 46,
+  "registered": 1497
+ },
+ "funnel_since_2026_12_03": {
+  "sessions": 90,
+  "with_form": 12,
+  "with_review": 7
+ },
+ "parser_runs": {
+  "succeeded": 96,
+  "failed": 0
+ },
+ "repo_by_month": [
+  {
+   "month": "2025-09",
+   "commits": 32,
+   "prs": 22
+  },
+  {
+   "month": "2025-10",
+   "commits": 152,
+   "prs": 98
+  },
+  {
+   "month": "2025-11",
+   "commits": 134,
+   "prs": 72
+  },
+  {
+   "month": "2025-12",
+   "commits": 83,
+   "prs": 52
+  },
+  {
+   "month": "2026-01",
+   "commits": 20,
+   "prs": 16
+  },
+  {
+   "month": "2026-02",
+   "commits": 14,
+   "prs": 10
+  },
+  {
+   "month": "2026-03",
+   "commits": 39,
+   "prs": 34
+  },
+  {
+   "month": "2026-04",
+   "commits": 16,
+   "prs": 11
+  },
+  {
+   "month": "2026-05",
+   "commits": 36,
+   "prs": 14
+  },
+  {
+   "month": "2026-06",
+   "commits": 11,
+   "prs": 12
+  },
+  {
+   "month": "2026-07",
+   "commits": 6,
+   "prs": 6
+  },
+  {
+   "month": "2026-08",
+   "commits": 9,
+   "prs": 9
+  },
+  {
+   "month": "2026-09",
+   "commits": 37,
+   "prs": 37
+  },
+  {
+   "month": "2026-10",
+   "commits": 29,
+   "prs": 29
+  },
+  {
+   "month": "2026-11",
+   "commits": 119,
+   "prs": 121
+  },
+  {
+   "month": "2026-12",
+   "commits": 10,
+   "prs": 10
+  }
+ ],
+ "repo_totals": {
+  "commits": 747,
+  "merged_prs": 553,
+  "prs_all": 621,
+  "issues": 359,
+  "issues_closed": 313,
+  "releases_web": 408,
+  "releases_parser": 12,
+  "tests_backend": 1366,
+  "tests_webapp": 685,
+  "tests_parser": 309,
+  "adrs": 27,
+  "sept_deck": {
+   "commits": 564,
+   "merged_prs": 368,
+   "tests": 844
+  },
+  "webapp_prs_since_sep_naming_ai_agent": [
+   59,
+   83
+  ],
+  "other_prs_since_sep_naming_ai_agent": [
+   55,
+   114
+  ]
+ },
+ "flags_live_anonymous": {
+  "fe_feed": true,
+  "fe_rate_flow": false,
+  "fe_ukma_data": false,
+  "fe_course_instructors": false,
+  "fe_personal_plan": false
+ },
+ "reach_note": "reach_all.accounts counts accounts of students enrolled in the current academic year; authors.can_rate counts every account with any enrollment whose rating window opened, graduates included"
+}

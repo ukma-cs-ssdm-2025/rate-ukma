@@ -1,0 +1,7 @@
+/* @theme studio */
+/* Direction A, «Студія»: the product's own look. White, the app's blue, big type, launch-event cards. */
+@import "final-base";
+:root {
+  --bg: #ffffff; --bg2: #f4f6f9; --ink: #0f1115; --muted: #5d6573; --line: #e3e6ea; --card: #ffffff;
+  --primary: #0074a3; --accent2: #d9771f; --dot: #dfe4ea; --dot-on: #0074a3;
+}
