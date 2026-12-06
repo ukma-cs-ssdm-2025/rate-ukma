@@ -80,6 +80,11 @@ const overlayScript = (takeOverLabel: string | null) => `
 		caption.id = "__demo-caption";
 		caption.style.cssText = "position:fixed;left:0;right:0;margin:0 auto;bottom:" + EDGE + "px;z-index:2147483645;pointer-events:none;box-sizing:border-box;width:fit-content;max-width:min(820px,calc(100vw - 48px));padding:12px 20px 12px 18px;border-left:4px solid #38bdf8;border-radius:10px;background:rgba(15,23,42,.94);color:#f8fafc;font:500 19px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:.005em;text-align:left;text-wrap:pretty;box-shadow:0 10px 30px rgba(15,23,42,.28);transition:opacity 200ms;opacity:0;";
 		document.documentElement.appendChild(caption);
+		// Room under the last row of every page, so scrolling to the end clears the caption.
+		const space = document.createElement("style");
+		space.id = "__demo-space";
+		space.textContent = "body{padding-bottom:" + (EDGE + 104) + "px !important}";
+		document.head.appendChild(space);
 		if (window.__demoCaption) { caption.textContent = window.__demoCaption; caption.style.opacity = "1"; }
 		window.__demoPlace = placeCaption;
 		setInterval(placeCaption, 120);
@@ -93,7 +98,7 @@ const overlayScript = (takeOverLabel: string | null) => `
 			button.addEventListener("click", (event) => {
 				event.stopPropagation();
 				try { sessionStorage.setItem(PAUSED, "1"); } catch {}
-				for (const id of ["__demo-cursor", "__demo-caption", "__demo-ring", "__demo-takeover"]) {
+				for (const id of ["__demo-cursor", "__demo-caption", "__demo-ring", "__demo-takeover", "__demo-space"]) {
 					document.getElementById(id)?.remove();
 				}
 			}, true);
