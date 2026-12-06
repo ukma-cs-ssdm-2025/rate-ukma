@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1050 372" width="1050" height="372" role="img" aria-label="Моніторинг UKMA Data: джерела в кластері, Alloy, Grafana Cloud, 28 правил і Telegram">
+<style>
+text{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:18px;fill:#111318}
+.mu{fill:#5c6470;font-size:15px}.c{text-anchor:middle}.ac{fill:#0074a3;font-weight:650}.wh{fill:#fff}.wh.s{font-size:15px}
+.bd{fill:#fff;stroke:#c9ced4;stroke-width:1.5}.bd.ac{fill:#fff;stroke:#0074a3;stroke-width:2}.bd.now{fill:#0074a3;stroke:#0074a3}
+.grp{fill:#f3f7fa;stroke:#0074a3;stroke-width:2}
+.ln{stroke:#0074a3;stroke-width:2;fill:none}.hd{fill:#0074a3}
+</style>
+<defs><marker id="ma" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L8 4 L0 8 z" class="hd"/></marker></defs>
+
+<!-- cluster -->
+<rect class="grp" x="1" y="1" width="449" height="369" rx="16"/>
+<text class="ac" x="20" y="28" font-size="17">Кластер k3s</text>
+<rect class="bd" x="20" y="42" width="200" height="70" rx="12"/>
+<text class="c" x="120" y="71">Поди парсера</text>
+<text class="c mu" x="120" y="95">логи api і worker</text>
+<rect class="bd" x="20" y="122" width="200" height="70" rx="12"/>
+<text class="c" x="120" y="151">parser-db</text>
+<text class="c mu" x="120" y="175">краулінг, репліка, WAL</text>
+<rect class="bd" x="20" y="202" width="200" height="70" rx="12"/>
+<text class="c" x="120" y="231">Вузол</text>
+<text class="c mu" x="120" y="255">диск, памʼять, OOM</text>
+<rect class="bd" x="20" y="282" width="200" height="70" rx="12"/>
+<text class="c" x="120" y="311">cert-manager</text>
+<text class="c mu" x="120" y="335">строк сертифікатів</text>
+<rect class="bd ac" x="270" y="142" width="160" height="96" rx="12"/>
+<text class="c ac" x="350" y="175">Alloy</text>
+<text class="c mu" x="350" y="201">агент Grafana,</text>
+<text class="c mu" x="350" y="221">збирає і шле</text>
+
+<!-- Grafana Cloud -->
+<rect class="grp" x="490" y="1" width="340" height="369" rx="16"/>
+<text class="ac" x="510" y="28" font-size="17">Grafana Cloud</text>
+<rect class="bd" x="510" y="48" width="140" height="80" rx="12"/>
+<text class="c" x="580" y="82">Prometheus</text>
+<text class="c mu" x="580" y="107">метрики</text>
+<rect class="bd" x="510" y="150" width="140" height="80" rx="12"/>
+<text class="c" x="580" y="184">Loki</text>
+<text class="c mu" x="580" y="209">логи</text>
+<rect class="bd" x="510" y="252" width="140" height="96" rx="12"/>
+<text class="c" x="580" y="284">Перевірка</text>
+<text class="c mu" x="580" y="308">ззовні /health,</text>
+<text class="c mu" x="580" y="328">кожні 2 хв</text>
+<rect class="bd ac" x="680" y="48" width="130" height="300" rx="12"/>
+<text class="c ac" x="745" y="84">28 правил</text>
+<text class="c mu" x="745" y="124">база: 8</text>
+<text class="c mu" x="745" y="157">логи: 5</text>
+<text class="c mu" x="745" y="190">вузол: 5</text>
+<text class="c mu" x="745" y="223">краулінг: 4</text>
+<text class="c mu" x="745" y="256">сервіс: 3</text>
+<text class="c mu" x="745" y="289">телеметрія: 3</text>
+<text class="c mu" x="745" y="327" font-size="13">раз на 1-5 хв</text>
+
+<!-- Telegram -->
+<rect class="bd now" x="870" y="150" width="180" height="80" rx="12"/>
+<text class="c wh" x="960" y="184">Telegram</text>
+<text class="c wh s" x="960" y="209">канал команди</text>
+
+<!-- arrows: sources to Alloy over one bus -->
+<path class="ln" d="M220 77 H245"/>
+<path class="ln" d="M220 157 H245"/>
+<path class="ln" d="M220 237 H245"/>
+<path class="ln" d="M220 317 H245"/>
+<path class="ln" d="M245 77 V317"/>
+<path class="ln" d="M245 190 H266" marker-end="url(#ma)"/>
+<!-- Alloy to stores -->
+<path class="ln" d="M430 165 H465 V88 H506" marker-end="url(#ma)"/>
+<path class="ln" d="M430 190 H506" marker-end="url(#ma)"/>
+<!-- stores to rules -->
+<path class="ln" d="M650 88 H676" marker-end="url(#ma)"/>
+<path class="ln" d="M650 190 H676" marker-end="url(#ma)"/>
+<path class="ln" d="M650 300 H676" marker-end="url(#ma)"/>
+<!-- rules to Telegram -->
+<path class="ln" d="M810 190 H866" marker-end="url(#ma)"/>
+</svg>
