@@ -98,8 +98,9 @@ REDIS_PORT="${DEMO_REDIS_PORT:-6390}"
 API_PORT="${DEMO_API_PORT:-8100}"
 WEB_PORT="${DEMO_WEB_PORT:-3100}"
 DB_NAME="rateukma_demo"
-DB_CONTAINER="rateukma-demo-db"
-REDIS_CONTAINER="rateukma-demo-redis"
+# Named after the web port, so a second demo on other DEMO_*_PORT values leaves the first alone.
+DB_CONTAINER="rateukma-demo-db-$WEB_PORT"
+REDIS_CONTAINER="rateukma-demo-redis-$WEB_PORT"
 LOGS="$ROOT/.demo-logs"
 mkdir -p "$LOGS"
 

@@ -28,6 +28,34 @@ const overlayScript = (takeOverLabel: string | null) => `
 	const isPaused = () => {
 		try { return sessionStorage.getItem(PAUSED) === "1"; } catch { return false; }
 	};
+	// The caption docks at the bottom of the frame and moves to the top whenever
+	// it would cover what the demo is showing: the outlined target or an open
+	// dialog.
+	const EDGE = 24;
+	const TOP = 72;
+	const overlap = (a, b) =>
+		Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+		Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+	const placeCaption = () => {
+		const caption = document.getElementById("__demo-caption");
+		if (!caption || caption.style.opacity === "0") return;
+		const height = caption.offsetHeight;
+		const width = caption.offsetWidth;
+		const left = (window.innerWidth - width) / 2;
+		const atBottom = { left, right: left + width, top: window.innerHeight - EDGE - height - 8, bottom: window.innerHeight };
+		const atTop = { left, right: left + width, top: TOP - 8, bottom: TOP + height + 8 };
+		const busy = [];
+		const ring = document.getElementById("__demo-ring");
+		if (ring) busy.push(ring.getBoundingClientRect());
+		for (const dialog of document.querySelectorAll("[role=dialog],[role=alertdialog]")) {
+			const rect = dialog.getBoundingClientRect();
+			if (rect.width && rect.height) busy.push(rect);
+		}
+		const cost = (zone) => busy.reduce((sum, rect) => sum + overlap(zone, rect), 0);
+		const top = cost(atBottom) > 0 && cost(atTop) < cost(atBottom);
+		caption.style.top = top ? TOP + "px" : "auto";
+		caption.style.bottom = top ? "auto" : EDGE + "px";
+	};
 	const install = () => {
 		if (isPaused() || document.getElementById("__demo-cursor")) return;
 		const cursor = document.createElement("div");
@@ -50,9 +78,11 @@ const overlayScript = (takeOverLabel: string | null) => `
 		}, true);
 		const caption = document.createElement("div");
 		caption.id = "__demo-caption";
-		caption.style.cssText = "position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483645;pointer-events:none;max-width:880px;padding:14px 22px;border-radius:12px;background:rgba(17,24,39,.92);color:#fff;font:500 18px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity 200ms;opacity:0;";
+		caption.style.cssText = "position:fixed;left:0;right:0;margin:0 auto;bottom:" + EDGE + "px;z-index:2147483645;pointer-events:none;box-sizing:border-box;width:fit-content;max-width:min(820px,calc(100vw - 48px));padding:12px 20px 12px 18px;border-left:4px solid #38bdf8;border-radius:10px;background:rgba(15,23,42,.94);color:#f8fafc;font:500 19px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:.005em;text-align:left;text-wrap:pretty;box-shadow:0 10px 30px rgba(15,23,42,.28);transition:opacity 200ms;opacity:0;";
 		document.documentElement.appendChild(caption);
 		if (window.__demoCaption) { caption.textContent = window.__demoCaption; caption.style.opacity = "1"; }
+		window.__demoPlace = placeCaption;
+		setInterval(placeCaption, 120);
 		const label = ${JSON.stringify(takeOverLabel)};
 		if (label) {
 			const button = document.createElement("button");
@@ -126,6 +156,7 @@ export class Demo {
 			if (caption) {
 				caption.textContent = value;
 				caption.style.opacity = "1";
+				(window as unknown as { __demoPlace?: () => void }).__demoPlace?.();
 			}
 		}, text);
 		await this.wait(Math.max(min, text.length * 55));
