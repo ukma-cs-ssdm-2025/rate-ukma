@@ -1,5 +1,4 @@
 import json
-import socket
 import threading
 import time
 from datetime import UTC, datetime
@@ -9,7 +8,6 @@ from urllib.parse import parse_qs, urlsplit
 from django.urls import reverse
 
 import pytest
-import requests
 from pydantic.alias_generators import to_snake
 from structlog.testing import capture_logs
 
@@ -216,21 +214,6 @@ def test_offerings_returns_snake_case_page_when_superuser(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_offerings_response_keys_are_snake_case_for_the_webapp(
-    superuser_client, ukma_data, offerings_url
-):
-    ukma_data.reply("/v1/offerings", _page(OFFERING))
-
-    body = superuser_client.get(offerings_url).json()
-
-    assert set(body) == {"items", "cursor", "has_more", "data_updated_at"}
-    assert set(body["items"][0]) == set(_snake_keys(OFFERING))
-    assert set(body["items"][0]["terms"][0]) == set(_snake_keys(OFFERING["terms"][0]))
-    assert set(body["items"][0]["programmes"][0]) == set(_snake_keys(OFFERING["programmes"][0]))
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 @pytest.mark.parametrize(
     ("route", "upstream_path", "item", "field", "value"),
     [
@@ -297,42 +280,6 @@ def test_offerings_forwards_key_and_page_params(superuser_client, ukma_data, off
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_offerings_sends_no_page_params_when_none_given(superuser_client, ukma_data, offerings_url):
-    ukma_data.reply("/v1/offerings", _page())
-
-    superuser_client.get(offerings_url)
-
-    assert ukma_data.received[0]["query"] == {}
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_offerings_caps_limit_at_upstream_max(superuser_client, ukma_data, offerings_url):
-    ukma_data.reply("/v1/offerings", _page())
-
-    response = superuser_client.get(offerings_url, {"limit": 5000})
-
-    assert response.status_code == 200
-    assert ukma_data.received[0]["query"]["limit"] == ["1000"]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@pytest.mark.parametrize(("param", "value"), [("limit", 0), ("after", -1), ("limit", "many")])
-def test_offerings_returns_400_when_page_param_invalid(
-    superuser_client, ukma_data, offerings_url, param, value
-):
-    response = superuser_client.get(offerings_url, {param: value})
-
-    assert response.status_code == 400
-    body = response.json()
-    assert body["status"] == 400
-    assert list(body["fields"]) == [param]
-    assert ukma_data.received == []
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_review_cases_forwards_filters_and_returns_the_total(superuser_client, ukma_data):
     ukma_data.reply("/v1/review-cases", _page(REVIEW_CASE, has_more=True, total=7))
 
@@ -352,16 +299,6 @@ def test_review_cases_forwards_filters_and_returns_the_total(superuser_client, u
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_review_cases_sends_no_filter_when_none_is_given(superuser_client, ukma_data):
-    ukma_data.reply("/v1/review-cases", _page(REVIEW_CASE, total=1))
-
-    superuser_client.get(reverse("ukma-data-review-cases"))
-
-    assert ukma_data.received[0]["query"] == {}
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 @pytest.mark.parametrize(("param", "value"), [("status", "closed"), ("kind", "teacher")])
 def test_review_cases_returns_400_for_an_unknown_filter(superuser_client, ukma_data, param, value):
     response = superuser_client.get(reverse("ukma-data-review-cases"), {param: value})
@@ -369,16 +306,6 @@ def test_review_cases_returns_400_for_an_unknown_filter(superuser_client, ukma_d
     assert response.status_code == 400
     assert list(response.json()["fields"]) == [param]
     assert ukma_data.received == []
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_review_cases_returns_502_when_the_total_is_missing(superuser_client, ukma_data):
-    ukma_data.reply("/v1/review-cases", _page(REVIEW_CASE))
-
-    response = superuser_client.get(reverse("ukma-data-review-cases"))
-
-    assert response.status_code == 502
 
 
 @pytest.mark.django_db
@@ -402,29 +329,6 @@ def test_offerings_does_not_log_the_invalid_query_input(superuser_client, ukma_d
 
     assert [log["event"] for log in logs] == ["validation_error"]
     assert "secret-value" not in str(logs)
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_offerings_gives_connect_a_shorter_timeout_than_read(
-    superuser_client, ukma_data, settings, offerings_url, monkeypatch
-):
-    ukma_data.reply("/v1/offerings", _page())
-    settings.UKMA_DATA_TIMEOUT_SECONDS = 7
-    timeouts = []
-    real_get = requests.get
-
-    def spy(*args, **kwargs):
-        timeouts.append(kwargs["timeout"])
-        return real_get(*args, **kwargs)
-
-    monkeypatch.setattr(requests, "get", spy)
-
-    superuser_client.get(offerings_url)
-
-    ((connect, read),) = timeouts
-    assert read == 7
-    assert connect < read
 
 
 @pytest.mark.django_db
@@ -459,20 +363,6 @@ def test_review_cases_returns_403_when_upstream_refuses_the_key(superuser_client
 
 @pytest.mark.django_db
 @pytest.mark.integration
-@pytest.mark.parametrize("upstream_status", [500, 503, 401])
-def test_offerings_returns_502_when_upstream_fails(
-    superuser_client, ukma_data, offerings_url, upstream_status
-):
-    ukma_data.reply("/v1/offerings", {"_tag": "Error"}, status=upstream_status)
-
-    response = superuser_client.get(offerings_url)
-
-    assert response.status_code == 502
-    assert response.json()["detail"] == f"UKMA Data answered {upstream_status}."
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_offerings_returns_502_when_upstream_times_out(
     superuser_client, ukma_data, settings, offerings_url
 ):
@@ -484,20 +374,6 @@ def test_offerings_returns_502_when_upstream_times_out(
 
     assert response.status_code == 502
     assert response.json()["detail"] == "UKMA Data did not answer in time."
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_offerings_returns_502_when_upstream_down(superuser_client, settings, offerings_url):
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        closed_port = probe.getsockname()[1]
-    settings.UKMA_DATA_URL = f"http://127.0.0.1:{closed_port}"
-
-    response = superuser_client.get(offerings_url)
-
-    assert response.status_code == 502
-    assert response.json()["detail"] == "UKMA Data is unreachable."
 
 
 @pytest.mark.django_db

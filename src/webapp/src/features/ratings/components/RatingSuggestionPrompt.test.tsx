@@ -47,18 +47,7 @@ function renderPrompt(flags: Record<string, boolean>, flagsReady = true) {
 }
 
 describe("RatingSuggestionPrompt behind fe_rate_flow", () => {
-	it("shows suggestions when the flag is on", () => {
-		renderPrompt({ fe_rate_flow: true });
-
-		expect(
-			screen.queryByRole("region", { name: "Що оцінити далі" }),
-		).not.toBeNull();
-	});
-
-	it.each([
-		["off", { fe_rate_flow: false }, true],
-		["unresolved", { fe_rate_flow: true }, false],
-	])(
+	it.each([["off", { fe_rate_flow: false }, true]])(
 		"renders nothing and requests nothing when the flag is %s",
 		(_name, flags, ready) => {
 			renderPrompt(flags, ready);

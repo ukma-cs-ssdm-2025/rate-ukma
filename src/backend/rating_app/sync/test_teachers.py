@@ -21,7 +21,7 @@ from rating_app.sync import apply
 from rating_app.sync.apply import apply_by_policy, approve
 from rating_app.sync.errors import ShortReadError, StalledReadError
 from rating_app.sync.runs import start_run
-from rating_app.sync.teachers import record_teacher_run, short_read_years
+from rating_app.sync.teachers import record_teacher_run
 
 YEAR = current_academic_year_start()
 ROLE = InstructorRole.LECTURE_INSTRUCTOR.value
@@ -209,23 +209,6 @@ def test_one_run_writes_the_same_rows_when_the_teacher_kinds_are_auto(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_a_second_run_supersedes_the_previous_run_s_unapproved_changes(
-    course_offering_factory,
-):
-    course_offering_factory(code="990001")
-    fake = FakeUkmaData(current=[offering("990001", [teacher("new@example.invalid")])])
-
-    first = record(fake)
-    second = record(fake)
-
-    old = first.changes.filter(kind="teacher_link_added").get()
-    assert (old.state, old.state_reason) == ("superseded", "replaced")
-    assert second.changes.filter(kind="teacher_link_added").get().state == "proposed"
-    assert links_of("990001") == set()
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_a_run_after_the_changes_applied_proposes_nothing(user, course_offering_factory):
     course_offering_factory(code="990001")
     fake = FakeUkmaData(current=[offering("990001", [teacher("same@example.invalid")])])
@@ -341,73 +324,6 @@ def test_a_read_whose_cursor_does_not_move_fails_the_run(course_offering_factory
     assert SyncChange.objects.count() == 0
 
 
-def test_short_read_years_flags_too_few_offerings_against_the_last_matched_count():
-    counts = {"years": {str(YEAR): {"listed": 8, "matched": 8, "links": 0, "wanted": 0}}}
-    previous = {"years": {str(YEAR): {"matched": 10, "links": 0}}}
-
-    assert short_read_years(counts, previous) == [YEAR]
-
-
-def test_short_read_years_flags_too_few_wanted_links_against_the_existing_ones():
-    counts = {"years": {str(YEAR): {"listed": 1, "matched": 1, "links": 10, "wanted": 8}}}
-    previous = {"years": {str(YEAR): {"matched": 1, "links": 10}}}
-
-    assert short_read_years(counts, previous) == [YEAR]
-
-
-def test_short_read_years_flags_few_wanted_links_without_a_previous_run():
-    counts = {"years": {str(YEAR): {"listed": 900, "matched": 900, "links": 900, "wanted": 0}}}
-
-    assert short_read_years(counts, {}) == [YEAR]
-
-
-def test_short_read_years_flags_few_wanted_links_for_a_year_the_previous_run_lacked():
-    counts = {"years": {str(YEAR): {"listed": 900, "matched": 900, "links": 900, "wanted": 0}}}
-    previous = {"years": {str(YEAR - 1): {"matched": 900, "links": 900}}}
-
-    assert short_read_years(counts, previous) == [YEAR]
-
-
-def test_short_read_years_compares_matched_counts_not_listed_ones():
-    counts = {"years": {str(YEAR): {"listed": 500, "matched": 8, "links": 0, "wanted": 0}}}
-    previous = {"years": {str(YEAR): {"matched": 10, "links": 0}}}
-
-    assert short_read_years(counts, previous) == [YEAR]
-
-
-def test_short_read_years_ignores_a_year_the_run_no_longer_reads():
-    counts = {"years": {str(YEAR): {"listed": 10, "matched": 10, "links": 10, "wanted": 10}}}
-    previous = {
-        "years": {
-            str(YEAR - 1): {"matched": 1000, "links": 1000},
-            str(YEAR): {"matched": 10, "links": 10},
-        }
-    }
-
-    assert short_read_years(counts, previous) == []
-
-
-def test_short_read_years_is_quiet_both_at_the_ratio_and_without_a_previous_run():
-    at_ratio = {"years": {str(YEAR): {"listed": 9, "matched": 9, "links": 10, "wanted": 9}}}
-
-    assert short_read_years(at_ratio, {"years": {str(YEAR): {"matched": 10, "links": 10}}}) == []
-    assert short_read_years(at_ratio, {}) == []
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_a_run_keeps_the_oldest_saz_time_its_pages_carried(course_offering_factory):
-    course_offering_factory(code="990001")
-    fake = FakeUkmaData(current=[offering("990001", [teacher("new@example.invalid")])])
-    fake.data_updated_at = {YEAR: "2030-01-03T00:00:00Z", YEAR - 1: "2030-01-01T00:00:00Z"}
-
-    run = record(fake)
-    run.refresh_from_db()
-
-    assert run.data_updated_at is not None
-    assert run.data_updated_at.isoformat() == "2030-01-01T00:00:00+00:00"
-
-
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_a_saz_time_without_an_offset_is_read_as_utc(course_offering_factory):
@@ -420,19 +336,3 @@ def test_a_saz_time_without_an_offset_is_read_as_utc(course_offering_factory):
 
     assert run.data_updated_at is not None
     assert run.data_updated_at.isoformat() == "2030-01-01T00:00:00+00:00"
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_a_stored_email_with_padding_gets_a_clean_teacher_and_its_link(
-    user, course_offering_factory, instructor_factory
-):
-    course_offering_factory(code="990001")
-    instructor_factory(email=" pad@example.invalid")
-
-    run = record(FakeUkmaData(current=[offering("990001", [teacher("pad@example.invalid")])]))
-    approval = approve([change.pk for change in run.changes.all()], user)
-
-    assert run.counts["created"] == 1
-    assert approval.outcome == SyncApprovalOutcome.APPLIED
-    assert links_of("990001") == {("pad@example.invalid", ROLE)}

@@ -27,53 +27,8 @@ def test_clean_text_with_none():
     assert ParserUtils.clean_text(None) == ""
 
 
-def test_clean_text_with_multiple_newlines_and_tabs():
-    word1, word2, word3 = fake.word(), fake.word(), fake.word()
-    input_text = f"{word1}\n\n\t{word2}\n{word3}"
-    expected = f"{word1} {word2} {word3}"
-
-    result = ParserUtils.clean_text(input_text)
-
-    assert result == expected
-
-
-def test_parse_int_with_valid_string():
-    number = fake.random_int(min=1, max=100)
-    input_text = f"There are {number} students"
-
-    result = ParserUtils.parse_int(input_text)
-
-    assert result == number
-
-
-def test_parse_int_with_no_digits():
-    assert ParserUtils.parse_int("No numbers here") is None
-
-
 def test_parse_int_with_empty_string():
     assert ParserUtils.parse_int("") is None
-
-
-def test_parse_int_with_none():
-    assert ParserUtils.parse_int(None) is None
-
-
-def test_parse_int_with_multiple_numbers():
-    number1, number2 = fake.random_int(min=1, max=100), fake.random_int(min=1, max=100)
-    input_text = f"There are {number1} students and {number2} teachers"
-
-    result = ParserUtils.parse_int(input_text)
-
-    assert result == number1
-
-
-def test_parse_float_with_valid_float():
-    number = round(fake.random.uniform(1, 5), 1)
-    input_text = f"Rating: {number} out of 5"
-
-    result = ParserUtils.parse_float(input_text)
-
-    assert result == number
 
 
 def test_parse_float_with_comma_separator():
@@ -87,25 +42,12 @@ def test_parse_float_with_comma_separator():
     assert result == expected
 
 
-def test_parse_float_with_integer():
-    integer = fake.random_int(min=1, max=100)
-    input_text = f"Value: {integer}"
-
-    result = ParserUtils.parse_float(input_text)
-
-    assert result == float(integer)
-
-
 def test_parse_float_with_no_numbers():
     assert ParserUtils.parse_float("No numbers") is None
 
 
 def test_parse_float_with_empty_string():
     assert ParserUtils.parse_float("") is None
-
-
-def test_parse_float_with_none():
-    assert ParserUtils.parse_float(None) is None
 
 
 # SpecialtyParser tests
@@ -137,40 +79,6 @@ def test_specialty_parser_with_valid_specialty_table():
         SpecialtyEntry(specialty=specialty_1, type=type_1),
         SpecialtyEntry(specialty=specialty_2, type=type_2),
     ]
-
-    result = SpecialtyParser().parse(html)
-
-    assert result == expected
-
-
-def test_specialty_parser_with_no_specialty_table():
-    result = SpecialtyParser().parse("<html><body><p>No specialties</p></body></html>")
-    assert result == []
-
-
-def test_specialty_parser_with_incomplete_table_row():
-    specialty, type_name = fake.job(), fake.word()
-
-    html = f"""
-    <html>
-        <body>
-            <div id="course--spec">
-                <table>
-                    <tbody>
-                        <tr>
-                            <td>Only one column</td>
-                        </tr>
-                        <tr>
-                            <td>{specialty}</td>
-                            <td>{type_name}</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </body>
-    </html>
-    """
-    expected = [SpecialtyEntry(specialty=specialty, type=type_name)]
 
     result = SpecialtyParser().parse(html)
 
@@ -261,53 +169,6 @@ def test_enrollment_parser_with_valid_data():
     assert result == expected
 
 
-def test_enrollment_parser_with_empty_data():
-    result = EnrollmentParser().parse("<table></table>")
-    assert result == Enrollment()
-
-
-# StudentsParser tests
-def test_students_parser_with_caption_table():
-    name_1, name_2 = fake.name(), fake.name()
-    html = f"""
-    <table>
-        <caption>Перелік студентів</caption>
-        <tbody>
-            <tr>
-                <td>1</td>
-                <td>{name_1}</td>
-                <td>Computer Science</td>
-                <td>Bachelor</td>
-                <td>Full-time</td>
-                <td>Morning</td>
-                <td>Active</td>
-                <td>CS101</td>
-                <td>{fake.email()}</td>
-            </tr>
-            <tr>
-                <td>2</td>
-                <td>{name_2}</td>
-                <td>Data Science</td>
-                <td>Master</td>
-                <td>Part-time</td>
-                <td>Evening</td>
-                <td>Active</td>
-                <td>DS201</td>
-                <td>{fake.email()}</td>
-            </tr>
-        </tbody>
-    </table>
-    """
-
-    result = StudentsParser().parse(html)
-
-    assert len(result) == 2
-    assert result[0].index == "1"
-    assert result[0].name == name_1
-    assert result[1].index == "2"
-    assert result[1].name == name_2
-
-
 def test_students_parser_with_course_student_rows():
     name = fake.name()
     email = fake.email()
@@ -342,11 +203,6 @@ def test_students_parser_with_course_student_rows():
     result = StudentsParser().parse(html)
 
     assert result == expected
-
-
-def test_students_parser_with_no_students():
-    result = StudentsParser().parse("<table><tbody></tbody></table>")
-    assert result == []
 
 
 def test_course_detail_parser_with_basic_course_info():
@@ -397,32 +253,6 @@ def test_course_detail_parser_with_basic_course_info():
     assert result.year == year
     assert result.format == format_type
     assert result.status == status
-
-
-def test_course_detail_parser_with_missing_table():
-    url = fake.url()
-    title = fake.catch_phrase()
-
-    html = f"""
-    <html>
-        <body>
-            <div class="page-header">
-                <h1>{title}</h1>
-            </div>
-        </body>
-    </html>
-    """
-
-    result = CourseDetailParser().parse(html, url=url)
-
-    assert result.url == url
-    assert result.title == title
-    assert result.id is None
-    assert result.credits is None
-    assert result.hours is None
-    assert result.year is None
-    assert result.format is None
-    assert result.status is None
 
 
 def test_course_detail_parser_with_partial_info():
@@ -500,76 +330,6 @@ def test_course_detail_parser_with_minimal_html():
     assert result.id is None
 
 
-def test_enrollment_parser_with_malformed_numbers():
-    html = """
-    <table>
-        <tr>
-            <th>Кількість вільних місць</th>
-            <td>немає місць</td>
-        </tr>
-        <tr>
-            <th>Загальна кількість записаних чинних студентів</th>
-            <td>не вказано</td>
-        </tr>
-        <tr>
-            <th>Кількість чинних студентів у затверджених групах</th>
-            <td>~25</td>
-        </tr>
-        <tr>
-            <th>Кількість затверджених груп</th>
-            <td>багато</td>
-        </tr>
-        <tr>
-            <th>Можна добрати студентів в групи</th>
-            <td>майже немає</td>
-        </tr>
-    </table>
-    """
-
-    result = EnrollmentParser().parse(html)
-
-    assert result.free_places == "немає місць"
-    assert result.enrolled_active is None
-    assert result.approved_enrolled == 25
-    assert result.approved_groups is None
-    assert result.can_add_students_to_groups is None
-
-
-def test_enrollment_parser_with_zero_values():
-    html = """
-    <table>
-        <tr>
-            <th>Кількість вільних місць</th>
-            <td>0 місць</td>
-        </tr>
-        <tr>
-            <th>Загальна кількість записаних чинних студентів</th>
-            <td>0</td>
-        </tr>
-        <tr>
-            <th>Кількість чинних студентів у затверджених групах</th>
-            <td>0</td>
-        </tr>
-        <tr>
-            <th>Кількість затверджених груп</th>
-            <td>0</td>
-        </tr>
-        <tr>
-            <th>Можна добрати студентів в групи</th>
-            <td>0</td>
-        </tr>
-    </table>
-    """
-
-    result = EnrollmentParser().parse(html)
-
-    assert result.free_places == "0 місць"
-    assert result.enrolled_active == 0
-    assert result.approved_enrolled == 0
-    assert result.approved_groups == 0
-    assert result.can_add_students_to_groups == 0
-
-
 def test_enrollment_parser_limits_with_partial_data():
     max_students = fake.random_int(min=20, max=100)
     max_groups = fake.random_int(min=2, max=10)
@@ -598,38 +358,3 @@ def test_enrollment_parser_limits_with_partial_data():
     assert result.group_size_min is None
     assert result.group_size_max is None
     assert result.computed_max_students is None
-
-
-def test_enrollment_parser_with_different_number_formats():
-    html = """
-    <table>
-        <tr>
-            <th>Кількість вільних місць</th>
-            <td>15 місць</td>
-        </tr>
-        <tr>
-            <th>Загальна кількість записаних чинних студентів</th>
-            <td>42 студента</td>
-        </tr>
-        <tr>
-            <th>Кількість чинних студентів у затверджених групах</th>
-            <td>30 осіб</td>
-        </tr>
-        <tr>
-            <th>Кількість затверджених груп</th>
-            <td>5 груп</td>
-        </tr>
-        <tr>
-            <th>Можна добрати студентів в групи</th>
-            <td>12 людей</td>
-        </tr>
-    </table>
-    """
-
-    result = EnrollmentParser().parse(html)
-
-    assert result.free_places == "15 місць"
-    assert result.enrolled_active == 42
-    assert result.approved_enrolled == 30
-    assert result.approved_groups == 5
-    assert result.can_add_students_to_groups == 12

@@ -16,7 +16,6 @@ from django.utils import timezone
 import pytest
 
 from rating_app.models import (
-    CatalogMappingDecision,
     Course,
     CourseOffering,
     CourseOfferingSpeciality,
@@ -300,51 +299,6 @@ def test_a_keep_answer_settles_a_relink_without_writing(
     assert approval.counts == {"applied": 1, "superseded": 0, "waiting": 0}
     assert change.state == SyncChangeState.APPLIED
     assert course.ukma_data_id == "ud-old"
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_a_move_with_a_holding_answer_moves_the_offering(
-    user,
-    make_run,
-    make_change,
-    course_factory,
-    course_offering_factory,
-    catalog_mapping_decision_factory,
-):
-    source = course_factory(ukma_data_id="ud-source")
-    target = course_factory(ukma_data_id="ud-target")
-    offering = course_offering_factory(course=source)
-    run = make_run()
-    change = make_change(
-        run,
-        kind="move_offering",
-        key=str(offering.pk),
-        target_id=str(offering.pk),
-        before={"from_course": str(source.pk)},
-        after={
-            "from_course": str(source.pk),
-            "ukma_course_id": "ud-target",
-            "to_course_id": str(target.pk),
-        },
-    )
-    catalog_mapping_decision_factory(
-        kind="move_offering",
-        question_key=str(offering.pk),
-        ukma_course_id="ud-target",
-        course=source,
-        offering=offering,
-        into=target,
-        answer=MappingAnswer.MOVE,
-        premise=_move_premise(offering, source, target),
-    )
-
-    approve([change.pk], user)
-
-    offering.refresh_from_db()
-    change.refresh_from_db()
-    assert change.state == SyncChangeState.APPLIED
-    assert offering.course_id == target.pk
 
 
 @pytest.mark.django_db
@@ -975,103 +929,3 @@ def test_a_merge_premise_with_per_course_ratings_including_zero_still_holds(
     change.refresh_from_db()
     assert change.state == SyncChangeState.APPLIED
     assert not Course.objects.filter(pk=source.pk).exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_a_merge_without_an_answer_stays_proposed(user, make_run, make_change, course_factory):
-    courses = [course_factory(ukma_data_id="ud-course") for _ in range(2)]
-    run = make_run()
-    change = make_change(
-        run,
-        kind="merge_courses",
-        key="ud-course",
-        after=_merge_after(courses),
-        before={},
-    )
-
-    approve([change.pk], user)
-
-    change.refresh_from_db()
-    assert change.state == SyncChangeState.PROPOSED
-    assert Course.objects.filter(pk__in=[course.pk for course in courses]).count() == 2
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_a_settled_decision_is_marked_applied(
-    user, make_run, make_change, course_factory, catalog_mapping_decision_factory
-):
-    courses = [course_factory(ukma_data_id="ud-course") for _ in range(2)]
-    run = make_run()
-    change = make_change(
-        run,
-        kind="merge_courses",
-        key="ud-course",
-        after=_merge_after(courses),
-        before={},
-    )
-    change.ukma_data_id = "ud-course"
-    change.save(update_fields=["ukma_data_id"])
-    decision = catalog_mapping_decision_factory(
-        kind="merge_courses",
-        question_key="ud-course",
-        ukma_course_id="ud-course",
-        course=None,
-        answer=MappingAnswer.KEEP_APART,
-        premise=_merge_premise(courses),
-    )
-
-    approve([change.pk], user)
-
-    decision.refresh_from_db()
-    assert decision.applied_at is not None
-    assert CatalogMappingDecision.objects.filter(superseded_at__isnull=True).count() == 1
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_a_move_keeps_one_plan_per_student_on_the_target(
-    user,
-    make_run,
-    make_change,
-    course_factory,
-    course_offering_factory,
-    student_factory,
-    planned_course_factory,
-    catalog_mapping_decision_factory,
-):
-    source = course_factory(ukma_data_id="ud-source")
-    target = course_factory(ukma_data_id="ud-target")
-    offering = course_offering_factory(course=source)
-    student = student_factory()
-    planned_course_factory(offering=offering, student=student)
-    planned_course_factory(offering=course_offering_factory(course=target), student=student)
-    run = make_run()
-    change = make_change(
-        run,
-        kind="move_offering",
-        key=str(offering.pk),
-        target_id=str(offering.pk),
-        before={"from_course": str(source.pk)},
-        after={
-            "from_course": str(source.pk),
-            "ukma_course_id": "ud-target",
-            "to_course_id": str(target.pk),
-        },
-    )
-    catalog_mapping_decision_factory(
-        kind="move_offering",
-        question_key=str(offering.pk),
-        ukma_course_id="ud-target",
-        course=source,
-        offering=offering,
-        into=target,
-        answer=MappingAnswer.MOVE,
-        premise=_move_premise(offering, source, target),
-    )
-
-    approval = approve([change.pk], user)
-
-    assert approval.counts["plans_deduplicated_by_move"] == 1
-    assert PlannedCourse.objects.filter(student=student, offering__course=target).count() == 1

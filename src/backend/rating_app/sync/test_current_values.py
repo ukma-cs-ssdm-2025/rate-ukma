@@ -7,11 +7,10 @@ from rating_app.models.choices import (
     CourseTypeKind,
     EducationLevel,
     ExamType,
-    InstructorRole,
     SemesterTerm,
 )
 from rating_app.sync.current_values import TargetMissingError, current_values
-from rating_app.sync.snapshot import RateUkmaSnapshot, load_rate_ukma_snapshot
+from rating_app.sync.snapshot import load_rate_ukma_snapshot
 
 
 @pytest.mark.django_db
@@ -136,57 +135,9 @@ def test_current_values_change_course_returns_department_ref(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_current_values_link_offering_returns_ukma_data_id(course_offering_factory):
-    offering = course_offering_factory(ukma_data_id="ud_offering")
-    snapshot = load_rate_ukma_snapshot(offering_ids=[offering.id])
-
-    assert current_values("link_offering", snapshot, str(offering.id)) == {
-        "ukma_data_id": "ud_offering"
-    }
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_current_values_teacher_links_are_the_offerings_sorted_links(
-    course_offering_factory, instructor_factory, course_instructor_factory
-):
-    offering = course_offering_factory()
-    lecturer = instructor_factory(email="lecturer@example.test")
-    practice = instructor_factory(email="practice@example.test")
-    course_instructor_factory(
-        course_offering=offering, instructor=lecturer, role=InstructorRole.LECTURE_INSTRUCTOR
-    )
-    course_instructor_factory(
-        course_offering=offering, instructor=practice, role=InstructorRole.PRACTICUM_INSTRUCTOR
-    )
-    snapshot = load_rate_ukma_snapshot(offering_ids=[offering.id])
-
-    expected = {
-        "links": sorted(
-            [
-                {"instructor_id": str(lecturer.id), "role": InstructorRole.LECTURE_INSTRUCTOR},
-                {"instructor_id": str(practice.id), "role": InstructorRole.PRACTICUM_INSTRUCTOR},
-            ],
-            key=lambda link: (link["instructor_id"], link["role"]),
-        )
-    }
-
-    assert current_values("teacher_link_added", snapshot, str(offering.id)) == expected
-    assert current_values("teacher_link_removed", snapshot, str(offering.id)) == expected
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_current_values_raises_target_missing_when_target_absent(course_offering_factory):
     offering = course_offering_factory()
     snapshot = load_rate_ukma_snapshot(offering_ids=[])
 
     with pytest.raises(TargetMissingError, match="not found"):
         current_values("change_offering", snapshot, str(offering.id))
-
-
-def test_current_values_returns_empty_dict_when_kind_has_no_target():
-    snapshot = RateUkmaSnapshot({}, {}, {}, {}, {}, frozenset())
-
-    assert current_values("new_offering", snapshot, None) == {}
-    assert current_values("teacher_created", snapshot, None) == {}

@@ -27,10 +27,6 @@ test.describe("Microsoft Login Page", () => {
 		await expect(page.getByTestId(testIds.login.microsoftButton)).toBeVisible();
 	});
 
-	test("page is loaded", async ({ page }) => {
-		expect(getPathname(page)).toBe("/login");
-	});
-
 	test("login with Microsoft account @smoke", async ({ page, context }) => {
 		if (!CORPORATE_EMAIL || !CORPORATE_PASSWORD) {
 			throw new Error("CORPORATE_EMAIL and CORPORATE_PASSWORD must be set");

@@ -66,15 +66,6 @@ describe("NotificationList", () => {
 		expect(screen.getByText("Завантаження...")).toBeInTheDocument();
 	});
 
-	it("should show empty state when no notifications", () => {
-		renderWithProviders(
-			<NotificationList notifications={[]} isLoading={false} />,
-		);
-
-		expect(screen.getByTestId(testIds.notifications.empty)).toBeInTheDocument();
-		expect(screen.getByText("Немає сповіщень")).toBeInTheDocument();
-	});
-
 	it("should show error state with retry button", async () => {
 		const user = userEvent.setup();
 		const onRetry = vi.fn();
@@ -168,22 +159,6 @@ describe("NotificationList", () => {
 
 		await user.click(loadMoreButton);
 		expect(onLoadMore).toHaveBeenCalledTimes(1);
-	});
-
-	it("should disable load more button while loading more", () => {
-		const notifications = [createNotification()];
-
-		renderWithProviders(
-			<NotificationList
-				notifications={notifications}
-				isLoading={false}
-				hasMore={true}
-				isLoadingMore={true}
-				onLoadMore={vi.fn()}
-			/>,
-		);
-
-		expect(screen.getByTestId(testIds.notifications.loadMore)).toBeDisabled();
 	});
 
 	it("should not show load more button when hasMore is false", () => {

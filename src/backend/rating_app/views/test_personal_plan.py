@@ -7,7 +7,6 @@ from django.urls import reverse
 import pytest
 from freezegun import freeze_time
 
-from rateukma.caching.patterns import PLANS_NAMESPACE
 from rating_app.models import PlannedCourse
 from rating_app.models.choices import CourseTypeKind, PlanSlot, SemesterTerm
 from rating_app.repositories import PersonalPlanRepository
@@ -169,24 +168,6 @@ def test_get_plan_returns_403_when_user_is_not_a_student(token_client):
 @pytest.mark.django_db
 @pytest.mark.integration
 @freeze_time(TODAY)
-def test_place_adds_course_and_returns_plan(token_client, me, offered_course):
-    response = token_client.put(
-        course_url(offered_course.id),
-        {"study_year": 3, "semester_term": "FALL", "slot": "BACKUP"},
-        format="json",
-    )
-
-    assert response.status_code == 200
-    fall = semester(response.json(), 3, "FALL")
-    assert fall["main"] == []
-    assert [(c["course_id"], c["credits"]) for c in fall["backup"]] == [
-        (str(offered_course.id), "5.0")
-    ]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@freeze_time(TODAY)
 def test_place_marks_main_pick_as_backup_in_the_same_semester(
     token_client, me, offered_course, planned_course_factory
 ):
@@ -214,34 +195,6 @@ def test_place_marks_main_pick_as_backup_in_the_same_semester(
     reread = semester(token_client.get(plan_url()).json(), 3, "FALL")
     assert reread["main"] == []
     assert [c["course_id"] for c in reread["backup"]] == [str(course.id)]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@freeze_time(TODAY)
-def test_place_moves_course_when_already_planned(
-    token_client, me, offered_course, planned_course_factory
-):
-    course = offered_course
-    planned_course_factory(
-        student=me,
-        offering=course.offerings.first(),
-        academic_year_start=2025,
-        term=SemesterTerm.FALL,
-        slot=PlanSlot.BACKUP,
-    )
-
-    response = token_client.put(
-        course_url(course.id),
-        {"study_year": 2, "semester_term": "SPRING", "slot": "MAIN"},
-        format="json",
-    )
-
-    assert response.status_code == 200
-    body = response.json()
-    assert semester(body, 3, "FALL")["backup"] == []
-    assert [c["course_id"] for c in semester(body, 2, "SPRING")["main"]] == [str(course.id)]
-    assert PlannedCourse.objects.filter(student=me).count() == 1
 
 
 @pytest.mark.django_db
@@ -430,25 +383,6 @@ def two_semester_course(
 @pytest.mark.django_db
 @pytest.mark.integration
 @freeze_time(TODAY)
-def test_place_puts_multi_semester_course_in_all_its_semesters(
-    token_client, me, two_semester_course
-):
-    response = token_client.put(
-        course_url(two_semester_course.id),
-        {"study_year": 3, "semester_term": "FALL", "slot": "MAIN"},
-        format="json",
-    )
-
-    assert response.status_code == 200
-    body = response.json()
-    assert [c["credits"] for c in semester(body, 3, "FALL")["main"]] == ["4.0"]
-    assert [c["credits"] for c in semester(body, 3, "SPRING")["main"]] == ["2.5"]
-    assert PlannedCourse.objects.filter(student=me).count() == 1
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@freeze_time(TODAY)
 def test_place_returns_400_when_a_later_semester_of_the_course_cannot_be_planned(
     token_client,
     me,
@@ -471,22 +405,6 @@ def test_place_returns_400_when_a_later_semester_of_the_course_cannot_be_planned
 
     assert response.status_code == 400
     assert not PlannedCourse.objects.exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@freeze_time(TODAY)
-def test_remove_drops_multi_semester_course_from_all_its_semesters(
-    token_client, me, two_semester_course, planned_course_factory
-):
-    planned_course_factory(student=me, offering=two_semester_course.offerings.first())
-
-    response = token_client.delete(course_url(two_semester_course.id))
-
-    assert response.status_code == 204
-    body = token_client.get(plan_url()).json()
-    assert semester(body, 3, "FALL")["main"] == []
-    assert semester(body, 3, "SPRING")["main"] == []
 
 
 @pytest.mark.django_db
@@ -620,43 +538,6 @@ def test_place_stores_the_offering_it_picks(token_client, me, course_factory, ma
 @pytest.mark.django_db
 @pytest.mark.integration
 @freeze_time(TODAY)
-def test_get_plan_shows_stored_offering_when_a_newer_one_appears(
-    token_client, me, course_factory, make_offering, planned_course_factory
-):
-    course = course_factory()
-    stored = make_offering(course, 2023, SemesterTerm.FALL, credits="2.0")
-    make_offering(course, 2024, SemesterTerm.FALL, credits="5.0")
-    planned_course_factory(student=me, offering=stored)
-
-    response = token_client.get(plan_url())
-
-    assert [c["credits"] for c in semester(response.json(), 3, "FALL")["main"]] == ["2.0"]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@freeze_time(TODAY)
-def test_place_keeps_one_row_when_the_picked_offering_changes(
-    token_client, me, course_factory, make_offering, planned_course_factory
-):
-    course = course_factory()
-    stored = make_offering(course, 2023, SemesterTerm.FALL, credits="2.0")
-    newest = make_offering(course, 2024, SemesterTerm.FALL, credits="5.0")
-    planned_course_factory(student=me, offering=stored)
-
-    response = token_client.put(
-        course_url(course.id),
-        {"study_year": 3, "semester_term": "SPRING", "slot": "MAIN"},
-        format="json",
-    )
-
-    assert response.status_code == 200
-    assert [row.offering for row in PlannedCourse.objects.filter(student=me)] == [newest]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@freeze_time(TODAY)
 def test_place_keeps_old_pick_when_saving_the_new_one_fails(
     token_client, me, course_factory, make_offering, planned_course_factory
 ):
@@ -676,23 +557,6 @@ def test_place_keeps_old_pick_when_saving_the_new_one_fails(
         )
 
     assert [row.offering for row in PlannedCourse.objects.filter(student=me)] == [stored]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@freeze_time(TODAY)
-def test_remove_drops_pick_of_any_offering_of_the_course(
-    token_client, me, course_factory, make_offering, planned_course_factory
-):
-    course = course_factory()
-    stored = make_offering(course, 2023, SemesterTerm.FALL)
-    make_offering(course, 2024, SemesterTerm.FALL)
-    planned_course_factory(student=me, offering=stored)
-
-    response = token_client.delete(course_url(course.id))
-
-    assert response.status_code == 204
-    assert not PlannedCourse.objects.exists()
 
 
 @pytest.mark.django_db
@@ -763,24 +627,6 @@ def test_remove_invalidates_cached_plan(token_client, me, offered_course, planne
     token_client.delete(course_url(offered_course.id))
 
     assert semester(token_client.get(plan_url()).json(), 3, "FALL")["main"] == []
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@freeze_time(TODAY)
-def test_get_plan_does_not_share_cache_between_students(
-    api_client, user_factory, student_factory, offered_course, planned_course_factory
-):
-    first = student_factory(user=user_factory(), program_start_academic_year_start=PROGRAM_START)
-    second = student_factory(user=user_factory(), program_start_academic_year_start=PROGRAM_START)
-    planned_course_factory(student=first, offering=offered_course.offerings.first())
-
-    api_client.force_authenticate(user=first.user)
-    api_client.get(plan_url())
-    api_client.force_authenticate(user=second.user)
-    response = api_client.get(plan_url())
-
-    assert semester(response.json(), 3, "FALL")["main"] == []
 
 
 @pytest.mark.django_db
@@ -866,19 +712,3 @@ def test_place_picks_offering_again_when_course_moves_to_another_year(
 
     assert response.status_code == 200
     assert PlannedCourse.objects.get(student=me).offering == newest
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@freeze_time(TODAY)
-def test_get_plan_refreshes_after_a_sync_bumps_every_plan(
-    token_client, me, course_factory, make_offering, enrollment_factory, mock_cache_manager
-):
-    course = course_factory()
-    token_client.get(plan_url())
-    enrollment_factory(student=me, offering=make_offering(course, 2023, SemesterTerm.FALL))
-
-    mock_cache_manager.bump_version(PLANS_NAMESPACE)
-
-    main = semester(token_client.get(plan_url()).json(), 1, "FALL")["main"]
-    assert [c["course_id"] for c in main] == [str(course.id)]

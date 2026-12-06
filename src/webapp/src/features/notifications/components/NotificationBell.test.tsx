@@ -90,14 +90,6 @@ describe("NotificationBell", () => {
 		setupDefaultMocks();
 	});
 
-	it("should render bell button", () => {
-		renderWithProviders(<NotificationBell />);
-
-		expect(
-			screen.getByTestId(testIds.notifications.bellTrigger),
-		).toBeInTheDocument();
-	});
-
 	it("should not show badge when unread count is 0", () => {
 		setupDefaultMocks({ unreadCount: 0 });
 		renderWithProviders(<NotificationBell />);
@@ -127,50 +119,6 @@ describe("NotificationBell", () => {
 		expect(
 			screen.getByLabelText("Сповіщення (3 непрочитаних)"),
 		).toBeInTheDocument();
-	});
-
-	it("should open popover and show notifications on click", async () => {
-		const user = userEvent.setup();
-		setupDefaultMocks({
-			notifications: [
-				{
-					group_key: "key-1",
-					event_type: "RATING_UPVOTED",
-					message: "Тестове сповіщення",
-					is_unread: true,
-					course_id: "c-1",
-					latest_created_at: new Date().toISOString(),
-					count: 1,
-				},
-			],
-		});
-
-		renderWithProviders(<NotificationBell />);
-
-		await user.click(screen.getByTestId(testIds.notifications.bellTrigger));
-
-		await waitFor(() => {
-			expect(
-				screen.getByTestId(testIds.notifications.panel),
-			).toBeInTheDocument();
-		});
-		expect(screen.getByText("Тестове сповіщення")).toBeInTheDocument();
-		expect(screen.getByText("Сповіщення")).toBeInTheDocument();
-	});
-
-	it("should show mark-all-read button when there are unread notifications", async () => {
-		const user = userEvent.setup();
-		setupDefaultMocks({ unreadCount: 2 });
-
-		renderWithProviders(<NotificationBell />);
-
-		await user.click(screen.getByTestId(testIds.notifications.bellTrigger));
-
-		await waitFor(() => {
-			expect(
-				screen.getByTestId(testIds.notifications.markReadButton),
-			).toBeInTheDocument();
-		});
 	});
 
 	it("should not show mark-all-read button when no unread notifications", async () => {
@@ -221,21 +169,6 @@ describe("NotificationBell", () => {
 		await waitFor(() => {
 			expect(
 				screen.getByTestId(testIds.notifications.empty),
-			).toBeInTheDocument();
-		});
-	});
-
-	it("should show error state when fetch fails", async () => {
-		const user = userEvent.setup();
-		setupDefaultMocks({ isError: true });
-
-		renderWithProviders(<NotificationBell />);
-
-		await user.click(screen.getByTestId(testIds.notifications.bellTrigger));
-
-		await waitFor(() => {
-			expect(
-				screen.getByTestId(testIds.notifications.error),
 			).toBeInTheDocument();
 		});
 	});

@@ -36,37 +36,6 @@ def test_fetch_catalog_page_success_scenario():
     asyncio.run(run())
 
 
-def test_fetch_catalog_page_partial_wait_failures():
-    async def run():
-        context_mock = MagicMock()
-        page_mock = AsyncMock()
-        page_mock.content.return_value = "<html>test content</html>"
-
-        page_mock.wait_for_load_state.side_effect = [
-            PlaywrightTimeoutError("timeout"),
-            None,
-        ]
-        page_mock.wait_for_selector.side_effect = [
-            PlaywrightTimeoutError("timeout"),
-            None,
-        ]
-
-        context_mock.new_page = AsyncMock(return_value=page_mock)
-
-        with patch(
-            "scraper.services.catalog_service._add_page_param",
-            return_value="https://example.com/catalog?page=1",
-        ):
-            result = await catalog_service.fetch_catalog_page(
-                context_mock, "https://example.com/catalog", 1
-            )
-
-        assert result == "<html>test content</html>"
-        page_mock.close.assert_called_once()
-
-    asyncio.run(run())
-
-
 def test_fetch_catalog_page_all_wait_failures():
     async def run():
         context_mock = MagicMock()

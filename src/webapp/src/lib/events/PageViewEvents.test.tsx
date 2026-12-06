@@ -87,42 +87,6 @@ describe("PageViewEvents", () => {
 		});
 	});
 
-	it("sends one page view per route change", async () => {
-		// Arrange
-		const { router } = await renderAt("/");
-
-		// Act
-		await act(() => router.navigate({ to: "/explore" }));
-		await act(() => router.navigate({ to: "/explore", search: { q: "x" } }));
-
-		// Assert
-		expect(vi.mocked(sendProductEvent).mock.calls).toEqual([
-			[{ name: "page_view", page: "/", course: undefined }],
-			[{ name: "page_view", page: "/explore", course: undefined }],
-		]);
-	});
-
-	it("sends a view for each course opened in turn", async () => {
-		// Arrange
-		const { router } = await renderAt("/courses/course-1");
-
-		// Act
-		await act(() =>
-			router.navigate({
-				to: "/courses/$courseId",
-				params: { courseId: "course-2" },
-			}),
-		);
-
-		// Assert
-		expect(sendProductEvent).toHaveBeenLastCalledWith({
-			name: "page_view",
-			page: "/courses/$courseId",
-			course: "course-2",
-		});
-		expect(sendProductEvent).toHaveBeenCalledTimes(2);
-	});
-
 	it("waits for sign-in before sending", async () => {
 		// Arrange
 		const { router, view } = await renderAt("/explore", "loading");

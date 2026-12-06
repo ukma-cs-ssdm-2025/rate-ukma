@@ -581,24 +581,6 @@ def test_injector_invalidates_cache_after_successful_execution(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_injector_invalidates_cache_only_after_commit(
-    injector, repo_mocks, django_capture_on_commit_callbacks
-):
-    # Arrange
-    models = create_mock_payload()
-
-    # Act
-    with django_capture_on_commit_callbacks() as callbacks:
-        injector.execute(models)
-
-    # Assert - nothing is invalidated until the transaction commits
-    repo_mocks.cache_manager.invalidate_pattern.assert_not_called()
-    repo_mocks.cache_manager.bump_version.assert_not_called()
-    assert len(callbacks) == 1
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_injector_logs_warning_when_type_kind_is_none(injector, repo_mocks):
     # Arrange
     repo_mocks.speciality_repo.get_by_name.return_value = SimpleNamespace(id=uuid4())

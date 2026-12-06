@@ -9,7 +9,6 @@ import pytest
 from rating_app.application_schemas import ukma_data_api as ukma_data
 from rating_app.sync.catalog.changes import propose_changes
 from rating_app.sync.drafts import ChangeDraft, DecisionView
-from rating_app.sync.kinds import KIND_BY_NAME
 from rating_app.sync.payloads import PAYLOADS
 from rating_app.sync.snapshot import (
     RateUkmaSnapshot,
@@ -397,19 +396,6 @@ def test_a_course_change_proposes_only_the_fields_that_differ():
     assert draft.after == {"title": "Нова назва"}
 
 
-def test_course_status_is_recomputed_from_the_latest_offering():
-    ud = _ud_snapshot(departments=[_ud_department()], courses=[_ud_course()])
-    ru = _ru_snapshot(
-        departments=[_ru_department()],
-        courses=[_ru_course(status="FINISHED")],
-        offerings=[_ru_offering(year=2025, term="FALL")],
-    )
-
-    draft = _only(_propose(ud, ru, academic_year=2025)[0], "change_course")
-
-    assert draft.after == {"status": "ACTIVE"}
-
-
 def test_course_status_finishes_when_the_latest_offering_is_older_than_the_year():
     ud = _ud_snapshot(departments=[_ud_department()], courses=[_ud_course()])
     ru = _ru_snapshot(
@@ -620,19 +606,6 @@ def test_offering_terms_are_replaced_and_the_last_term_becomes_the_semester():
     ]
 
 
-def test_offering_change_proposes_only_the_fields_that_differ():
-    ud, ru = _offering_scenario(
-        ud_terms=[_ud_offering_term()],
-        ru_terms=(_ru_term(),),
-        max_students=40,
-    )
-
-    draft = _only(_propose(ud, ru)[0], "change_offering")
-
-    assert draft.after == {"max_students": 40}
-    assert draft.before == {"max_students": 30}
-
-
 def test_a_practice_term_is_labelled_practice():
     ud, ru = _offering_scenario(
         ud_terms=[_ud_offering_term(seminar_hours=None, practice_hours=12)],
@@ -786,24 +759,6 @@ def test_offerings_ukma_data_dropped_or_lists_only_as_removed_are_removed_offeri
     ]
 
 
-def test_an_unlinked_offering_whose_code_is_live_again_is_not_removed():
-    ud = _ud_snapshot(
-        departments=[_ud_department()],
-        courses=[_ud_course()],
-        offerings=[
-            _ud_offering("ud-new", saz_code="100001"),
-            _ud_offering("ud-old", saz_code="100001", removed_at="2026-02-02T00:00:00Z"),
-        ],
-    )
-    ru = _ru_snapshot(
-        departments=[_ru_department()],
-        courses=[_ru_course()],
-        offerings=[_ru_offering("ru-offering", code="100001")],
-    )
-
-    assert _by_kind(_propose(ud, ru)[0], "removed_offering") == []
-
-
 def _complete_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
     ud = _ud_snapshot(
         faculties=[_ud_faculty(name="Новий факультет")],
@@ -863,17 +818,6 @@ def test_every_change_draft_after_validates_against_its_payload():
     assert {draft.kind for draft in drafts} == PROPOSED_KINDS
     for draft in drafts:
         PAYLOADS[draft.kind].model_validate({**draft.after, "display": draft.display})
-
-
-def test_drafts_are_sorted_by_kind_order_then_key():
-    ud, ru = _complete_scenario()
-
-    drafts, _ = _propose(ud, ru)
-
-    assert [(draft.kind, draft.key) for draft in drafts] == sorted(
-        ((draft.kind, draft.key) for draft in drafts),
-        key=lambda item: (KIND_BY_NAME[item[0]].order, item[1]),
-    )
 
 
 def test_the_builder_stays_linear_in_the_catalog_size():

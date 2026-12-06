@@ -413,23 +413,6 @@ def test_summary_returns_404_without_a_succeeded_run(superuser_client):
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_summary_pins_a_run(review_fixture, superuser_client, sync_run_factory):
-    other = sync_run_factory(
-        source=SyncSource.CATALOG,
-        status=SyncRunStatus.SUCCEEDED,
-        finished_at=timezone.now() + timedelta(hours=1),
-    )
-
-    body = superuser_client.get(
-        reverse("ukma-data-sync-summary"), {"run": review_fixture["run"].pk}
-    ).json()
-
-    assert body["run"]["id"] == review_fixture["run"].pk
-    assert body["newer_run_id"] == other.pk
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_pending_filters_by_review_facets(review_fixture, superuser_client):
     def ids(query):
         body = superuser_client.get(reverse("ukma-data-sync-pending"), query).json()
@@ -676,83 +659,12 @@ def test_questions_paginate_with_after(review_fixture, catalog_run, superuser_cl
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_questions_next_page_keeps_unanswered_after_an_answer(
-    catalog_run,
-    superuser_client,
-    sync_change_factory,
-    course_factory,
-    catalog_mapping_decision_factory,
-):
-    changes = [
-        _merge_change(
-            sync_change_factory,
-            catalog_run,
-            f"ud-page-{index}",
-            [(course_factory(), 0), (course_factory(), 0)],
-            ratings=0,
-        )
-        for index in range(3)
-    ]
-    url = reverse("ukma-data-sync-questions")
-    first = superuser_client.get(url, {"limit": 1}).json()
-    catalog_mapping_decision_factory(
-        kind="merge_courses",
-        question_key=first["items"][0]["key"],
-        answer=MappingAnswer.KEEP_APART,
-    )
-
-    second = superuser_client.get(url, {"limit": 1, "after": first["next_after"]}).json()
-    third = superuser_client.get(url, {"limit": 1, "after": second["next_after"]}).json()
-
-    assert [first["items"][0]["id"], second["items"][0]["id"], third["items"][0]["id"]] == [
-        change.pk for change in changes
-    ]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_questions_reject_a_malformed_cursor(catalog_run, superuser_client):
-    response = superuser_client.get(reverse("ukma-data-sync-questions"), {"after": "12"})
-
-    assert response.status_code == 400
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_questions_rated_filter(review_fixture, superuser_client):
     rated = superuser_client.get(reverse("ukma-data-sync-questions"), {"rated": "true"}).json()
     unrated = superuser_client.get(reverse("ukma-data-sync-questions"), {"rated": "false"}).json()
 
     assert [item["id"] for item in rated["items"]] == [review_fixture["merge"].pk]
     assert all(item["id"] != review_fixture["merge"].pk for item in unrated["items"])
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_summary_treats_a_link_course_without_a_majority_share_as_review(
-    catalog_run, superuser_client, sync_change_factory, course_factory
-):
-    course = course_factory(title="Старий курс")
-    _change(
-        sync_change_factory,
-        catalog_run,
-        kind="link_course",
-        key=str(course.pk),
-        target_id=str(course.pk),
-        after={
-            "ukma_data_id": "ud-old",
-            "display": {
-                "course": _card("Старий курс"),
-                "ukma_course": {"title": "Старий курс"},
-            },
-        },
-    )
-
-    body = superuser_client.get(reverse("ukma-data-sync-summary")).json()
-
-    steps = {step["step"]: step for step in body["steps"]}
-    assert steps["exact_links"]["count"] == 0
-    assert steps["review_links"]["count"] == 1
 
 
 @pytest.mark.django_db

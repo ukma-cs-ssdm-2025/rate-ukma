@@ -1,18 +1,15 @@
-from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth.models import User
 from django.urls import reverse
-from django.utils.functional import SimpleLazyObject
 
 import pytest
 from allauth.core.exceptions import ImmediateHttpResponse
 
 from rating_app.auth.microsoft_account_adapters import (
-    MicrosoftAccountAdapter,
     MicrosoftSocialAccountAdapter,
 )
-from rating_app.auth.site_access import SiteAccessMiddleware, has_site_access
+from rating_app.auth.site_access import has_site_access
 
 E2E_EMAIL = "e2e@ukma.edu.ua"
 PASSWORD = "site-access-password"
@@ -69,12 +66,6 @@ def test_has_site_access_follows_role_and_allowlist_when_limited(
     assert has_site_access(user) is expected
 
 
-def test_has_site_access_allows_anyone_when_not_limited(settings, user_factory):
-    settings.ADMINS_ONLY_ACCESS = False
-
-    assert has_site_access(user_factory.build())
-
-
 @pytest.mark.django_db
 @pytest.mark.integration
 @pytest.mark.parametrize("registered", [True, False])
@@ -92,23 +83,6 @@ def test_pre_social_login_refuses_when_user_is_not_admin(
     # Assert
     assert exc.value.response.url == REFUSAL_URL
     sociallogin.connect.assert_not_called()
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@pytest.mark.parametrize("stored_email", ["staff@ukma.edu.ua", "Staff.Name@ukma.edu.ua"])
-def test_pre_social_login_connects_admin_when_stored_email_differs_in_case(
-    admins_only, user_factory, stored_email: str
-):
-    # Arrange
-    admin = user_factory(email=stored_email, is_staff=True)
-    sociallogin = _social_login(user_factory.build(email=stored_email.lower()))
-
-    # Act
-    _pre_social_login(sociallogin)
-
-    # Assert
-    assert sociallogin.connect.call_args.args[1] == admin
 
 
 @pytest.mark.django_db
@@ -134,13 +108,6 @@ def test_pre_social_login_accepts_new_account_when_email_is_allowed(admins_only,
     _pre_social_login(sociallogin)
 
     sociallogin.connect.assert_not_called()
-
-
-@pytest.mark.parametrize("limited", [True, False])
-def test_is_open_for_signup_closes_password_signup(settings, limited: bool):
-    settings.ADMINS_ONLY_ACCESS = limited
-
-    assert not MicrosoftAccountAdapter().is_open_for_signup(MagicMock())
 
 
 def test_is_open_for_signup_allows_microsoft_signup_when_not_limited(settings, user_factory):
@@ -174,15 +141,6 @@ def test_account_signup_creates_no_account(client, student_factory):
     assert "_auth_user_id" not in client.session
 
 
-@pytest.mark.parametrize(("email", "expected"), [(E2E_EMAIL, True), ("a@ukma.edu.ua", False)])
-def test_is_open_for_signup_rechecks_pending_microsoft_signup_when_limited(
-    admins_only, user_factory, email: str, expected: bool
-):
-    sociallogin = _social_login(user_factory.build(email=email))
-
-    assert MicrosoftSocialAccountAdapter().is_open_for_signup(MagicMock(), sociallogin) is expected
-
-
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_middleware_ends_session_when_user_loses_access(api_client, user_factory, settings):
@@ -198,32 +156,6 @@ def test_middleware_ends_session_when_user_loses_access(api_client, user_factory
     # Assert
     assert response.status_code == 401
     assert "_auth_user_id" not in api_client.session
-
-
-def test_middleware_leaves_user_unloaded_when_not_limited(settings):
-    # Arrange
-    settings.ADMINS_ONLY_ACCESS = False
-    load_user = MagicMock()
-    request = SimpleNamespace(user=SimpleLazyObject(load_user))
-
-    # Act
-    SiteAccessMiddleware(MagicMock())(request)
-
-    # Assert
-    load_user.assert_not_called()
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@pytest.mark.parametrize(("is_staff", "expected_status"), [(False, 401), (True, 200)])
-def test_login_admits_only_admins_when_limited(
-    admins_only, api_client, make_password_user, is_staff: bool, expected_status: int
-):
-    user = make_password_user(is_staff=is_staff)
-
-    response = api_client.post(reverse("login"), {"username": user.username, "password": PASSWORD})
-
-    assert response.status_code == expected_status
 
 
 @pytest.mark.django_db

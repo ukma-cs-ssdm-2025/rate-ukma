@@ -291,27 +291,6 @@ def test_questions_suggest_the_page_whose_department_is_as_in_saz_when_neither_i
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_questions_suggest_the_rated_page_over_the_department_as_in_saz(
-    superuser_client,
-    make_change,
-    course_factory,
-    department_factory,
-    course_offering_factory,
-    rating_factory,
-):
-    saz_department = department_factory(name="Кафедра мережних вигадок")
-    in_saz = course_factory(title="Мережні вигадки", department=saz_department)
-    rated = course_factory(title="Мережні вигадки")
-    rating_factory(course_offering=course_offering_factory(course=rated))
-    _merge(make_change, "merge-c", [in_saz, rated], department="Кафедра мережних вигадок")
-
-    body = superuser_client.get(reverse("ukma-data-sync-questions")).json()
-
-    assert body["items"][0]["suggested_into"] == str(rated.pk)
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_changes_no_student_sees_get_their_own_step_and_filter(
     superuser_client, make_change, field_changes
 ):

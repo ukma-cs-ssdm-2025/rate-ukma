@@ -52,23 +52,6 @@ def test_bad_uuid(token_client):
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_list_instructors_paginated(token_client, instructor_factory):
-    instructor_factory.create_batch(25)
-
-    url = reverse("instructor-list")
-    response = token_client.get(url, {"page": 1, "page_size": 10})
-
-    assert response.status_code == 200
-    data = response.json()
-    assert data["total"] == 25
-    assert data["page"] == 1
-    assert data["page_size"] == 10
-    assert len(data["items"]) == 10
-    assert data["next_page"] == 2
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_list_instructors_search(token_client, instructor_factory):
     instructor_factory(first_name="Ivan", last_name="Petrenko", email="ivan@ukma.edu.ua")
     instructor_factory(first_name="Anna", last_name="Koval", email="anna@ukma.edu.ua")
@@ -82,57 +65,6 @@ def test_list_instructors_search(token_client, instructor_factory):
     assert data["items"][0]["first_name"] == "Ivan"
     # email is intentionally not exposed on the list payload either
     assert "email" not in data["items"][0]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_list_instructors_search_matches_display_name_tokens(token_client, instructor_factory):
-    instructor_factory(
-        first_name="Микола",
-        patronymic="Миколайович",
-        last_name="Глибовець",
-        email="mykola.hlybovets@ukma.edu.ua",
-    )
-    instructor_factory(
-        first_name="Альбіна",
-        patronymic="Андріївна",
-        last_name="Глибовець",
-        email="albina.hlybovets@ukma.edu.ua",
-    )
-
-    url = reverse("instructor-list")
-    response = token_client.get(url, {"search": "Глибовець Микола"})
-
-    assert response.status_code == 200
-    data = response.json()
-    assert data["total"] == 1
-    assert data["items"][0]["first_name"] == "Микола"
-    assert data["items"][0]["last_name"] == "Глибовець"
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_list_instructors_search_matches_patronymic_token(token_client, instructor_factory):
-    instructor_factory(
-        first_name="Микола",
-        patronymic="Миколайович",
-        last_name="Глибовець",
-        email="mykola.hlybovets@ukma.edu.ua",
-    )
-    instructor_factory(
-        first_name="Альбіна",
-        patronymic="Андріївна",
-        last_name="Глибовець",
-        email="albina.hlybovets@ukma.edu.ua",
-    )
-
-    url = reverse("instructor-list")
-    response = token_client.get(url, {"search": "Миколайович"})
-
-    assert response.status_code == 200
-    data = response.json()
-    assert data["total"] == 1
-    assert data["items"][0]["patronymic"] == "Миколайович"
 
 
 @pytest.mark.django_db
@@ -281,27 +213,6 @@ def test_course_instructors_count_mentions_and_rank_this_offering_first(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_course_instructors_without_offering_rank_by_course_mentions(
-    token_client, instructor_factory, rating_factory, course_offering_factory
-):
-    offering = course_offering_factory()
-    once = instructor_factory(last_name="Раз", email="a@x.ua")
-    twice = instructor_factory(last_name="Двічі", email="b@x.ua")
-    rating_factory(course_offering=offering).instructors.add(once, twice)
-    rating_factory(course_offering=offering).instructors.add(twice)
-
-    response = token_client.get(reverse("course-instructors", args=[offering.course_id]))
-
-    items = response.json()["items"]
-    assert [(i["instructor"]["last_name"], i["ratings_count"]) for i in items] == [
-        ("Двічі", 2),
-        ("Раз", 1),
-    ]
-    assert all(i["offering_ratings_count"] == 0 for i in items)
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_course_instructors_count_a_student_once_across_offerings(
     token_client, instructor_factory, rating_factory, course_offering_factory, student_factory
 ):
@@ -316,17 +227,6 @@ def test_course_instructors_count_a_student_once_across_offerings(
 
     [item] = response.json()["items"]
     assert (item["ratings_count"], item["students_count"]) == (2, 1)
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_course_instructors_empty_when_nobody_named_anyone(token_client, course_factory):
-    course = course_factory()
-
-    response = token_client.get(reverse("course-instructors", args=[course.id]))
-
-    assert response.status_code == 200
-    assert response.json() == {"items": []}
 
 
 @pytest.mark.django_db

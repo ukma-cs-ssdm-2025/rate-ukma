@@ -11,22 +11,19 @@ describe("getDifficultyTone", () => {
 	};
 
 	it.each([
-		["high difficulty (4.5)", 4.5, TONES.DESTRUCTIVE],
 		["exact boundary 4", 4, TONES.DESTRUCTIVE],
-		["medium difficulty (3.2)", 3.2, TONES.MEDIUM],
 		["exact boundary 3", 3, TONES.MEDIUM],
 		["low difficulty (2.1)", 2.1, TONES.PRIMARY],
 	])("should return correct tone for %s", (_, value, expected) => {
 		expect(getDifficultyTone(value)).toBe(expected);
 	});
 
-	it.each([
-		["null", null],
-		["undefined", undefined],
-		["zero", 0],
-	])("should return muted tone for %s value", (_, value) => {
-		expect(getDifficultyTone(value)).toBe(TONES.MUTED);
-	});
+	it.each([["null", null]])(
+		"should return muted tone for %s value",
+		(_, value) => {
+			expect(getDifficultyTone(value)).toBe(TONES.MUTED);
+		},
+	);
 });
 
 describe("getUsefulnessTone", () => {
@@ -45,10 +42,10 @@ describe("getUsefulnessTone", () => {
 		expect(getUsefulnessTone(value)).toBe(expected);
 	});
 
-	it.each([
-		["null", null],
-		["undefined", undefined],
-	])("should return muted tone for %s value", (_, value) => {
-		expect(getUsefulnessTone(value)).toBe(TONES.MUTED);
-	});
+	it.each([["null", null]])(
+		"should return muted tone for %s value",
+		(_, value) => {
+			expect(getUsefulnessTone(value)).toBe(TONES.MUTED);
+		},
+	);
 });

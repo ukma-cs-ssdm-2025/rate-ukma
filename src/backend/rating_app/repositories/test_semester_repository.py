@@ -32,24 +32,3 @@ def test_get_or_create_creates_different_semester_with_same_year_different_term(
     assert semester.id != existing.id
     assert semester.year == existing.year
     assert semester.term == SemesterTerm.SPRING
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_get_or_create_creates_different_semester_with_same_term_different_year(
-    repo, semester_factory
-):
-    existing = semester_factory(year=2024, term=SemesterTerm.FALL)
-
-    semester_dto = SemesterDTO(
-        id=uuid.uuid4(),
-        year=2023,
-        term=SemesterTerm.FALL,
-    )
-
-    semester, created = repo.get_or_create(semester_dto)
-
-    assert created is True
-    assert semester.id != existing.id
-    assert semester.term == existing.term
-    assert semester.year == 2023

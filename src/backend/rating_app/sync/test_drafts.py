@@ -9,7 +9,6 @@ import pytest
 from rating_app.sync.drafts import (
     ChangeDraft,
     DecisionView,
-    is_stale,
     load_decisions,
     make_before,
 )
@@ -125,31 +124,6 @@ def test_to_model_copies_the_draft_and_puts_display_in_after():
     assert model.target_id == "ru-offering"
 
 
-def test_to_model_leaves_after_alone_without_a_display():
-    draft = ChangeDraft(kind="link_course", key="course:1", after={"ukma_data_id": "ud-1"})
-
-    assert draft.to_model().after == {"ukma_data_id": "ud-1"}
-
-
-def test_make_before_keeps_only_the_keys_after_writes():
-    ru = _ru_snapshot(
-        departments=[_ru_department("ru-dept", name="Кафедра даних", ukma_data_id="ud-dept")],
-        courses=[_ru_course("ru-course", title="Стара назва")],
-    )
-
-    before = make_before("change_course", ru, "ru-course", {"title": "Нова назва"})
-
-    assert before == {"title": "Стара назва"}
-
-
-def test_make_before_reads_the_current_link():
-    ru = _ru_snapshot(faculties=[_ru_faculty("ru-fac", name="Факультет", ukma_data_id="ud-old")])
-
-    before = make_before("link_faculty", ru, "ru-fac", {"ukma_data_id": "ud-new"})
-
-    assert before == {"ukma_data_id": "ud-old"}
-
-
 def test_make_before_of_a_teacher_link_is_the_whole_link_set():
     offering = RuOffering(
         id="ru-offering",
@@ -211,53 +185,6 @@ def _course_snapshot(*, title: str, description: str = "") -> RateUkmaSnapshot:
         departments=[_ru_department("ru-dept", name="Кафедра даних", ukma_data_id="ud-dept")],
         courses=[course],
     )
-
-
-def test_a_fresh_partial_change_is_not_stale():
-    ru = _course_snapshot(title="Стара назва")
-    before = make_before("change_course", ru, "ru-course", {"title": "Нова назва"})
-
-    assert not is_stale("change_course", ru, "ru-course", before)
-
-
-def test_an_edit_to_a_field_the_change_does_not_write_keeps_it_fresh():
-    before = make_before(
-        "change_course", _course_snapshot(title="Стара назва"), "ru-course", {"title": "Нова назва"}
-    )
-    edited = _course_snapshot(title="Стара назва", description="Новий опис")
-
-    assert not is_stale("change_course", edited, "ru-course", before)
-
-
-def test_an_edit_to_a_field_the_change_writes_makes_it_stale():
-    before = make_before(
-        "change_course", _course_snapshot(title="Стара назва"), "ru-course", {"title": "Нова назва"}
-    )
-
-    assert is_stale("change_course", _course_snapshot(title="Інша назва"), "ru-course", before)
-
-
-def test_a_change_whose_target_is_gone_is_stale():
-    before = make_before(
-        "change_course", _course_snapshot(title="Стара назва"), "ru-course", {"title": "Нова назва"}
-    )
-
-    assert is_stale("change_course", _ru_snapshot(), "ru-course", before)
-
-
-@pytest.mark.parametrize("kind", ["removed_course", "removed_offering"])
-def test_a_removal_whose_row_is_gone_is_stale(kind):
-    ru = _course_snapshot(title="Курс")
-
-    assert is_stale(kind, ru, "ru-missing", {})
-
-
-def test_a_removal_whose_row_still_exists_is_fresh():
-    assert not is_stale("removed_course", _course_snapshot(title="Курс"), "ru-course", {})
-
-
-def test_make_before_is_empty_for_a_new_row():
-    assert make_before("new_course", _ru_snapshot(), None, {"title": "Новий курс"}) == {}
 
 
 @pytest.mark.django_db

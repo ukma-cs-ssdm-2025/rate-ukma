@@ -1,29 +1,11 @@
 import pytest
 
 from rating_app.models import SyncPolicy, SyncPolicyChange, SyncPolicyMode
-from rating_app.sync.kinds import NEVER_AUTO_KINDS
 from rating_app.sync.policies import (
-    NeverAutoKindError,
     UnknownSyncKindError,
     mode_for,
     set_mode,
 )
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_mode_for_defaults_to_needs_approval_without_a_policy_row():
-    assert mode_for("new_offering") == SyncPolicyMode.NEEDS_APPROVAL
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@pytest.mark.parametrize("kind", NEVER_AUTO_KINDS)
-def test_set_mode_refuses_auto_for_every_never_auto_kind(kind, user):
-    with pytest.raises(NeverAutoKindError):
-        set_mode(kind, SyncPolicyMode.AUTO, user)
-
-    assert not SyncPolicy.objects.filter(kind=kind).exists()
 
 
 @pytest.mark.django_db

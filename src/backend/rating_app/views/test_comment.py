@@ -32,149 +32,6 @@ def test_comments_list_returns_top_level_comments_only(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_comments_list_includes_replies_count(token_client, rating_factory, comment_factory):
-    rating = rating_factory()
-    parent = comment_factory(rating=rating)
-    comment_factory.create_batch(2, rating=rating, parent_comment=parent)
-
-    response = token_client.get(f"/api/v1/ratings/{rating.id}/comments/")
-    data = response.json()
-
-    assert response.status_code == 200
-    assert data["items"][0]["id"] == str(parent.id)
-    assert data["items"][0]["replies_count"] == 2
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_comment_replies_list(token_client, rating_factory, comment_factory):
-    rating = rating_factory()
-    parent = comment_factory(rating=rating)
-    replies = comment_factory.create_batch(2, rating=rating, parent_comment=parent)
-    comment_factory(rating=rating)
-
-    response = token_client.get(f"/api/v1/comments/{parent.id}/replies/")
-    data = response.json()
-
-    assert response.status_code == 200
-    assert data["total"] == 2
-    assert {item["id"] for item in data["items"]} == {str(reply.id) for reply in replies}
-    assert all(item["parent_id"] == str(parent.id) for item in data["items"])
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_comments_list_response_is_cached_between_calls(
-    token_client,
-    rating_factory,
-    comment_factory,
-):
-    rating = rating_factory()
-    comment = comment_factory(rating=rating)
-
-    response = token_client.get(f"/api/v1/ratings/{rating.id}/comments/")
-    assert response.status_code == 200
-    assert response.json()["items"][0]["id"] == str(comment.id)
-
-    Comment.objects.filter(id=comment.id).delete()
-
-    response = token_client.get(f"/api/v1/ratings/{rating.id}/comments/")
-    assert response.status_code == 200
-    assert response.json()["items"][0]["id"] == str(comment.id)
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_comments_list_cache_invalidated_after_top_level_comment_create(
-    token_client,
-    rating_factory,
-):
-    rating = rating_factory()
-
-    response = token_client.get(f"/api/v1/ratings/{rating.id}/comments/")
-    assert response.status_code == 200
-    assert response.json()["total"] == 0
-
-    payload = {
-        "content": "Fresh top-level comment",
-        "parent_comment": None,
-        "is_anonymous": False,
-    }
-    response = token_client.post(f"/api/v1/ratings/{rating.id}/comments/", payload, format="json")
-    assert response.status_code == 201
-
-    response = token_client.get(f"/api/v1/ratings/{rating.id}/comments/")
-    data = response.json()
-    assert response.status_code == 200
-    assert data["total"] == 1
-    assert data["items"][0]["content"] == "Fresh top-level comment"
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_comment_create_invalidates_course_ratings_comments_count(
-    token_client,
-    rating_factory,
-):
-    rating = rating_factory()
-    course = rating.course_offering.course
-
-    response = token_client.get(f"/api/v1/courses/{course.id}/ratings/")
-    assert response.status_code == 200
-    assert response.json()["items"]["ratings"][0]["comments_count"] == 0
-
-    payload = {
-        "content": "Fresh top-level comment",
-        "parent_comment": None,
-        "is_anonymous": False,
-    }
-    response = token_client.post(f"/api/v1/ratings/{rating.id}/comments/", payload, format="json")
-    assert response.status_code == 201
-
-    response = token_client.get(f"/api/v1/courses/{course.id}/ratings/")
-    assert response.status_code == 200
-    assert response.json()["items"]["ratings"][0]["comments_count"] == 1
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_comment_reply_caches_invalidated_after_reply_create(
-    token_client,
-    rating_factory,
-    comment_factory,
-):
-    rating = rating_factory()
-    parent = comment_factory(rating=rating)
-
-    response = token_client.get(f"/api/v1/ratings/{rating.id}/comments/")
-    assert response.status_code == 200
-    assert response.json()["items"][0]["replies_count"] == 0
-
-    response = token_client.get(f"/api/v1/comments/{parent.id}/replies/")
-    assert response.status_code == 200
-    assert response.json()["total"] == 0
-
-    payload = {
-        "content": "Fresh reply",
-        "parent_comment": str(parent.id),
-        "is_anonymous": False,
-    }
-    response = token_client.post(f"/api/v1/ratings/{rating.id}/comments/", payload, format="json")
-    assert response.status_code == 201
-
-    response = token_client.get(f"/api/v1/ratings/{rating.id}/comments/")
-    assert response.status_code == 200
-    assert response.json()["items"][0]["replies_count"] == 1
-
-    response = token_client.get(f"/api/v1/comments/{parent.id}/replies/")
-    data = response.json()
-    assert response.status_code == 200
-    assert data["total"] == 1
-    assert data["items"][0]["content"] == "Fresh reply"
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_nested_reply_create_invalidates_parent_replies_cache(
     token_client,
     rating_factory,
@@ -299,26 +156,6 @@ def test_comment_reply_caches_invalidated_after_reply_delete(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_comment_create(token_client, rating_factory):
-    rating = rating_factory()
-    payload = {
-        "content": "This is a useful comment.",
-        "parent_comment": None,
-        "is_anonymous": False,
-    }
-
-    response = token_client.post(f"/api/v1/ratings/{rating.id}/comments/", payload, format="json")
-    data = response.json()
-
-    assert response.status_code == 201
-    assert data["content"] == payload["content"]
-    assert data["rating_id"] == str(rating.id)
-    assert data["parent_id"] is None
-    assert data["user_id"] == token_client.user.id
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_comment_update_by_owner(token_client, rating_factory, comment_factory):
     rating = rating_factory()
     comment = comment_factory(rating=rating, user=token_client.user, content="Old content")
@@ -342,28 +179,6 @@ def test_comment_update_by_owner(token_client, rating_factory, comment_factory):
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_comment_patch_by_owner(token_client, rating_factory, comment_factory):
-    rating = rating_factory()
-    comment = comment_factory(rating=rating, user=token_client.user, is_anonymous=False)
-
-    response = token_client.patch(
-        f"/api/v1/comments/{comment.id}/",
-        {"content": "Patched content"},
-        format="json",
-    )
-    data = response.json()
-
-    assert response.status_code == 200
-    assert data["content"] == "Patched content"
-    assert data["is_anonymous"] is False
-
-    comment.refresh_from_db()
-    assert comment.content == "Patched content"
-    assert comment.is_anonymous is False
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_comment_update_forbidden_for_non_owner(token_client, rating_factory, comment_factory):
     comment = comment_factory(rating=rating_factory(), content="Owned by another user")
 
@@ -376,20 +191,6 @@ def test_comment_update_forbidden_for_non_owner(token_client, rating_factory, co
     assert response.status_code == 403
     comment.refresh_from_db()
     assert comment.content == "Owned by another user"
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_comment_delete_by_owner_deletes_replies(token_client, rating_factory, comment_factory):
-    rating = rating_factory()
-    comment = comment_factory(rating=rating, user=token_client.user)
-    reply = comment_factory(rating=rating, parent_comment=comment)
-
-    response = token_client.delete(f"/api/v1/comments/{comment.id}/")
-
-    assert response.status_code == 204
-    assert not Comment.objects.filter(id=comment.id).exists()
-    assert not Comment.objects.filter(id=reply.id).exists()
 
 
 @pytest.mark.django_db

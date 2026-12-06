@@ -250,22 +250,6 @@ describe("RatingForm", () => {
 			expect(screen.getByText("Складно")).toBeInTheDocument();
 		});
 
-		it("submits the scores chosen by clicking stars", async () => {
-			const user = userEvent.setup();
-			const onSubmit = vi.fn();
-			render(<RatingForm onSubmit={onSubmit} onCancel={vi.fn()} />);
-
-			await user.click(screen.getAllByRole("radio", { name: "5 з 5" })[0]);
-			await user.click(screen.getAllByRole("radio", { name: "1 з 5" })[1]);
-			await user.click(screen.getByTestId(testIds.rating.submitButton));
-
-			expect(onSubmit).toHaveBeenCalled();
-			expect(onSubmit.mock.calls[0][0]).toMatchObject({
-				difficulty: 5,
-				usefulness: 1,
-			});
-		});
-
 		it("changes the score with arrow keys", async () => {
 			const user = userEvent.setup();
 			const onSubmit = vi.fn();

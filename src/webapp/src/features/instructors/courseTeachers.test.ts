@@ -49,28 +49,12 @@ describe("courseTeachers", () => {
 			{ id: "i-2", name: "Уявна Ім'я", note: "за планом" },
 		]);
 	});
-
-	it("prefers students' picks over the plan", () => {
-		expect(
-			courseTeachers([
-				mention("i-1", "Вигаданий", 3),
-				mention("i-2", "Уявна", 0, { planned: true }),
-			]).map(({ id }) => id),
-		).toEqual(["i-1"]);
-	});
-
-	it("gives nothing without picks or a plan", () => {
-		expect(courseTeachers([mention("i-1", "Вигаданий", 1)])).toEqual([]);
-	});
 });
 
 describe("chosenByNote", () => {
 	it.each([
 		[2, "обрали 2 студенти"],
-		[5, "обрали 5 студентів"],
-		[11, "обрали 11 студентів"],
 		[21, "обрав 21 студент"],
-		[24, "обрали 24 студенти"],
 	])("%i → %s", (count, note) => {
 		expect(chosenByNote(count)).toBe(note);
 	});

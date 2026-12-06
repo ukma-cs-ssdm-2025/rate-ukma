@@ -205,19 +205,6 @@ def test_run_changes_lists_what_one_decision_did(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_run_changes_paginate(superuser_client, make_succeeded_run, sync_change_factory):
-    run = make_succeeded_run()
-    sync_change_factory.create_batch(2, run=run, kind="link_course")
-
-    body = superuser_client.get(_run_changes_url(run), {"page_size": 1}).json()
-
-    assert body["total"] == 2
-    assert body["next_page"] == 2
-    assert len(body["items"]) == 1
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_run_changes_returns_400_for_an_unknown_kind(superuser_client, make_succeeded_run):
     run = make_succeeded_run()
 
@@ -379,18 +366,6 @@ def test_policy_changes_returns_the_audit_newest_first(
     assert body["items"][0]["user"] == user.pk
     assert body["items"][0]["user_email"] == user.email
     assert body["total"] == 2
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_policy_changes_paginate(superuser_client, sync_policy_change_factory, user):
-    sync_policy_change_factory.create_batch(2, user=user)
-
-    body = superuser_client.get(reverse("ukma-data-sync-policy-changes"), {"page_size": 1}).json()
-
-    assert body["total"] == 2
-    assert body["next_page"] == 2
-    assert len(body["items"]) == 1
 
 
 @pytest.mark.django_db

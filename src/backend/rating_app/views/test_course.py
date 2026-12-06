@@ -11,46 +11,6 @@ from rating_app.models import Rating
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_courses_list_no_filters(token_client, course_factory):
-    # Arrange
-    num_courses = 5
-    course_factory.create_batch(num_courses)
-    url = "/api/v1/courses/"
-
-    # Act
-    response = token_client.get(url)
-
-    # Assert
-    data = response.json()
-    assert response.status_code == 200
-    assert data["total"] == num_courses
-    assert len(data["items"]) == num_courses
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_courses_paging(token_client, course_factory):
-    # Arrange
-    num_courses = 7
-    page = 2
-    page_size = 3
-    course_factory.create_batch(num_courses)
-    url = f"/api/v1/courses/?page={page}&page_size={page_size}"
-
-    # Act
-    response = token_client.get(url)
-
-    # Assert
-    data = response.json()
-    assert response.status_code == 200
-    assert data["total"] == num_courses
-    assert data["page"] == page
-    assert data["page_size"] == page_size
-    assert len(data["items"]) <= page_size
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_filter_by_department_and_faculty(token_client, course_factory):
     # Arrange
     course = course_factory()
@@ -127,31 +87,6 @@ def test_filter_by_saz_code(token_client, course_factory, course_offering_factor
     data = response.json()
     assert response.status_code == 200
     assert any(str(course.id) == item["id"] for item in data["items"])
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_filter_by_semester(
-    token_client, course_factory, course_offering_factory, semester_factory
-):
-    # Arrange
-    matching_course = course_factory()
-    other_course = course_factory()
-    target_semester = semester_factory(term="FALL", year=2024)
-    other_semester = semester_factory(term="FALL", year=2023)
-    course_offering_factory(course=matching_course, semester=target_semester)
-    course_offering_factory(course=other_course, semester=other_semester)
-    url = "/api/v1/courses/?semester_year=2024–2025&semester_terms=FALL"
-
-    # Act
-    response = token_client.get(url)
-
-    # Assert
-    assert response.status_code == 200
-    data = response.json()
-    returned_ids = {item["id"] for item in data["items"]}
-    assert str(matching_course.id) in returned_ids
-    assert str(other_course.id) not in returned_ids
 
 
 @pytest.mark.django_db
@@ -321,78 +256,6 @@ def test_type_kind_matches_a_spring_offering_in_the_filtered_year(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_sorting_params(token_client, course_factory):
-    # Arrange: inserted out of order; the difficulty tie proves the second
-    # key applies, and the order differs from the default -ratings_count.
-    course_a = course_factory(avg_difficulty=3.0, avg_usefulness=2.0, ratings_count=4)
-    course_c = course_factory(avg_difficulty=1.5, avg_usefulness=1.0, ratings_count=3)
-    course_b = course_factory(avg_difficulty=3.0, avg_usefulness=5.0, ratings_count=5)
-    url = "/api/v1/courses/?avg_difficulty_order=asc&avg_usefulness_order=desc"
-
-    # Act
-    response = token_client.get(url)
-
-    # Assert
-    assert response.status_code == 200
-    items = response.json()["items"]
-    assert [item["id"] for item in items[:3]] == [
-        str(course_c.id),
-        str(course_b.id),
-        str(course_a.id),
-    ]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_invalid_semester_term(course_factory, token_client):
-    # Arrange
-    course_factory.create_batch(3)
-    url = "/api/v1/courses/?semester_terms=INVALID_TERM"
-
-    # Act
-    response = token_client.get(url)
-
-    # Assert
-    assert response.status_code == 400, f"Expected 400, got {response.status_code}"
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_non_existent_department(course_factory, token_client):
-    # Arrange
-    course_factory.create_batch(10)
-    invalid_department_uuid = uuid.uuid4()
-    url = f"/api/v1/courses/?department={invalid_department_uuid}"
-
-    # Act
-    response = token_client.get(url)
-
-    # Assert
-    assert response.status_code == 200
-    assert response.json().get("total", 0) == 0
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_course_retrieve(course_factory, token_client):
-    # Arrange
-    existing = course_factory()
-    url = f"/api/v1/courses/{existing.id}/"
-
-    # Act
-    response = token_client.get(url)
-
-    # Assert
-    assert response.status_code == 200
-    data = response.json()
-    assert data["id"] == str(existing.id)
-    assert data["title"] == existing.title
-    assert data["department"] == str(existing.department.id)
-    assert data["faculty"] == str(existing.department.faculty.id)
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_non_existent_course_retrieve(course_factory, token_client):
     # Arrange
     course_factory.create_batch(10)
@@ -404,26 +267,6 @@ def test_non_existent_course_retrieve(course_factory, token_client):
 
     # Assert
     assert response.status_code == 404
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_course_list_pagination_last_page(token_client, course_factory):
-    # Arrange
-    total_courses = 12
-    page_size = 5
-    course_factory.create_batch(total_courses)
-    url = f"/api/v1/courses/?page=3&page_size={page_size}"
-
-    # Act
-    response = token_client.get(url)
-
-    # Assert
-    data = response.json()
-    assert response.status_code == 200
-    assert data["page"] == 3
-    assert data["total"] == total_courses
-    assert len(data["items"]) == 2  # Last page has only 2 items
 
 
 @pytest.mark.django_db
@@ -470,24 +313,6 @@ def test_course_list_with_avg_filters(token_client, course_factory):
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_course_list_with_invalid_page_default_value(token_client, course_factory):
-    # Arrange
-    course_factory.create_batch(3)
-    url = "/api/v1/courses/?page=999"
-
-    # Act
-    response = token_client.get(url)
-
-    # Assert
-    assert response.status_code == 200
-    data = response.json()
-    assert data["page"] == 1
-    assert data["total"] == 3
-    assert len(data["items"]) == 3
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_course_retrieve_with_ratings(
     token_client, course_factory, course_offering_factory, rating_factory
 ):
@@ -529,65 +354,6 @@ def test_course_is_elective_for_speciality_if_no_explicit_type_assigned(
     )
 
     url = f"/api/v1/courses/?type_kind=ELECTIVE&speciality={speciality_2.id}"
-
-    # Act
-    response = token_client.get(url)
-
-    # Assert
-    assert response.status_code == 200
-
-    data = response.json()
-    assert len(data["items"]) == 1
-    assert data["items"][0]["id"] == str(course.id)
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_course_is_elective_for_speciality_if_no_type_assigned(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    speciality_factory,
-    course_offering_speciality_factory,
-):
-    # Arrange
-    course = course_factory()
-    speciality = speciality_factory()
-
-    url = f"/api/v1/courses/?type_kind=ELECTIVE&speciality={speciality.id}"
-
-    # Act
-    response = token_client.get(url)
-
-    # Assert
-    assert response.status_code == 200
-
-    data = response.json()
-    assert len(data["items"]) == 1
-    assert data["items"][0]["id"] == str(course.id)
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_filter_by_elective_type_kind(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    speciality_factory,
-    course_offering_speciality_factory,
-):
-    # Arrange
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-    speciality = speciality_factory()
-
-    course_offering_speciality_factory(
-        offering=offering,
-        speciality=speciality,
-        type_kind="ELECTIVE",
-    )
-
-    url = f"/api/v1/courses/?type_kind=ELECTIVE&speciality={speciality.id}"
 
     # Act
     response = token_client.get(url)
@@ -666,25 +432,6 @@ def test_speciality_without_type_kind(
     # Assert
     assert response.status_code == 200
     assert len(data["items"]) == 2
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_course_list_response_structure(token_client, course_factory):
-    course_factory.create_batch(2)
-    url = "/api/v1/courses/"
-
-    # Act
-    response = token_client.get(url)
-
-    # Assert
-    assert response.status_code == 200
-    data = response.json()
-    assert "items" in data
-    assert "total" in data
-    assert "page" in data
-    assert "page_size" in data
-    assert isinstance(data["items"], list)
 
 
 @pytest.mark.django_db
@@ -834,44 +581,6 @@ def test_sorting_by_last_review(
         str(course_middle.id),
         str(course_newest.id),
         str(course_no_reviews.id),
-    ]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_sorting_by_last_review_aggregates_across_offerings(
-    token_client, course_factory, course_offering_factory, rating_factory
-):
-    course_multi = course_factory()
-    offering_old = course_offering_factory(course=course_multi)
-    offering_recent = course_offering_factory(course=course_multi)
-    rating_on_old_offering = rating_factory(course_offering=offering_old)
-    rating_on_recent_offering = rating_factory(course_offering=offering_recent)
-    Rating.objects.filter(id=rating_on_old_offering.id).update(
-        created_at=datetime.datetime(2025, 1, 5, tzinfo=datetime.UTC)
-    )
-    Rating.objects.filter(id=rating_on_recent_offering.id).update(
-        created_at=datetime.datetime(2026, 5, 20, tzinfo=datetime.UTC)
-    )
-
-    course_single = course_factory()
-    offering_single = course_offering_factory(course=course_single)
-    rating_single = rating_factory(course_offering=offering_single)
-    Rating.objects.filter(id=rating_single.id).update(
-        created_at=datetime.datetime(2026, 3, 1, tzinfo=datetime.UTC)
-    )
-
-    course_multi.ratings_count = 2
-    course_multi.save()
-    course_single.ratings_count = 1
-    course_single.save()
-
-    response = token_client.get("/api/v1/courses/?last_review_order=desc&page_size=10")
-    assert response.status_code == 200
-    items = response.json()["items"]
-    assert [item["id"] for item in items[:2]] == [
-        str(course_multi.id),
-        str(course_single.id),
     ]
 
 

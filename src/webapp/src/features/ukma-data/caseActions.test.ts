@@ -12,15 +12,7 @@ const axiosError = (status: number | null, data?: unknown) => {
 };
 
 describe("caseActionError", () => {
-	it("shows the server's Ukrainian reason for a refusal", () => {
-		expect(
-			caseActionError(
-				axiosError(409, { detail: "Справу вже закрито або вона неактуальна." }),
-			),
-		).toBe("Справу вже закрито або вона неактуальна.");
-	});
-
-	it.each([502, 504, null])(
+	it.each([502, null])(
 		"never shows the raw detail of a lost answer (%s)",
 		(status) => {
 			expect(

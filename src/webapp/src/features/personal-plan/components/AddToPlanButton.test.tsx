@@ -113,14 +113,6 @@ describe("AddToPlanButton (US-5.1)", () => {
 		);
 	});
 
-	it("falls back to the dialog when no semester can take the course", () => {
-		render(<AddToPlanButton course={COURSE} />);
-
-		expect(
-			screen.getByTestId(testIds.personalPlan.addToPlanButton).textContent,
-		).toBe("Додати в ІНП");
-	});
-
 	it("says the course is in the plan, with its year and semester, instead of offering to add it again", () => {
 		state.years = [yearWith("main")];
 

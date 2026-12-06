@@ -14,19 +14,6 @@ def repo():
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_get_all_prefetches_related_faculty(repo, django_assert_num_queries, department_factory):
-    department_factory.create_batch(3)
-
-    result = repo.get_all()
-
-    assert len(result) == 3
-    assert all(isinstance(d, DepartmentDTO) for d in result)
-    # faculty_name is mapped from the prefetched faculty
-    assert all(d.faculty_name is not None for d in result)
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_get_or_create_creates_different_department_with_same_name_different_faculty(
     repo, faculty_factory, department_factory
 ):

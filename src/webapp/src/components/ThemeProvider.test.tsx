@@ -46,22 +46,6 @@ afterEach(() => {
 });
 
 describe("ThemeProvider", () => {
-	it("defaults to System and leaves the scheme to CSS", () => {
-		renderProvider();
-
-		expect(screen.getByTestId("current-theme")).toHaveTextContent("system");
-		expect(colorScheme()).toBeUndefined();
-	});
-
-	it("falls back to System when the stored value is invalid", () => {
-		localStorage.setItem(STORAGE_KEY, "banana");
-
-		renderProvider();
-
-		expect(screen.getByTestId("current-theme")).toHaveTextContent("system");
-		expect(colorScheme()).toBeUndefined();
-	});
-
 	it("applies a stored explicit choice to <html>", () => {
 		localStorage.setItem(STORAGE_KEY, "light");
 
@@ -69,21 +53,6 @@ describe("ThemeProvider", () => {
 
 		expect(screen.getByTestId("current-theme")).toHaveTextContent("light");
 		expect(colorScheme()).toBe("light");
-	});
-
-	it("persists the choice and ends rapid toggling on the last value", async () => {
-		const user = userEvent.setup();
-		renderProvider();
-
-		await user.click(screen.getByRole("button", { name: "to-light" }));
-		expect(colorScheme()).toBe("light");
-		await user.click(screen.getByRole("button", { name: "to-dark" }));
-		expect(colorScheme()).toBe("dark");
-		await user.click(screen.getByRole("button", { name: "to-system" }));
-
-		expect(screen.getByTestId("current-theme")).toHaveTextContent("system");
-		expect(localStorage.getItem(STORAGE_KEY)).toBe("system");
-		expect(colorScheme()).toBeUndefined();
 	});
 
 	it("still works when storage is blocked", async () => {

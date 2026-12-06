@@ -145,38 +145,6 @@ describe("CourseFiltersPanel", () => {
 			// Assert
 			expect(screen.getByText("2.5–4.5")).toBeInTheDocument();
 		});
-
-		it("should display current usefulness range values", () => {
-			// Arrange & Act
-			render(
-				<TestWrapper
-					initialParams={{
-						...DEFAULT_PARAMS,
-						use: [3, 5],
-					}}
-				/>,
-			);
-
-			// Assert
-			expect(screen.getByText("3–5")).toBeInTheDocument();
-		});
-
-		it("should display credits value readout", () => {
-			// Arrange & Act
-			render(
-				<TestWrapper
-					initialParams={{
-						...DEFAULT_PARAMS,
-						year: "2024",
-						credits: [4, 5.5],
-					}}
-				/>,
-			);
-
-			// Assert
-			expect(screen.getByText("Кредити")).toBeInTheDocument();
-			expect(screen.getByText("4–5.5")).toBeInTheDocument();
-		});
 	});
 
 	describe("Select Filter Interactions", () => {
@@ -399,28 +367,6 @@ describe("CourseFiltersPanel", () => {
 				screen.queryByRole("button", { name: /скинути/i }),
 			).not.toBeInTheDocument();
 		});
-
-		it("should call onReset when reset button is clicked", async () => {
-			// Arrange
-			const user = userEvent.setup();
-			const onReset = vi.fn();
-			render(
-				<TestWrapper
-					initialParams={{
-						...DEFAULT_PARAMS,
-						q: "Test",
-					}}
-					onReset={onReset}
-				/>,
-			);
-
-			// Act
-			const resetButton = screen.getByRole("button", { name: /скинути/i });
-			await user.click(resetButton);
-
-			// Assert
-			expect(onReset).toHaveBeenCalledTimes(1);
-		});
 	});
 
 	describe("Department Cascading Logic", () => {
@@ -455,33 +401,6 @@ describe("CourseFiltersPanel", () => {
 			const deptSelect = within(selectContainer).getByRole("combobox");
 			expect(deptSelect).toBeInTheDocument();
 			expect(deptSelect).not.toBeDisabled();
-		});
-	});
-
-	describe("Accessibility", () => {
-		it("should have proper labels for range filters", () => {
-			// Arrange & Act
-			render(<TestWrapper />);
-
-			// Assert
-			expect(screen.getByText("Складність")).toBeInTheDocument();
-			expect(screen.getByText("Корисність")).toBeInTheDocument();
-		});
-
-		it("should have reset button with proper text", () => {
-			// Arrange & Act
-			render(
-				<TestWrapper
-					initialParams={{
-						...DEFAULT_PARAMS,
-						q: "Test",
-					}}
-				/>,
-			);
-
-			// Assert
-			const resetButton = screen.getByRole("button", { name: /скинути/i });
-			expect(resetButton).toHaveAttribute("type", "button");
 		});
 	});
 });

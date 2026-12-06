@@ -108,7 +108,7 @@ Also worth knowing:
 
 **Tests** sit next to the code, e.g.
 [`views/test_rating.py`](../src/backend/rating_app/views/test_rating.py). Read
-[backend-tests.md](testing/backend-tests.md) before writing one. The traps:
+[testing-strategy.md](testing/testing-strategy.md) before writing one. The traps:
 
 - Factories are fixtures (`course_factory`, `rating_factory`, …) registered in
   [`conftest.py`](../src/backend/conftest.py): take them as parameters, never
@@ -187,5 +187,5 @@ and types; the CI gate).
 | Backend can't reach the DB | `docker compose ps` in `src/`; check `src/.env` exists |
 | `src/webapp/src/lib/api/generated/` missing | Rerun `pnpm install` (postinstall runs orval) |
 | Feed empty after a bulk or raw-SQL load | `python manage.py rebuild_feed_index` |
-| How tests are organized | [testing-strategy.md](testing/testing-strategy.md), [backend-tests.md](testing/backend-tests.md), [e2e-tests.md](testing/e2e-tests.md) |
+| How tests are organized | [testing-strategy.md](testing/testing-strategy.md) |
 | Auth or key incident | [`docs/runbooks/`](runbooks/), then tell the team lead |

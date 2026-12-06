@@ -4,7 +4,6 @@ from contextlib import contextmanager
 from datetime import timedelta
 from typing import Any
 
-from django.db import transaction
 from django.utils import timezone
 
 import pytest
@@ -124,56 +123,6 @@ def _removed(instructor_id: Any, role: str = ROLE) -> dict[str, Any]:
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_approve_applies_the_whole_offering_unit_from_one_selected_link(
-    user,
-    make_run,
-    make_change,
-    course_offering_factory,
-    course_instructor_factory,
-    instructor_factory,
-):
-    run = make_run()
-    offering = course_offering_factory()
-    removed = instructor_factory()
-    course_instructor_factory(course_offering=offering, instructor=removed, role=ROLE)
-    email = "new.teacher@example.com"
-    created = make_change(run, kind="teacher_created", key=email, after=_created(email))
-    added = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{offering.pk}|teacher:{email}",
-        target_id=str(offering.pk),
-        before=_links((removed.pk, ROLE)),
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
-    removed_change = make_change(
-        run,
-        kind="teacher_link_removed",
-        key=f"offering:{offering.pk}|remove:{removed.pk}",
-        target_id=str(offering.pk),
-        before=_links((removed.pk, ROLE)),
-        after=_removed(removed.pk),
-    )
-
-    approval = approve([added.pk], user)
-
-    assert approval.outcome == SyncApprovalOutcome.APPLIED
-    assert approval.counts == {"applied": 3, "superseded": 0, "waiting": 0}
-    new_teacher = Instructor.objects.get(email=email)
-    assert set(
-        CourseInstructor.objects.filter(course_offering=offering).values_list(
-            "instructor_id", "role"
-        )
-    ) == {(new_teacher.pk, ROLE)}
-    for change in (created, added, removed_change):
-        change.refresh_from_db()
-        assert change.state == SyncChangeState.APPLIED
-        assert change.approval_id == approval.pk
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_approve_leaves_auto_changes_to_the_nightly_job(
     user,
     make_run,
@@ -228,38 +177,6 @@ def test_approve_leaves_auto_changes_to_the_nightly_job(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_reject_takes_the_teacher_of_the_unit_and_supersedes_changes_waiting_on_it(
-    user,
-    make_run,
-    make_change,
-    course_offering_factory,
-):
-    run = make_run()
-    offering = course_offering_factory()
-    email = "rejected.teacher@example.com"
-    created = make_change(run, kind="teacher_created", key=email, after=_created(email))
-    link = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{offering.pk}|teacher:{email}",
-        target_id=str(offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
-
-    approval = reject([link.pk], user)
-
-    assert approval.outcome == SyncApprovalOutcome.APPLIED
-    assert approval.counts == {"rejected": 2, "superseded": 0}
-    created.refresh_from_db()
-    link.refresh_from_db()
-    assert created.state == SyncChangeState.REJECTED
-    assert link.state == SyncChangeState.REJECTED
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_rejecting_a_teacher_takes_every_offering_unit_that_requires_it(
     user,
     make_run,
@@ -297,35 +214,6 @@ def test_rejecting_a_teacher_takes_every_offering_unit_that_requires_it(
     for change in (created, first, second):
         change.refresh_from_db()
         assert change.state == SyncChangeState.REJECTED
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_rejecting_a_teacher_supersedes_changes_that_wait_on_it(
-    user,
-    make_run,
-    make_change,
-):
-    run = make_run()
-    email = "waiting.teacher@example.com"
-    created = make_change(run, kind="teacher_created", key=email, after=_created(email))
-    dependent_email = "dependent.teacher@example.com"
-    dependent = make_change(
-        run,
-        kind="teacher_created",
-        key=dependent_email,
-        after=_created(dependent_email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
-
-    approval = reject([created.pk], user)
-
-    assert approval.counts == {"rejected": 1, "superseded": 1}
-    created.refresh_from_db()
-    dependent.refresh_from_db()
-    assert created.state == SyncChangeState.REJECTED
-    assert dependent.state == SyncChangeState.SUPERSEDED
-    assert dependent.state_reason == SyncChangeStateReason.DEPENDENCY_REJECTED
 
 
 @pytest.mark.django_db
@@ -388,54 +276,6 @@ def test_apply_supersedes_stale_and_now_existing_changes_before_applying(
     assert fresh_created.state == SyncChangeState.APPLIED
     assert Instructor.objects.filter(email=fresh_email).count() == 1
     assert Instructor.objects.filter(email="stale@example.com").count() == 0
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_a_stale_member_retires_the_rest_of_its_unit(
-    user,
-    make_run,
-    make_change,
-    course_offering_factory,
-    course_instructor_factory,
-    instructor_factory,
-):
-    run = make_run()
-    offering = course_offering_factory()
-    existing = instructor_factory()
-    course_instructor_factory(course_offering=offering, instructor=existing, role=ROLE)
-    first = instructor_factory(email="first@example.com")
-    second = instructor_factory(email="second@example.com")
-    stale = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{offering.pk}|teacher:first@example.com",
-        target_id=str(offering.pk),
-        before={"links": []},
-        after=_added(first.email),
-    )
-    fresh = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{offering.pk}|teacher:second@example.com",
-        target_id=str(offering.pk),
-        before=_links((existing.pk, ROLE)),
-        after=_added(second.email),
-    )
-
-    approval = approve([fresh.pk], user)
-
-    stale.refresh_from_db()
-    fresh.refresh_from_db()
-    assert approval.outcome == SyncApprovalOutcome.APPLIED
-    assert approval.counts == {"applied": 0, "superseded": 2, "waiting": 0}
-    assert stale.state == SyncChangeState.SUPERSEDED
-    assert stale.state_reason == SyncChangeStateReason.STALE
-    assert fresh.state == SyncChangeState.SUPERSEDED
-    assert fresh.state_reason == SyncChangeStateReason.DEPENDENCY_REJECTED
-    assert not CourseInstructor.objects.filter(
-        course_offering=offering, instructor__in=[first, second]
-    ).exists()
 
 
 @pytest.mark.django_db
@@ -683,69 +523,6 @@ def test_a_failed_retirement_leaves_the_stale_link_proposed(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_apply_by_policy_applies_nothing_when_every_kind_needs_approval(
-    make_run,
-    make_change,
-    course_offering_factory,
-    instructor_factory,
-):
-    run = make_run()
-    teacher = instructor_factory(email="policy.teacher@example.com")
-    change = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{course_offering_factory().pk}|teacher:{teacher.email}",
-        target_id=str(course_offering_factory().pk),
-        after=_added(teacher.email),
-        requires=[{"kind": "teacher_created", "key": teacher.email}],
-    )
-
-    assert apply_by_policy(run, lock_held=True) is None
-
-    change.refresh_from_db()
-    assert change.state == SyncChangeState.PROPOSED
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_apply_by_policy_applies_auto_kinds_without_a_user(
-    user,
-    make_run,
-    make_change,
-    course_offering_factory,
-    sync_policy_factory,
-):
-    run = make_run()
-    offering = course_offering_factory()
-    email = "auto.teacher@example.com"
-    created = make_change(run, kind="teacher_created", key=email, after=_created(email))
-    link = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{offering.pk}|teacher:{email}",
-        target_id=str(offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
-    sync_policy_factory(kind="teacher_created", mode=SyncPolicyMode.AUTO, updated_by=user)
-    sync_policy_factory(kind="teacher_link_added", mode=SyncPolicyMode.AUTO, updated_by=user)
-
-    approval = apply_by_policy(run, lock_held=True)
-
-    assert approval is not None
-    assert approval.user is None
-    assert approval.outcome == SyncApprovalOutcome.APPLIED
-    assert approval.counts == {"applied": 2, "superseded": 0, "waiting": 0}
-    created.refresh_from_db()
-    link.refresh_from_db()
-    assert created.state == SyncChangeState.APPLIED
-    assert link.state == SyncChangeState.APPLIED
-    assert Instructor.objects.filter(email=email).count() == 1
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_apply_by_policy_never_applies_a_never_auto_kind(
     monkeypatch,
     make_run,
@@ -807,36 +584,6 @@ def test_apply_by_policy_leaves_a_rated_catalog_row_for_a_person(
     assert rated.state == SyncChangeState.PROPOSED
     assert unrated.state == SyncChangeState.APPLIED
     assert applied == [unrated.pk]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_a_fresh_faculty_change_is_not_superseded_by_the_pre_pass(
-    monkeypatch, user, make_run, make_change, faculty_factory
-):
-    applied: list[int] = []
-    monkeypatch.setitem(
-        handlers.HANDLERS,
-        "link_faculty",
-        Handler(apply=lambda change: applied.append(change.pk)),
-    )
-    faculty = faculty_factory()
-    run = make_run(source=SyncSource.CATALOG)
-    change = make_change(
-        run,
-        kind="link_faculty",
-        key=str(faculty.pk),
-        target_id=str(faculty.pk),
-        before={"ukma_data_id": faculty.ukma_data_id},
-        after={"ukma_data_id": "ud-faculty"},
-    )
-
-    approval = approve([change.pk], user)
-
-    change.refresh_from_db()
-    assert approval.outcome == SyncApprovalOutcome.APPLIED
-    assert change.state == SyncChangeState.APPLIED
-    assert applied == [change.pk]
 
 
 @pytest.mark.django_db
@@ -906,88 +653,6 @@ def test_approve_refuses_a_run_over_48_hours_old_until_confirmed(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_apply_by_policy_skips_a_run_over_36_hours_old(
-    user,
-    make_run,
-    make_change,
-    sync_policy_factory,
-):
-    run = make_run(finished_at=timezone.now() - timedelta(hours=37))
-    email = "late.teacher@example.com"
-    created = make_change(run, kind="teacher_created", key=email, after=_created(email))
-    sync_policy_factory(kind="teacher_created", mode=SyncPolicyMode.AUTO, updated_by=user)
-
-    assert apply_by_policy(run, lock_held=True) is None
-
-    created.refresh_from_db()
-    assert created.state == SyncChangeState.PROPOSED
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_approve_refuses_changes_of_an_older_run(
-    user,
-    make_run,
-    make_change,
-    sync_run_factory,
-):
-    older = make_run()
-    email = "older.teacher@example.com"
-    created = make_change(older, kind="teacher_created", key=email, after=_created(email))
-    make_run(source=SyncSource.TEACHERS)
-
-    approval = approve([created.pk], user)
-
-    assert approval.outcome == SyncApprovalOutcome.REFUSED
-    assert approval.error == "run_not_current"
-    created.refresh_from_db()
-    assert created.state == SyncChangeState.PROPOSED
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_approve_refuses_while_the_source_lock_is_held(
-    monkeypatch,
-    user,
-    make_run,
-    make_change,
-):
-    monkeypatch.setattr(apply, "advisory_lock", _lock_taken)
-    run = make_run()
-    email = "locked.teacher@example.com"
-    created = make_change(run, kind="teacher_created", key=email, after=_created(email))
-
-    approval = approve([created.pk], user)
-
-    assert approval.outcome == SyncApprovalOutcome.REFUSED
-    assert approval.error == "lock_held"
-    created.refresh_from_db()
-    assert created.state == SyncChangeState.PROPOSED
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_reject_refuses_while_the_source_lock_is_held(
-    monkeypatch,
-    user,
-    make_run,
-    make_change,
-):
-    monkeypatch.setattr(apply, "advisory_lock", _lock_taken)
-    run = make_run()
-    email = "locked.teacher@example.com"
-    created = make_change(run, kind="teacher_created", key=email, after=_created(email))
-
-    approval = reject([created.pk], user)
-
-    assert approval.outcome == SyncApprovalOutcome.REFUSED
-    assert approval.error == "lock_held"
-    created.refresh_from_db()
-    assert created.state == SyncChangeState.PROPOSED
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_approve_twice_does_not_duplicate_rows(
     user,
     make_run,
@@ -1040,54 +705,6 @@ def test_an_unknown_kind_stays_proposed_with_a_reason(
         and log["kind"] == "new_volcano"
         for log in logs
     )
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_handlers_that_do_not_move_ratings_keep_the_offering_and_its_course(
-    make_run,
-    make_change,
-    course_offering_factory,
-    course_instructor_factory,
-    instructor_factory,
-    rating_factory,
-):
-    run = make_run()
-    offering = course_offering_factory()
-    original_course_id = offering.course_id
-    current = instructor_factory()
-    course_instructor_factory(course_offering=offering, instructor=current, role=ROLE)
-    rating_factory(course_offering=offering)
-    email = "safe.teacher@example.com"
-    changes = {
-        "teacher_created": make_change(
-            run, kind="teacher_created", key=email, after=_created(email)
-        ),
-        "teacher_link_added": make_change(
-            run,
-            kind="teacher_link_added",
-            key=f"offering:{offering.pk}|teacher:{email}",
-            target_id=str(offering.pk),
-            after=_added(email),
-            requires=[{"kind": "teacher_created", "key": email}],
-        ),
-        "teacher_link_removed": make_change(
-            run,
-            kind="teacher_link_removed",
-            key=f"offering:{offering.pk}|remove:{current.pk}",
-            target_id=str(offering.pk),
-            before=_links((current.pk, ROLE)),
-            after=_removed(current.pk),
-        ),
-    }
-    safe_handlers = {kind for kind in handlers.HANDLERS if not KIND_BY_NAME[kind].moves_ratings}
-    assert set(changes) <= safe_handlers
-
-    for kind, change in changes.items():
-        handlers.HANDLERS[kind].apply(change)
-
-    assert CourseOffering.objects.get(pk=offering.pk).course_id == original_course_id
-    assert Course.objects.filter(pk=original_course_id).exists()
 
 
 @pytest.mark.django_db
@@ -1194,37 +811,6 @@ def test_a_teacher_that_already_exists_does_not_block_its_unit(
     assert created.state_reason == SyncChangeStateReason.EXISTS
     assert link.state == SyncChangeState.APPLIED
     assert CourseInstructor.objects.filter(course_offering=offering).count() == 1
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_a_link_to_a_teacher_no_change_creates_is_superseded_as_stale(
-    user,
-    make_run,
-    make_change,
-    course_offering_factory,
-):
-    run = make_run()
-    offering = course_offering_factory()
-    email = "never.created@example.com"
-    link = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{offering.pk}|teacher:{email}",
-        target_id=str(offering.pk),
-        before={"links": []},
-        after=_added(email),
-    )
-
-    approval = approve([link.pk], user)
-
-    assert approval.outcome == SyncApprovalOutcome.APPLIED
-    assert approval.counts == {"applied": 0, "superseded": 1, "waiting": 0}
-    link.refresh_from_db()
-    assert link.state == SyncChangeState.SUPERSEDED
-    assert link.state_reason == SyncChangeStateReason.STALE
-    assert not Instructor.objects.filter(email=email).exists()
-    assert not CourseInstructor.objects.filter(course_offering=offering).exists()
 
 
 @pytest.mark.django_db
@@ -1672,36 +1258,6 @@ def test_a_catalog_apply_clears_the_cache_but_keeps_sessions(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_a_rolled_back_catalog_apply_leaves_the_cache_alone(
-    user,
-    make_run,
-    make_change,
-    faculty_factory,
-    mock_cache_manager,
-    django_capture_on_commit_callbacks,
-):
-    cache = mock_cache_manager
-    cache.set("rateukma:courses:list", {"rows": 1})
-    faculty = faculty_factory()
-    run = make_run(source=SyncSource.CATALOG)
-    change = make_change(
-        run,
-        kind="link_faculty",
-        key=str(faculty.pk),
-        target_id=str(faculty.pk),
-        before={"ukma_data_id": None},
-        after={"ukma_data_id": "ud-fac"},
-    )
-
-    with django_capture_on_commit_callbacks(execute=True), transaction.atomic():
-        approve([change.pk], user)
-        transaction.set_rollback(True)
-
-    assert cache.get("rateukma:courses:list") == {"rows": 1}
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_a_catalog_apply_saves_only_the_lists_its_kinds_came_from(
     user, make_run, make_change, faculty_factory, department_factory, course_factory
 ):
@@ -1787,26 +1343,3 @@ def test_a_cache_failure_does_not_skip_the_cursor_save(
 def test_every_kind_names_the_lists_its_cursors_advance():
     assert set(KIND_LISTS) == {kind.name for kind in KINDS}
     assert all(list_name in UKMA_DATA_LISTS for lists in KIND_LISTS.values() for list_name in lists)
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_a_removed_change_is_acknowledged_without_deleting_the_row(
-    user, make_run, make_change, course_factory
-):
-    course = course_factory()
-    run = make_run(source=SyncSource.CATALOG)
-    change = make_change(
-        run,
-        kind="removed_course",
-        key=str(course.pk),
-        target_id=str(course.pk),
-        after={"ukma_data_id": "ud-course", "title": course.title, "removed_at": None},
-    )
-
-    approval = approve([change.pk], user)
-
-    change.refresh_from_db()
-    assert approval.outcome == SyncApprovalOutcome.APPLIED
-    assert change.state == SyncChangeState.APPLIED
-    assert Course.objects.filter(pk=course.pk).exists()

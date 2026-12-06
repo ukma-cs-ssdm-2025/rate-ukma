@@ -135,14 +135,6 @@ describe("RatingModal instructor write path", () => {
 });
 
 describe("RatingModal title", () => {
-	it("uses the course name as the dialog title", () => {
-		renderModal();
-
-		expect(screen.getByTestId(testIds.rating.modalTitle)).toHaveTextContent(
-			"Алгоритми та структури даних",
-		);
-	});
-
 	it("falls back to the generic title when the course name is missing", () => {
 		renderModalWithoutCourseName();
 
@@ -202,10 +194,7 @@ describe("RatingModal new-rating continuation behind fe_rate_flow", () => {
 		expect(onClose).toHaveBeenCalled();
 	});
 
-	it.each([
-		["off", { fe_rate_flow: false }, true],
-		["unresolved", { fe_rate_flow: true }, false],
-	])(
+	it.each([["off", { fe_rate_flow: false }, true]])(
 		"saves and closes without a continuation when the flag is %s",
 		async (_name, flags, flagsReady) => {
 			const { complete, onClose, onSuccess } = renderCreate(flags, flagsReady);

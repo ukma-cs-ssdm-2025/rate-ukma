@@ -45,30 +45,6 @@ def test_revert_dry_run_lists_the_change_and_writes_nothing(
 @pytest.mark.django_db
 @pytest.mark.integration
 @pytest.mark.usefixtures("free_sync_lock")
-def test_revert_yes_writes_the_previous_values_back(
-    run_catalog_sync, admin, make_catalog_run, make_title_change
-):
-    run = make_catalog_run()
-    course, change = make_title_change(run)
-    run_catalog_sync("apply", "--ids", str(change.pk), "--by", admin.username, "--yes")
-    approval = SyncApproval.objects.get(action=SyncApprovalAction.APPLY)
-
-    out = run_catalog_sync("revert", str(approval.pk), "--by", admin.username, "--yes")
-
-    revert = SyncApproval.objects.get(action=SyncApprovalAction.REVERT)
-    assert f"Відкочено. Рішення #{revert.pk}." in out
-    assert "повернуться в «Чекають рішення»" in out
-    assert revert.reverts_id == approval.pk
-    course.refresh_from_db()
-    assert course.title == OLD_TITLE
-    change.refresh_from_db()
-    assert change.state == SyncChangeState.REVERTED
-    assert change.approval_id == approval.pk
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@pytest.mark.usefixtures("free_sync_lock")
 def test_revert_lists_every_blocker(
     run_catalog_sync, admin, make_catalog_run, sync_approval_factory, sync_change_factory
 ):

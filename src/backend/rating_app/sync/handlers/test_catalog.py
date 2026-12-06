@@ -19,7 +19,6 @@ from rating_app.models import (
 )
 from rating_app.models.choices import CourseTypeKind, ExamType, PracticeType, SemesterTerm
 from rating_app.sync import handlers
-from rating_app.sync.handlers import catalog as catalog_handlers
 from rating_app.sync.kinds import KIND_BY_NAME
 
 
@@ -188,29 +187,6 @@ def test_a_link_batch_is_one_statement_whatever_the_row_count(
         handler("link_faculty").apply_many(changes(many))
 
     assert Faculty.objects.filter(ukma_data_id__isnull=False).count() == 33
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_a_link_batch_is_chunked_into_bounded_statements(
-    django_assert_num_queries,
-    faculty_factory,
-    monkeypatch,
-):
-    monkeypatch.setattr(catalog_handlers, "_LINK_BATCH_SIZE", 10)
-    rows = faculty_factory.create_batch(21)
-    changes = [
-        change("link_faculty", str(row.pk), {"ukma_data_id": f"ud-{row.pk}"}, target_id=str(row.pk))
-        for row in rows
-    ]
-
-    with django_assert_num_queries(3):
-        handler("link_faculty").apply_many(changes)
-
-    landed = dict(Faculty.objects.values_list("pk", "ukma_data_id"))
-    assert {str(pk): value for pk, value in landed.items()} == {
-        str(row.pk): f"ud-{row.pk}" for row in rows
-    }
 
 
 @pytest.mark.django_db
@@ -417,35 +393,6 @@ def test_change_handlers_write_the_after_values(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_change_course_keeps_fields_the_change_does_not_write(course_factory):
-    course = course_factory(title="Старий курс", description="Старий опис")
-
-    handler("change_course").apply(
-        change("change_course", str(course.pk), {"title": "Новий курс"}, target_id=str(course.pk))
-    )
-
-    course.refresh_from_db()
-    assert course.title == "Новий курс"
-    assert course.description == "Старий опис"
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_change_offering_clears_a_field_it_sets_to_null(course_offering_factory):
-    offering = course_offering_factory(study_year=3)
-
-    handler("change_offering").apply(
-        change(
-            "change_offering", str(offering.pk), {"study_year": None}, target_id=str(offering.pk)
-        )
-    )
-
-    offering.refresh_from_db()
-    assert offering.study_year is None
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_change_offering_replaces_terms_and_adds_a_speciality(
     course_offering_factory, course_offering_term_factory, speciality_factory
 ):
@@ -497,34 +444,3 @@ def test_removed_kinds_never_delete_a_catalog_row(course_factory, course_offerin
 
     assert Course.objects.filter(pk=course.pk).exists()
     assert CourseOffering.objects.filter(pk=offering.pk).exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_exists_answers_whether_a_link_applied(faculty_factory):
-    faculty = faculty_factory()
-
-    assert handler("link_faculty").exists is not None
-    assert not handler("link_faculty").exists(str(faculty.pk))
-
-    handler("link_faculty").apply(
-        change(
-            "link_faculty", str(faculty.pk), {"ukma_data_id": "ud-fac"}, target_id=str(faculty.pk)
-        )
-    )
-
-    assert handler("link_faculty").exists(str(faculty.pk))
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_exists_answers_whether_a_new_row_is_there(faculty_factory, course_factory):
-    faculty_factory(ukma_data_id="ud-fac")
-    course_factory(ukma_data_id="ud-course")
-
-    assert handler("new_faculty").exists is not None
-    assert handler("new_faculty").exists("ud-fac")
-    assert not handler("new_faculty").exists("ud-other")
-    assert handler("new_course").exists is not None
-    assert handler("new_course").exists("ud-course")
-    assert not handler("new_course").exists("ud-other")

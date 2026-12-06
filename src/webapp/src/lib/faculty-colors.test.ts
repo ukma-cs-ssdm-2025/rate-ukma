@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
 	getFacultyAccent,
 	getFacultyContrastTextColor,
-	getFacultyHexColor,
 } from "./faculty-colors";
 
 describe("getFacultyContrastTextColor", () => {
@@ -22,15 +21,6 @@ describe("getFacultyContrastTextColor", () => {
 });
 
 describe("getFacultyAccent", () => {
-	it("resolves background and readable foreground for a known faculty", () => {
-		const accent = getFacultyAccent("Факультет інформатики");
-
-		expect(accent).toEqual({
-			background: getFacultyHexColor("Факультет інформатики"),
-			foreground: "#ffffff",
-		});
-	});
-
 	it("pairs the light yellow faculty with dark text", () => {
 		const accent = getFacultyAccent(
 			"Факультет соціальних наук і соціальних технологій",

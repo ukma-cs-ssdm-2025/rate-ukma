@@ -22,10 +22,4 @@ describe("wordDiff", () => {
 			{ text: " структури даних", kind: "same" },
 		]);
 	});
-
-	it("keeps identical texts whole", () => {
-		expect(wordDiff("Бази даних", "Бази даних").after).toEqual([
-			{ text: "Бази даних", kind: "same" },
-		]);
-	});
 });

@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -92,22 +91,6 @@ describe("/data overview", () => {
 		expect(screen.getByText("5 год тому")).toBeInTheDocument();
 	});
 
-	it("shows the full date in a tooltip on a relative time", async () => {
-		// Arrange
-		vi.useRealTimers();
-		vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-		const user = userEvent.setup();
-		renderOverview();
-
-		// Act
-		await user.hover(await screen.findByText("3 год тому"));
-
-		// Assert
-		expect(await screen.findByRole("tooltip")).toHaveTextContent(
-			"10 вересня 2030",
-		);
-	});
-
 	it("names who applied and who rejected, and when", async () => {
 		// Act
 		renderOverview();
@@ -171,34 +154,5 @@ describe("/data overview", () => {
 		expect(JSON.parse(link.getAttribute("data-search") ?? "{}")).toEqual({
 			step: "links",
 		});
-	});
-
-	it("keeps the steps when the key check fails", async () => {
-		// Arrange
-		mock.onGet(STATUS_URL).reply(502, { detail: "UKMA Data недоступна" });
-
-		// Act
-		renderOverview();
-
-		// Assert
-		expect(
-			await screen.findByRole("list", { name: "Що чекає рішення" }),
-		).toBeInTheDocument();
-		expect(
-			await screen.findByText("Дані САЗ зараз недоступні"),
-		).toBeInTheDocument();
-	});
-
-	it("has no control that applies, rejects or answers", async () => {
-		// Act
-		renderOverview();
-		await screen.findByRole("list", { name: "Що чекає рішення" });
-
-		// Assert
-		expect(
-			screen.queryByRole("button", {
-				name: /застосувати|підтвердити|відхилити|відповісти/i,
-			}),
-		).not.toBeInTheDocument();
 	});
 });

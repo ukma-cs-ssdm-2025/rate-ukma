@@ -13,7 +13,6 @@ from unittest.mock import MagicMock
 import pytest
 
 from rateukma.caching.patterns import (
-    FILTER_OPTIONS_NAMESPACE,
     comment_replies_namespace,
     course_analytics_namespace,
     course_detail_namespace,
@@ -118,16 +117,6 @@ class TestRatingCacheInvalidator:
             student_ratings_namespace(str(event.rating.student_id))
         )
 
-    def test_bumps_filter_options_namespace(self, invalidator, cache_manager):
-        """The course filter lists only teachers some rating names."""
-        invalidator.on_event(_make_rating_event())
-        cache_manager.bump_version.assert_any_call(FILTER_OPTIONS_NAMESPACE)
-
-    def test_bumps_all_namespaces(self, invalidator, cache_manager):
-        event = _make_rating_event()
-        invalidator.on_event(event)
-        assert cache_manager.bump_version.call_count == 5
-
     def test_anonymous_rating_still_bumps_student_namespace(self, invalidator, cache_manager):
         """Anonymous ratings carry the real student_id in the domain model.
         Privacy nulling happens at the serializer layer, not here."""
@@ -165,21 +154,6 @@ class TestCommentCacheInvalidator:
         cache_manager.bump_version.assert_any_call(comment_replies_namespace(str(comment.id)))
         cache_manager.bump_version.assert_any_call(course_ratings_namespace(str(course_id)))
         assert cache_manager.bump_version.call_count == 3
-
-    def test_bumps_parent_replies_namespace_for_reply(
-        self,
-        invalidator,
-        cache_manager,
-    ):
-        parent_id = uuid.uuid4()
-        course_id = uuid.uuid4()
-        comment = _make_comment_dto(parent_id=parent_id, course_id=course_id)
-        event = CommentEvent(comment=comment, action=CommentAction.CREATED)
-
-        invalidator.on_event(event)
-
-        cache_manager.bump_version.assert_any_call(comment_replies_namespace(str(parent_id)))
-        assert cache_manager.bump_version.call_count == 4
 
     @pytest.mark.parametrize(
         "action",

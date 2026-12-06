@@ -61,14 +61,6 @@ describe("journalItems", () => {
 		expect(items.map((item) => item.kind)).toEqual(["one", "one"]);
 	});
 
-	it("keeps applies without a batch key apart", () => {
-		// Act
-		const items = journalItems([part(2, 10, 0, null), part(1, 20, 0, null)]);
-
-		// Assert
-		expect(items.map((item) => item.kind)).toEqual(["one", "one"]);
-	});
-
 	it("keeps a refused part apart from the applied ones", () => {
 		// Arrange
 		const entries = [

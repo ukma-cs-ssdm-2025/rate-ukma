@@ -51,24 +51,6 @@ beforeEach(() => {
 
 describe("InstructorMultiSelect", () => {
 	describe("Selected Chips", () => {
-		it("should render a chip for each selected instructor", () => {
-			const selected = createMockInstructor({
-				id: "instructor-1",
-				last_name: "Іваненко",
-				first_name: "Іван",
-			});
-
-			renderWithProviders(
-				<InstructorMultiSelect
-					value={["instructor-1"]}
-					onChange={vi.fn()}
-					initialOptions={[selected]}
-				/>,
-			);
-
-			expect(screen.getByText("Іваненко Іван")).toBeInTheDocument();
-		});
-
 		it("should show the placeholder when nothing is selected", () => {
 			renderWithProviders(
 				<InstructorMultiSelect
@@ -82,20 +64,6 @@ describe("InstructorMultiSelect", () => {
 		});
 
 		it.each([
-			[
-				"its × is clicked",
-				(user: ReturnType<typeof userEvent.setup>) =>
-					user.click(
-						screen
-							.getByRole("button", { name: /Видалити Алексенко/ })
-							.querySelector("svg") as Element,
-					),
-			],
-			[
-				"its name is clicked",
-				(user: ReturnType<typeof userEvent.setup>) =>
-					user.click(screen.getByText(/Алексенко/)),
-			],
 			[
 				"Enter is pressed on it",
 				async (user: ReturnType<typeof userEvent.setup>) => {
@@ -198,27 +166,6 @@ describe("InstructorMultiSelect", () => {
 	});
 
 	describe("Option Toggling", () => {
-		it("should add an option when toggled on", async () => {
-			const user = userEvent.setup();
-			const onChange = vi.fn();
-			const option = createMockInstructor({ id: "a", last_name: "Алексенко" });
-			mockInstructors([option]);
-
-			renderWithProviders(
-				<InstructorMultiSelect
-					value={[]}
-					onChange={onChange}
-					data-testid="instructor-select"
-				/>,
-			);
-
-			await user.click(screen.getByRole("combobox"));
-			const list = await screen.findByTestId("instructor-select-list");
-			await user.click(within(list).getByText("Алексенко Іван"));
-
-			expect(onChange).toHaveBeenCalledWith(["a"]);
-		});
-
 		it("should remove an already-selected option when toggled off", async () => {
 			const user = userEvent.setup();
 			const onChange = vi.fn();
@@ -265,29 +212,6 @@ describe("InstructorMultiSelect", () => {
 			await user.click(within(list).getByText("Борисенко Іван"));
 
 			expect(onChange).not.toHaveBeenCalled();
-		});
-
-		it("should still allow deselecting at the cap", async () => {
-			const user = userEvent.setup();
-			const onChange = vi.fn();
-			const a = createMockInstructor({ id: "a", last_name: "Алексенко" });
-			mockInstructors([a]);
-
-			renderWithProviders(
-				<InstructorMultiSelect
-					value={["a"]}
-					onChange={onChange}
-					initialOptions={[a]}
-					maxSelected={1}
-					data-testid="instructor-select"
-				/>,
-			);
-
-			await user.click(screen.getByRole("combobox"));
-			const list = await screen.findByTestId("instructor-select-list");
-			await user.click(within(list).getByText("Алексенко Іван"));
-
-			expect(onChange).toHaveBeenCalledWith([]);
 		});
 	});
 

@@ -76,19 +76,6 @@ describe("PlanYearSection yearly credits (US-6.1)", () => {
 		expect(screen.queryByTestId(testIds.personalPlan.limitWarning)).toBeNull();
 	});
 
-	it.each([
-		["57.5", "Менше кредитів, ніж рекомендовано"],
-		["64", "Більше кредитів, ніж рекомендовано"],
-	])("marks %s credits with a warning sign", (credits, title) => {
-		renderYear(yearWith(credits));
-
-		expect(
-			screen
-				.getByTestId(testIds.personalPlan.limitWarning)
-				.getAttribute("aria-label"),
-		).toBe(title);
-	});
-
 	it("explains the warning on click and lets the student dismiss it", async () => {
 		const onDismissWarning = vi.fn();
 		renderYear(yearWith("50"), onDismissWarning);

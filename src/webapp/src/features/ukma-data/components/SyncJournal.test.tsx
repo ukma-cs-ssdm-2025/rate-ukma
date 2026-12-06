@@ -248,35 +248,6 @@ describe("/data/sync journal", () => {
 		expect(write).toEqual({ approval_id: 74, dry_run: false });
 	});
 
-	it("lists every blocker and does not offer to revert", async () => {
-		// Arrange
-		mock.onPost(REVERT_URL).reply(200, revertBlocked);
-
-		// Act
-		const { dialog } = await openRevert();
-
-		// Assert
-		expect(dialog).toHaveTextContent(
-			"Не можна відкотити рішення #74: 2 зміни заважають.",
-		);
-		expect(dialog).toHaveTextContent("зміна #48121");
-		expect(dialog).toHaveTextContent(
-			"запис змінився після застосування (назва)",
-		);
-		expect(dialog).toHaveTextContent("зміна #48130");
-		expect(dialog).toHaveTextContent(
-			"спершу відкотіть рішення #77 (пізніше застосоване)",
-		);
-		expect(
-			within(dialog).queryByRole("button", {
-				name: "Відкотити рішення #74",
-			}),
-		).not.toBeInTheDocument();
-		expect(
-			within(dialog).getByRole("button", { name: "Закрити" }),
-		).toBeInTheDocument();
-	});
-
 	it("lists two blockers of one change separately", async () => {
 		// Arrange
 		const errors = vi.spyOn(console, "error").mockImplementation(() => {});

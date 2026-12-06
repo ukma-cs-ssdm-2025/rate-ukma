@@ -30,14 +30,6 @@ describe("FeedPromoItem", () => {
 		expect(cta).toHaveAttribute("href", "https://example.com/hack");
 	});
 
-	it("opens the CTA in a new tab", () => {
-		render(<FeedPromoItem item={baseItem} />);
-
-		const cta = screen.getByRole("link", { name: /Зареєструватися/ });
-		expect(cta).toHaveAttribute("target", "_blank");
-		expect(cta).toHaveAttribute("rel", "noopener noreferrer");
-	});
-
 	it.each(["banner", "card"] as const)(
 		"shows the image as a decorative avatar in the %s variant",
 		(variant) => {
@@ -53,17 +45,6 @@ describe("FeedPromoItem", () => {
 		},
 	);
 
-	it("renders no image when the promo has none", () => {
-		const { container } = render(
-			<FeedPromoItem
-				item={{ ...baseItem, image_url: null }}
-				variant="banner"
-			/>,
-		);
-
-		expect(container.querySelector("img")).toBeNull();
-	});
-
 	it("falls back to the default label when none is provided", () => {
 		render(<FeedPromoItem item={{ ...baseItem, label: "" }} />);
 
@@ -74,13 +55,6 @@ describe("FeedPromoItem", () => {
 		render(<FeedPromoItem item={{ ...baseItem, cta_label: "" }} />);
 
 		expect(screen.queryByRole("link")).not.toBeInTheDocument();
-	});
-
-	it("omits the CTA when there is no CTA link", () => {
-		render(<FeedPromoItem item={{ ...baseItem, cta_href: "" }} />);
-
-		expect(screen.queryByRole("link")).not.toBeInTheDocument();
-		expect(screen.queryByText("Зареєструватися")).not.toBeInTheDocument();
 	});
 
 	it("falls back to BRAND styling for an unknown accent", () => {

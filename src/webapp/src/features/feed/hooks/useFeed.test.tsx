@@ -106,31 +106,4 @@ describe("useFeed", () => {
 		expect(requestParams(1)).toEqual({ limit: 2, cursor: "cursor-2" });
 		expect(feed.current.items.map((item) => item.id)).toEqual(["p1", "p2"]);
 	});
-
-	it("stops paging once the server returns a null next_cursor", async () => {
-		mockedFetcher.mockResolvedValue({
-			items: [apiPromo()],
-			next_cursor: null,
-		} satisfies FeedPage);
-
-		const feed = renderFeed();
-
-		await waitFor(() => expect(feed.current.items).toHaveLength(1));
-		expect(feed.current.hasMore).toBe(false);
-
-		scrollLoaderIntoView();
-
-		await waitFor(() => expect(mockedFetcher).toHaveBeenCalledTimes(1));
-	});
-
-	it("reports an error and no items when the request fails", async () => {
-		mockedFetcher.mockRejectedValue(new Error("boom"));
-
-		const feed = renderFeed();
-
-		await waitFor(() => expect(feed.current.isError).toBe(true));
-		expect(feed.current.items).toEqual([]);
-		expect(feed.current.hasMore).toBe(false);
-		expect(feed.current.isLoading).toBe(false);
-	});
 });

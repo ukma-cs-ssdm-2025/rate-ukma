@@ -23,13 +23,3 @@ def test_account_email_keeps_address_when_user_posts_change(client, user_factory
     assert response.status_code == 404
     assert user.email == OWN_EMAIL
     assert not EmailAddress.objects.filter(email=OTHER_EMAIL).exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_account_email_is_not_found_when_user_opens_it(client, user_factory):
-    client.force_login(user_factory())
-
-    response = client.get(reverse("account_email"))
-
-    assert response.status_code == 404

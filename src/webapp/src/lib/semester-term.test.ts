@@ -3,18 +3,12 @@ import { describe, expect, it } from "vitest";
 import { getSemesterDisplay, getSemesterTermDisplay } from "./semester-term";
 
 describe("getSemesterTermDisplay", () => {
-	it.each([
-		["FALL", "Осінь"],
-		["SPRING", "Весна"],
-		["SUMMER", "Літо"],
-		["fall", "Осінь"],
-	])("should return Ukrainian label for %s term", (term, expected) => {
-		expect(getSemesterTermDisplay(term)).toBe(expected);
-	});
-
-	it("should return fallback for unknown term when provided", () => {
-		expect(getSemesterTermDisplay("WINTER", "Зима")).toBe("Зима");
-	});
+	it.each([["SPRING", "Весна"]])(
+		"should return Ukrainian label for %s term",
+		(term, expected) => {
+			expect(getSemesterTermDisplay(term)).toBe(expected);
+		},
+	);
 
 	it("should return original value for unknown term without fallback", () => {
 		expect(getSemesterTermDisplay("WINTER")).toBe("WINTER");

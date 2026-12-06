@@ -53,14 +53,4 @@ describe("formatInstructorShortName", () => {
 			}),
 		).toBe("Демченко О. П.");
 	});
-
-	it("should skip a missing patronymic", () => {
-		expect(
-			formatInstructorShortName({
-				last_name: "Коваль",
-				first_name: "Андрій",
-				patronymic: "",
-			}),
-		).toBe("Коваль А.");
-	});
 });

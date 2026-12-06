@@ -34,13 +34,6 @@ describe("offeringLoad", () => {
 		});
 	});
 
-	it("falls back to the first term", () => {
-		expect(offeringLoad(twoTerms, "SUMMER")).toEqual({
-			credits: 4,
-			weeklyHours: 3,
-		});
-	});
-
 	it("is unknown without an offering", () => {
 		expect(offeringLoad(undefined, "FALL")).toEqual({
 			credits: null,

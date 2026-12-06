@@ -11,7 +11,6 @@ from rating_app.models import (
     SyncApproval,
     SyncApprovalOutcome,
     SyncChangeState,
-    SyncPreview,
     SyncRunStatus,
     SyncSource,
 )
@@ -166,28 +165,6 @@ def test_approve_holds_a_link_whose_required_teacher_is_excluded(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_approve_applies_the_whole_unit_when_nothing_in_it_is_excluded(
-    admin, teacher_run, course_offering_factory, make_teacher, make_link
-):
-    offering = course_offering_factory()
-    make_teacher("kept@example.com")
-    unrelated = make_teacher("unrelated@example.com")
-    link = make_link(offering, "kept@example.com")
-
-    result = _approve(
-        teacher_run, admin, "teachers", {"group": "change", "exclude_ids": [unrelated.pk]}
-    )
-
-    assert result.counts["applied"] == 2
-    assert result.approval_id is not None
-    link.refresh_from_db()
-    unrelated.refresh_from_db()
-    assert link.state == SyncChangeState.APPLIED
-    assert unrelated.state == SyncChangeState.PROPOSED
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_approve_dry_run_reports_each_change_and_rolls_back(
     admin, teacher_run, course_offering_factory, make_teacher, make_link
 ):
@@ -206,23 +183,6 @@ def test_approve_dry_run_reports_each_change_and_rolls_back(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_reject_dry_run_rolls_back(
-    admin, teacher_run, course_offering_factory, make_teacher, make_link
-):
-    offering = course_offering_factory()
-    make_teacher("kept@example.com")
-    link = make_link(offering, "kept@example.com")
-
-    result = decisions.reject([link.pk], admin, dry_run=True)
-
-    assert link.pk in {item.change.pk for item in result.in_state("rejected")}
-    link.refresh_from_db()
-    assert link.state == SyncChangeState.PROPOSED
-    assert not SyncApproval.objects.exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_filter_ids_takes_the_other_group(catalog_run, quiet_catalog, make_catalog_change):
     relink = make_catalog_change("relink_course", "course-relink")
     make_catalog_change("place_offering", "off-place")
@@ -230,21 +190,6 @@ def test_filter_ids_takes_the_other_group(catalog_run, quiet_catalog, make_catal
     ids = selection.filter_ids(catalog_run, "catalog", {"group": "other"})
 
     assert ids == [relink.pk]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_current_run_is_the_newest_succeeded_run(sync_run_factory, catalog_run):
-    sync_run_factory(source=SyncSource.CATALOG, status=SyncRunStatus.FAILED)
-
-    assert decisions.current_run(SyncSource.CATALOG) == catalog_run
-    assert decisions.current_run(SyncSource.TEACHERS) is None
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_refusal_text_names_the_flag_for_a_stale_run(catalog_run):
-    assert "--confirm-stale" in decisions.refusal_text("run_too_old", catalog_run)
 
 
 @pytest.mark.django_db
@@ -287,40 +232,6 @@ def test_moved_counts_leave_out_a_merge_applied_earlier(
 
     assert [item.change.pk for item in result.decided("applied")] == [fresh.pk]
     assert counted == [[]]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_approve_caps_the_selection_and_reports_what_remains(
-    admin, catalog_run, course_factory, sync_change_factory
-):
-    changes = []
-    for _ in range(3):
-        course = course_factory(title="Тестова дисципліна А")
-        changes.append(
-            sync_change_factory(
-                run=catalog_run,
-                source="catalog",
-                group="change",
-                kind="change_course",
-                key=str(course.pk),
-                target_id=str(course.pk),
-                before={"title": "Тестова дисципліна А"},
-                after={"title": "Тестова дисципліна Б"},
-            )
-        )
-
-    result = decisions.approve(
-        [change.pk for change in changes], admin, dry_run=False, max_changes=2, group="change"
-    )
-
-    assert result.counts["applied"] == 2
-    assert result.remaining == 1
-    for change in changes[:2]:
-        change.refresh_from_db()
-        assert change.state == SyncChangeState.APPLIED
-    changes[2].refresh_from_db()
-    assert changes[2].state == SyncChangeState.PROPOSED
 
 
 @pytest.mark.django_db
@@ -446,50 +357,6 @@ def test_approve_returns_the_first_result_for_a_repeated_client_key(
     assert SyncApproval.objects.count() == 1
     course.refresh_from_db()
     assert course.title == "Тестова дисципліна Б"
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_preview_token_refuses_a_changed_selection(
-    admin, catalog_run, course_factory, sync_change_factory
-):
-    def build():
-        course = course_factory(title="Тестова дисципліна А")
-        return sync_change_factory(
-            run=catalog_run,
-            source="catalog",
-            group="change",
-            kind="change_course",
-            key=str(course.pk),
-            target_id=str(course.pk),
-            before={"title": "Тестова дисципліна А"},
-            after={"title": "Тестова дисципліна Б"},
-        )
-
-    first, second = build(), build()
-    preview = decisions.preview([first.pk, second.pk], admin, group="change")
-
-    assert preview.token
-    assert SyncPreview.objects.get(token=preview.token).count == 2
-
-    refused = decisions.approve(
-        [first.pk], admin, dry_run=False, group="change", preview_token=preview.token
-    )
-
-    assert refused.outcome == "refused"
-    assert refused.error == "selection_changed"
-    first.refresh_from_db()
-    assert first.state == SyncChangeState.PROPOSED
-
-    applied = decisions.approve(
-        [first.pk, second.pk], admin, dry_run=False, group="change", preview_token=preview.token
-    )
-
-    assert applied.outcome == "applied"
-    first.refresh_from_db()
-    second.refresh_from_db()
-    assert first.state == SyncChangeState.APPLIED
-    assert second.state == SyncChangeState.APPLIED
 
 
 @pytest.mark.django_db

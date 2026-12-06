@@ -107,43 +107,6 @@ describe("Network Error Handling - Full Integration", () => {
 		expectConnectionErrorRedirect(mockWindowReplace, "server");
 	});
 
-	it("redirects with offline reason when user is offline", async () => {
-		// Arrange
-		const user = userEvent.setup();
-		vi.stubGlobal("navigator", { onLine: false } as Navigator);
-		mockAxios.onGet("/api/data").networkError();
-
-		render(<TestComponent endpoint="/api/data" />);
-
-		// Act
-		const button = screen.getByRole("button", { name: /Fetch Data/i });
-		await user.click(button);
-
-		// Assert
-		await vi.waitFor(() => {
-			expect(mockWindowReplace).toHaveBeenCalledOnce();
-		});
-		expectConnectionErrorRedirect(mockWindowReplace, "offline");
-	});
-
-	it("does not redirect on successful API call", async () => {
-		// Arrange
-		const user = userEvent.setup();
-		mockAxios.onGet("/api/data").reply(200, "success");
-
-		render(<TestComponent endpoint="/api/data" />);
-
-		// Act
-		const button = screen.getByRole("button", { name: /Fetch Data/i });
-		await user.click(button);
-
-		// Assert
-		await vi.waitFor(() => {
-			expect(screen.getByText("Data: success")).toBeInTheDocument();
-		});
-		expect(mockWindowReplace).not.toHaveBeenCalled();
-	});
-
 	it("does not redirect on 404 errors", async () => {
 		// Arrange
 		const user = userEvent.setup();

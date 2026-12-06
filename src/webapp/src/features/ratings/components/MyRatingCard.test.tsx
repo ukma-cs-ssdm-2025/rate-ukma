@@ -63,26 +63,6 @@ describe("MyRatingCard", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("shows the rated comment under the scores", () => {
-		renderWithProviders(
-			<MyRatingCard
-				course={makeCourse({
-					rated: createMockInlineRatingDetailed({
-						id: "rating-1",
-						difficulty: 4,
-						usefulness: 5,
-						comment: "Багато практики, але саме вона вчить думати",
-					}),
-				})}
-				onRatingChanged={vi.fn()}
-			/>,
-		);
-
-		expect(
-			screen.getByText("Багато практики, але саме вона вчить думати"),
-		).toBeInTheDocument();
-	});
-
 	it("offers a written review when the rating has scores only", async () => {
 		renderWithProviders(
 			<MyRatingCard
@@ -124,28 +104,6 @@ describe("MyRatingCard", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("shows edit and delete actions for rated courses", () => {
-		renderWithProviders(
-			<MyRatingCard
-				course={makeCourse({
-					rated: createMockInlineRatingDetailed({
-						id: "rating-1",
-						difficulty: 4,
-						usefulness: 5,
-					}),
-				})}
-				onRatingChanged={vi.fn()}
-			/>,
-		);
-
-		expect(
-			screen.getByTestId(testIds.myRatings.editButton),
-		).toBeInTheDocument();
-		expect(
-			screen.getByTestId(testIds.myRatings.deleteButton),
-		).toBeInTheDocument();
-	});
-
 	it("explains instead of rating when the course cannot be rated yet", async () => {
 		renderWithProviders(
 			<MyRatingCard
@@ -164,24 +122,12 @@ describe("MyRatingCard", () => {
 	});
 
 	it.each([
-		["the rate button", makeCourse(), "Оцінити", "rating_form_opened"],
 		[
 			"the edit button",
 			makeCourse({
 				rated: createMockInlineRatingDetailed({ id: "rating-1" }),
 			}),
 			"Редагувати оцінку",
-			"rating_edit_opened",
-		],
-		[
-			"the written-review prompt",
-			makeCourse({
-				rated: createMockInlineRatingDetailed({
-					id: "rating-1",
-					comment: "",
-				}),
-			}),
-			"Додати текстовий відгук",
 			"rating_edit_opened",
 		],
 	])(

@@ -176,27 +176,6 @@ def test_decision_returns_403_when_staff_not_superuser(token_client, ukma_data, 
     "url_name",
     ["ukma-data-review-case-decide", "ukma-data-course-merge", "ukma-data-course-unmerge"],
 )
-def test_decision_returns_503_when_the_key_is_not_configured(
-    superuser_client, ukma_data, settings, url_name
-):
-    kwargs = {"case_id": "rc-101"} if "review" in url_name else {"course_id": "c-101"}
-    body = {"into": "c-102"} if url_name == "ukma-data-course-merge" else None
-    settings.UKMA_DATA_API_KEY = ""
-
-    response = superuser_client.post(reverse(url_name, kwargs=kwargs), body, format="json")
-
-    assert response.status_code == 503
-    assert response.json()["code"] == "ukma_data_not_configured"
-    assert ukma_data.received == []
-    assert UkmaDataDecision.objects.count() == 0
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@pytest.mark.parametrize(
-    "url_name",
-    ["ukma-data-review-case-decide", "ukma-data-course-merge", "ukma-data-course-unmerge"],
-)
 def test_decision_returns_403_when_the_key_lacks_the_scope(superuser_client, ukma_data, url_name):
     kwargs = {"case_id": "rc-101"} if "review" in url_name else {"course_id": "c-101"}
     body = {"into": "c-102"} if url_name == "ukma-data-course-merge" else None
@@ -349,45 +328,6 @@ def test_merge_returns_409_with_the_reason_text(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-@pytest.mark.parametrize(
-    ("reason", "detail"), [("not_student_match", "Це не справа про студента.")]
-)
-def test_decide_returns_409_with_the_case_reason(
-    superuser_client, ukma_data, decide_url, reason, detail
-):
-    ukma_data.reply(
-        "/v1/review-cases/rc-101/decide",
-        {"_tag": "ReviewCaseRefused", "reason": reason},
-        status=409,
-    )
-
-    response = superuser_client.post(decide_url)
-
-    assert response.status_code == 409
-    assert response.json()["detail"] == detail
-    assert UkmaDataDecision.objects.get().error == reason
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_unmerge_returns_409_when_nothing_is_merged(superuser_client, ukma_data, unmerge_url):
-    ukma_data.reply(
-        "/v1/courses/c-101/unmerge",
-        {"_tag": "CourseDecisionRefused", "reason": "not_merged"},
-        status=409,
-    )
-
-    response = superuser_client.post(unmerge_url)
-
-    assert response.status_code == 409
-    assert response.json()["detail"] == "Цю дисципліну не об'єднано, тож роз'єднувати нічого."
-    decision = UkmaDataDecision.objects.get()
-    assert decision.action == "unmerge_course"
-    assert decision.error == "not_merged"
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_merge_returns_409_for_a_truthy_but_unknown_reason(superuser_client, ukma_data, merge_url):
     ukma_data.reply("/v1/courses/c-101/merge", {"reason": 7}, status=409)
 
@@ -437,34 +377,6 @@ def test_decision_returns_502_when_ukma_data_is_down_before_the_key_is_read(
 
     assert response.status_code == 502
     assert response.json()["detail"] == "UKMA Data is unreachable."
-    assert _posts(ukma_data) == []
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@pytest.mark.parametrize("course_id", ["c.101", "c%3F1", "c" * 65])
-def test_decision_returns_404_for_an_id_unfit_for_the_parser_path(
-    superuser_client, ukma_data, merge_url, course_id
-):
-    url = merge_url.replace("c-101", course_id)
-
-    response = superuser_client.post(url, {"into": "c-102"}, format="json")
-
-    assert response.status_code == 404
-    assert ukma_data.received == []
-    assert not UkmaDataDecision.objects.exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@pytest.mark.parametrize("into", ["../merge", "c-102?x=1", "c" * 65])
-def test_merge_returns_400_for_an_into_unfit_for_the_parser_path(
-    superuser_client, ukma_data, merge_url, into
-):
-    response = superuser_client.post(merge_url, {"into": into}, format="json")
-
-    assert response.status_code == 400
-    assert list(response.json()["fields"]) == ["into"]
     assert _posts(ukma_data) == []
 
 

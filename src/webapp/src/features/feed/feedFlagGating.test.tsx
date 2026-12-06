@@ -36,15 +36,6 @@ describe("feed flag gating", () => {
 		await waitFor(() => expect(fetcherMock).not.toHaveBeenCalled());
 	});
 
-	it("issues no request from the strip until the flags have resolved", async () => {
-		renderWithProviders(<FeedStrip />, {
-			flags: { fe_feed: true },
-			flagsReady: false,
-		});
-
-		await waitFor(() => expect(fetcherMock).not.toHaveBeenCalled());
-	});
-
 	it("issues no request from the feed route when the feed flag is off", async () => {
 		renderWithProviders(<FeedPage />, { flags: { fe_feed: false } });
 

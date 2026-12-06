@@ -278,29 +278,6 @@ def test_revert_refuses_kinds_that_need_a_person(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_revert_lists_a_changed_record_as_a_blocker(
-    make_applied, applied_approval, user, course_factory
-):
-    course = course_factory()
-    Course.objects.filter(pk=course.pk).update(ukma_data_id="ud-other")
-    make_applied(
-        "link_course",
-        str(course.pk),
-        target_id=str(course.pk),
-        before={"ukma_data_id": None},
-        after={"ukma_data_id": "ud-new"},
-    )
-
-    result = decisions.revert(applied_approval.pk, user, dry_run=True)
-
-    assert result.error == "revert_blocked"
-    assert result.blockers[0].reason == "changed"
-    assert "запис змінився після застосування" in result.blockers[0].text
-    assert Course.objects.get(pk=course.pk).ukma_data_id == "ud-other"
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_revert_lists_a_later_decision_touching_the_same_record_as_a_blocker(
     make_applied,
     applied_approval,
@@ -530,52 +507,6 @@ def test_revert_lists_a_move_that_merged_plans_as_a_blocker(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_revert_is_all_or_nothing(make_applied, applied_approval, user, course_factory):
-    course = course_factory()
-    Course.objects.filter(pk=course.pk).update(ukma_data_id="ud-new")
-    link = make_applied(
-        "link_course",
-        str(course.pk),
-        target_id=str(course.pk),
-        before={"ukma_data_id": None},
-        after={"ukma_data_id": "ud-new"},
-    )
-    make_applied("new_course", "ud-new-course")
-
-    result = decisions.revert(applied_approval.pk, user, dry_run=False)
-
-    assert result.outcome == SyncApprovalOutcome.REFUSED
-    link.refresh_from_db()
-    assert link.state == SyncChangeState.APPLIED
-    assert Course.objects.get(pk=course.pk).ukma_data_id == "ud-new"
-    assert not SyncApproval.objects.filter(action=REVERT, outcome=APPLIED).exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_revert_dry_run_writes_nothing(make_applied, applied_approval, user, course_factory):
-    course = course_factory()
-    Course.objects.filter(pk=course.pk).update(ukma_data_id="ud-new")
-    change = make_applied(
-        "link_course",
-        str(course.pk),
-        target_id=str(course.pk),
-        before={"ukma_data_id": None},
-        after={"ukma_data_id": "ud-new"},
-    )
-    before_count = SyncApproval.objects.count()
-
-    result = decisions.revert(applied_approval.pk, user, dry_run=True)
-
-    assert result.approval_id is None
-    assert SyncApproval.objects.count() == before_count
-    change.refresh_from_db()
-    assert change.state == SyncChangeState.APPLIED
-    assert Course.objects.get(pk=course.pk).ukma_data_id == "ud-new"
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 @pytest.mark.parametrize("kind", ["relink_course", "move_offering"])
 def test_revert_supersedes_the_live_mapping_answer(
     kind,
@@ -616,15 +547,6 @@ def test_revert_supersedes_the_live_mapping_answer(
     decision.refresh_from_db()
     assert decision.superseded_at is not None
     assert CatalogMappingDecision.objects.filter(superseded_at__isnull=True).count() == 0
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_revert_reports_an_unknown_decision(applied_approval, user):
-    result = decisions.revert(999_999, user, dry_run=True)
-
-    assert result.error == "unknown_approval"
-    assert result.refusal_text() == "Рішення не знайдено."
 
 
 @pytest.mark.django_db

@@ -1,6 +1,6 @@
 # Testing Strategy: ІНП planner
 
-The planner-specific addition to [testing-strategy.md](testing-strategy.md). Conventions are not repeated: backend in [backend-tests.md](backend-tests.md), Playwright in [e2e-tests.md](e2e-tests.md). Scenarios come from [acceptance_criteria_gherkin.md](../requirements/acceptance_criteria_gherkin.md); tests are derived from them, never from the code under test. Status below is read from test names and bodies, not from a coverage tool; anything not read is `unverified`.
+The planner-specific addition to [testing-strategy.md](testing-strategy.md). Conventions are not repeated. Scenarios come from [acceptance_criteria_gherkin.md](../requirements/acceptance_criteria_gherkin.md); tests are derived from them, never from the code under test. Status below is read from test names and bodies, not from a coverage tool; anything not read is `unverified`.
 
 ## 1. Scope
 

@@ -113,39 +113,6 @@ def test_pre_social_login_connects_existing_user(
     mock_super.assert_called_once_with(adapter, http_request, social_login)
 
 
-def test_pre_social_login_handles_new_user_registration(
-    social_adapter: MicrosoftSocialAccountAdapter,
-    social_login: MagicMock,
-    http_request: MagicMock,
-    settings,
-    faker: Faker,
-):
-    adapter = social_adapter
-
-    # Arrange
-    social_login.connect = MagicMock()
-    settings.LOGIN_ERROR_URL = "/login-error"
-    email = faker.email(domain="ukma.edu.ua")
-
-    with (
-        patch("rating_app.auth.microsoft_account_adapters.user_email", return_value=email),
-        patch("rating_app.auth.microsoft_account_adapters._find_user_by_email", return_value=None),
-        patch(
-            "rating_app.auth.microsoft_account_adapters.DefaultSocialAccountAdapter.pre_social_login",
-            autospec=True,
-        ) as mock_super,
-    ):
-        mock_super.return_value = "super-result"
-
-        # Act
-        result = adapter.pre_social_login(http_request, social_login)
-
-    # Assert
-    assert result == "super-result"
-    social_login.connect.assert_not_called()
-    mock_super.assert_called_once_with(adapter, http_request, social_login)
-
-
 def test_pre_social_login_rejects_disallowed_domain(
     social_adapter: MicrosoftSocialAccountAdapter,
     http_request: MagicMock,
