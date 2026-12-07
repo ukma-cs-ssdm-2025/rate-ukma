@@ -11,15 +11,15 @@ One file per speaker, so five people edit without merge conflicts:
 
 | File | Part | Who (proposed, confirm at the rehearsal) | Budget |
 |---|---|---|---|
-| `parts/01-intro.md` | Problem, who it is for, MVP and what comes next | Андрій? (most likely Andrii Valenia) | 1:47 |
-| `parts/02-demo.md` | Live demo, ІНП from search to the database | Kateryna Bratiuk drives, Anastasiia Dvoilenko narrates | 3:55 (3:40 of it in the browser) |
-| `parts/03-data.md` | UKMA Data: daily data, change queue | Andrii Valenia | 0:18 |
-| `parts/03-infra.md` | UKMA Data server and monitoring, diagrams from PR #994 | Anastasiia Aleksieienko | 0:52 |
-| `parts/04-analytics.md` | Who already uses it: reach and coverage | Milana Horalevych | 0:26 |
-| `parts/05-ai.md` | AI: levels of steering, one win, one miss, call to action | open: conclusions and AI reflection | 1:31 |
-| `parts/99-appendix.md` | Backup slides for questions, not timed | whoever owns the topic | |
+| `parts/01-intro.md` | Title, the problem, what the site does | ? (team decides) | 0:53 |
+| `parts/02-reach.md` | Who already uses it: reach and coverage | Milana Horalevych | 0:26 |
+| `parts/03-mvp.md` | MVP of this semester and what comes next | ? (same as the intro) | 0:19 |
+| `parts/04-demo.md` | Live demo, ІНП from search to the database | Kateryna Bratiuk drives, Anastasiia Dvoilenko narrates | 3:55 (3:40 of it in the browser) |
+| `parts/05-data.md` | Parser: daily САЗ data | Andrii Valenia | 0:17 |
+| `parts/05-infra.md` | Parser server and monitoring, diagrams from PR #994 | Anastasiia Aleksieienko | 0:52 |
+| `parts/06-ai.md` | AI: levels of steering, one win, one miss, call to action | ? (team decides) | 1:35 |
 
-Total 8:49 of 10:00 (rehearsal.md has the clock). Speaker notes are the HTML comments under each slide. Text after `[[d]]` is not spoken: sources
+Total 8:17 of 10:00 (rehearsal.md has the clock). Speaker notes are the HTML comments under each slide. Text after `[[d]]` is not spoken: sources
 and answers for questions.
 
 Anastasiia's diagrams stay in `../fall-2026/final-demo/parser-infra-demo/assets/` (PR #994); the parts reference them by path
@@ -44,6 +44,6 @@ terracotta, `slides.paper.html`). Pick one, then delete the other two outputs.
 ## Where the numbers come from
 
 `charts/data.json` lists every figure with its source and time: the read-only `analytics` views on
-production (role `analytics_reader`, a read-only transaction), Grafana Cloud metrics for UKMA Data,
+production (role `analytics_reader`, a read-only transaction), Grafana Cloud metrics for the parser (UKMA Data),
 `git log` and `gh` for the repository, and the public `/api/v1/flags/` endpoint.
 App screenshots are from `./scripts/demo.sh` with its seeded test data and every flag on.
