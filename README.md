@@ -68,7 +68,7 @@ cd rate-ukma
 
 The script asks three questions: language (Ukrainian or English), mode, and whether to sign in automatically. The modes are:
 
-1. **Demo**: Chromium opens and walks through the main scenario with captions and highlighted clicks. Press «Далі сам» at any moment to stop it and continue yourself.
+1. **Demo**: Chromium opens and walks through the main scenario with captions and highlighted clicks. Press «Взяти керування» (Take control) at any moment to stop it and continue yourself.
 2. **Self**: Chromium opens with a checklist in the corner that ticks itself as you go.
 3. **App only**: just the app at <http://localhost:3100>, use your own browser.
 

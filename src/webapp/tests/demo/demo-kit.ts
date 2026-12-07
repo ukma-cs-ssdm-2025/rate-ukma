@@ -11,7 +11,7 @@ export function t(uk: string, en: string): string {
 /** Speeds the walkthrough up or down: DEMO_SPEED=2 is twice as fast. */
 const SPEED = Number(process.env.DEMO_SPEED ?? "1") || 1;
 
-/** Thrown inside the walkthrough once the person presses «Далі сам». */
+/** Thrown inside the walkthrough once the person presses «Взяти керування». */
 export class DemoPaused extends Error {
 	constructor() {
 		super("The person took over the demo.");
@@ -20,7 +20,7 @@ export class DemoPaused extends Error {
 
 /**
  * A visible arrow pointer and a caption bar, so a recording reads on its own,
- * and a «Далі сам» button that stops the show and hands the browser over.
+ * and a «Взяти керування» button that stops the show and hands the browser over.
  */
 const overlayScript = (takeOverLabel: string | null) => `
 (() => {
@@ -30,7 +30,7 @@ const overlayScript = (takeOverLabel: string | null) => `
 	};
 	// The caption docks at the bottom of the frame and moves to the top whenever
 	// it would cover what the demo is showing (the outlined target or an open
-	// dialog) or the «Далі сам» button.
+	// dialog) or the «Взяти керування» button.
 	const EDGE = 24;
 	const TOP = 72;
 	const overlap = (a, b) =>
@@ -39,6 +39,11 @@ const overlayScript = (takeOverLabel: string | null) => `
 	const placeCaption = () => {
 		const caption = document.getElementById("__demo-caption");
 		if (!caption || caption.style.opacity === "0") return;
+		// In a narrow window the centred caption leaves room for «Взяти керування» on both
+		// sides, so it wraps instead of jumping to the top over the page title.
+		const button = document.getElementById("__demo-takeover");
+		const room = button ? 2 * (button.offsetWidth + 32) : 48;
+		caption.style.maxWidth = "min(820px, calc(100vw - " + room + "px))";
 		const height = caption.offsetHeight;
 		const width = caption.offsetWidth;
 		const left = (window.innerWidth - width) / 2;
@@ -119,7 +124,7 @@ export class Demo {
 		// No button in a recording: nobody can press it there.
 		const takeOver = process.env.DEMO_VIDEO_DIR
 			? null
-			: t("Далі сам", "Take over");
+			: t("Взяти керування", "Take control");
 		await page.context().addInitScript(overlayScript(takeOver));
 		await page.context().addInitScript(() => {
 			try {
