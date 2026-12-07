@@ -1,7 +1,7 @@
 {
  "_sources": {
   "coverage,reach,reviews,authors,return,funnel": "rate-ukma-live Postgres, schema analytics, read as role analytics_reader in a READ ONLY transaction, 2026-12-06 ~02:30 Kyiv",
-  "parser_runs": "Grafana Cloud Prometheus cnpg_parser_runs_total{cluster=parser-live}, 2026-12-06",
+  "parser_runs": "Grafana Cloud Prometheus cnpg_parser_runs_total{cluster=parser-live}, 2026-12-07",
   "repo": "git log origin/main and gh pr/issue list on ukma-cs-ssdm-2025/rate-ukma, 2026-12-06; merged PRs counted by mergedAt month",
   "flags": "GET https://rateukma.com/api/v1/flags/ anonymous, 2026-12-06"
  },
@@ -151,7 +151,7 @@
   "with_review": 7
  },
  "parser_runs": {
-  "succeeded": 96,
+  "succeeded": 104,
   "failed": 0
  },
  "repo_by_month": [

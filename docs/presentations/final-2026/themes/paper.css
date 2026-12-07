@@ -9,6 +9,6 @@
 }
 h1, h2, .hero, .stat .n { font-style: normal; letter-spacing: -0.02em; }
 h2 { border-bottom: 1px solid var(--ink); padding-bottom: 10px; display: inline-block; }
-.fcard, .route div, .lesson { border-radius: 6px; }
+:root { --r-lg: 8px; --r-md: 4px; }
 .fcard img { filter: sepia(0.12) saturate(0.9); }
-.shot { border-radius: 4px; box-shadow: 0 10px 30px rgba(60, 40, 10, 0.15); }
+.shot { box-shadow: 0 10px 30px rgba(60, 40, 10, 0.15); }
