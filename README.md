@@ -74,7 +74,7 @@ The script asks three questions: language (Ukrainian or English), mode, and whet
 
 Flags skip the questions: `./scripts/demo.sh --app-only`, `--auto`, `--self`, `--no-autologin`, `--lang en`, `--auto --record` (saves `demo-video/rate-ukma-demo.mp4`). `./scripts/demo.sh --help` lists them all.
 
-The first run takes a few minutes for dependencies. The script uses its own containers and ports (database 5442, Redis 6390, API 8100, web 3100), so it doesn't touch a running dev stack, and Ctrl+C stops and removes everything. Logs are in `.demo-logs/`.
+The first run takes a few minutes for dependencies. The script uses its own containers and ports (database 5442, Redis 6390, API 8100, web 3100), so it doesn't touch a running dev stack, and Ctrl+C stops and removes everything. Logs are in `.demo-logs/3100/`.
 
 **Demo data.** [`seed_demo`](src/backend/rating_app/management/commands/seed_demo.py) fills a fresh database with the mock catalogue (courses, teachers, several hundred ratings), a student who took 7 courses and rated 4 of them, an admin, and turns on the feature flags. The script runs it for you; it refuses to run outside a local database.
 
