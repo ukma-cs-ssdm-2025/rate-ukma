@@ -1,37 +1,33 @@
 # Rehearsal
 
-Talk limit 10:00 (DistEdu). Spoken notes 4:47 at 125 words a minute (599 words, the demo slide's 0:09 included), plus 3:51 in the browser (3:40 of script, 0:11 to switch), total 8:38, margin 1:22 to 10:00.
-The plan is 37 s under 9:15, so the demo slot can stretch from 4:00 to 4:37 and the talk still ends by 9:15.
+Talk limit 10:00 (DistEdu). Spoken notes 4:58 at 125 words a minute (622 words, the demo slide's 0:04 included), plus 3:51 in the browser (3:40 of script, 0:11 to switch), total 8:49, margin 1:11 to 10:00.
+The plan is 26 s under 9:15, so the demo slot can stretch from 3:55 to 4:21 and the talk still ends by 9:15.
 Recount after every notes edit: words in the HTML comments before `[[d]]` divided by 125 a minute (Andrii runs `notes.py` from his slides skill).
 
 ## Order and clock
 
 | Start | Slide | Who | Time | Key phrase |
 |---|---|---|---|---|
-| 0:00 | 1 Обирай курси | Андрій? | 0:20 | «обирають курси за досвідом тих, хто їх уже пройшов» |
-| 0:20 | 2 3 008 дисциплін | Андрій? | 0:24 | «збирають відповідь по шматочках» |
-| 0:44 | 3 Що робить для студента | Андрій? | 0:21 | «дві позначені картки» |
-| 1:05 | 4 MVP | Андрій? | 0:35 | «одинадцять із них готові», «свідомо відклали» |
-| 1:40 | 5 Живе демо | Kateryna B., Anastasiia D. | 4:00 | handover to the browser; back on slides by 5:40 |
-| 5:40 | 6 UKMA Data | Andrii | 0:18 | «понад сто запусків, жодного збійного» |
-| 5:58 | 7 Свій сервер | Anastasiia A. | 0:17 | «злиття в main саме випускає версію» |
-| 6:15 | 8 Збій не мовчить | Anastasiia A. | 0:15 | «двадцять вісім правил» |
-| 6:30 | 9 Хто вже користується | Milana | 0:25 | «кожен п'ятий», «кожна шоста» |
-| 6:55 | 10 Агент і CLI | ? | 0:30 | «п'ятдесят дев'ять з вісімдесяти трьох» |
-| 7:25 | 11 ШІ: виграш і помилка | ? | 1:02 | «навмисно ламав код», «StatusC33Enum» |
-| 8:27 | 12 Спробуйте самі | ? | 0:11 | «Дякуємо» |
-| 8:38 | end, questions | all | 8:00 | different people answer |
+| 0:00 | 1 Обирай курси | Андрій? | 0:22 | «працює з 2025 року, цього семестру взяли, щоб розширити» |
+| 0:22 | 2 3 008 дисциплін | Андрій? | 0:33 | «qa.ukma.edu.ua … результатів по курсах студенти не бачать» |
+| 0:55 | 3 Що робить для студента | Андрій? | 0:18 | «знайти, порівняти, вирішити, оцінити» |
+| 1:13 | 4 MVP цього семестру | Андрій? | 0:34 | «одинадцять з дванадцяти», «свідомо зосередилися на плані» |
+| 1:47 | 5 Живе демо | Kateryna B., Anastasiia D. | 3:55 | slide 0:04, then the browser; back on slides by 5:42 |
+| 5:42 | 6 UKMA Data | Andrii | 0:18 | «понад сто запусків, жодного збійного» |
+| 6:00 | 7 Парсер: інфраструктура | Anastasiia A. | 0:26 | «злиття в main збирає образ» |
+| 6:26 | 8 Парсер: моніторинг | Anastasiia A. | 0:26 | «двадцять вісім правил» |
+| 6:52 | 9 Хто вже користується | Milana | 0:26 | «кожен п'ятий», «кожна шоста» |
+| 7:18 | 10 Як ми працюємо з ШІ | ? | 0:28 | «наскільки людина керує» |
+| 7:46 | 11 ШІ: виграш і помилка | ? | 0:45 | «навмисно псував код», «помітила людина» |
+| 8:31 | 12 rateukma.com | ? | 0:18 | «оцініть курси… Дякуємо» |
+| 8:49 | end, questions | all | 8:00 | different people answer |
 
-Per part: intro 1:40 (criterion 1), demo 4:00 (criterion 2), UKMA Data and infrastructure 0:50, analytics 0:25, AI and close 1:43 (criterion 3).
+Per part: intro 1:47 (criterion 1), demo 3:55 (criterion 2), UKMA Data and parser 1:10, analytics 0:26, AI and close 1:31 (criterion 3).
 
-Moved out of the talk on 07.12: «Масштаб» (PRs, tests, releases), «Оцінки по місяцях» and «Покриття 535» are appendix slides; «Живе з 2025» and «Де нас знають» became one slide, «Хто вже користується»; Anastasiia A.'s «Свій сервер» came back from the appendix.
+Changed on 08.12 (round 2): the title slide has only the name, one line and the screenshot; qa.ukma.edu.ua is answered on slide 2; the cards show only what is on for everyone; MVP is one number and three lines, with future plans as «Далі»; the demo slide has no caption, and «Перевірити» is highlighted with «Спланувати»; Anastasiia A.'s slides have her own titles and notes; the AI number «59 з 83» became three levels of steering; the AI examples are in plain words; the last slide asks students to rate their courses.
 
-Fallback: if the demo is not back on slides by 6:05, Anastasiia A. skips slide 7 (server) with one sentence and goes to alerts; past 6:20 Milana says only the first two numbers.
+Fallback: if the demo is not back on slides by 6:05, Anastasiia A. says only the first sentence on slide 7; past 6:20 Milana says only the first two numbers.
 If the live site fails: switch to the local stack (`./scripts/demo.sh --app-only`), and play `demo-video/rate-ukma-demo.mp4` (1:39, captions) only while it comes up. The course scores slides or static pictures 0 of 6, and a video is not a live demo either.
-
-Each slide's notes open with a line «_ Говорить … · на екрані …»: who speaks and what is on screen. It is not counted as speech (the word count skips notes that start with «_»).
-
-Draft slides for Milana are at the end of the appendix («Від візиту до відгуку»), with fresh numbers from the Grafana dashboard Product metrics (07.12) and a suggested text in its notes.
 
 ## Five numbers to know without the slide
 

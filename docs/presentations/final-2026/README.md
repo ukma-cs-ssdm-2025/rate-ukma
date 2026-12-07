@@ -11,15 +11,15 @@ One file per speaker, so five people edit without merge conflicts:
 
 | File | Part | Who (proposed, confirm at the rehearsal) | Budget |
 |---|---|---|---|
-| `parts/01-intro.md` | Problem, who it is for, MVP in and out | Андрій? (most likely Andrii Valenia) | 1:40 |
-| `parts/02-demo.md` | Live demo, ІНП from search to the database | Kateryna Bratiuk drives, Anastasiia Dvoilenko narrates | 4:00 (3:40 of it in the browser) |
+| `parts/01-intro.md` | Problem, who it is for, MVP and what comes next | Андрій? (most likely Andrii Valenia) | 1:47 |
+| `parts/02-demo.md` | Live demo, ІНП from search to the database | Kateryna Bratiuk drives, Anastasiia Dvoilenko narrates | 3:55 (3:40 of it in the browser) |
 | `parts/03-data.md` | UKMA Data: daily data, change queue | Andrii Valenia | 0:18 |
-| `parts/03-infra.md` | UKMA Data server and monitoring, diagrams from PR #994 | Anastasiia Aleksieienko | 0:32 |
-| `parts/04-analytics.md` | Who already uses it: reach and coverage | Milana Horalevych | 0:25 |
-| `parts/05-ai.md` | AI: one win, one miss, close | open: conclusions and AI reflection | 1:43 |
+| `parts/03-infra.md` | UKMA Data server and monitoring, diagrams from PR #994 | Anastasiia Aleksieienko | 0:52 |
+| `parts/04-analytics.md` | Who already uses it: reach and coverage | Milana Horalevych | 0:26 |
+| `parts/05-ai.md` | AI: levels of steering, one win, one miss, call to action | open: conclusions and AI reflection | 1:31 |
 | `parts/99-appendix.md` | Backup slides for questions, not timed | whoever owns the topic | |
 
-Total 8:38 of 10:00 (rehearsal.md has the clock). Speaker notes are the HTML comments under each slide. Text after `[[d]]` is not spoken: sources
+Total 8:49 of 10:00 (rehearsal.md has the clock). Speaker notes are the HTML comments under each slide. Text after `[[d]]` is not spoken: sources
 and answers for questions.
 
 Anastasiia's diagrams stay in `../fall-2026/final-demo/parser-infra-demo/assets/` (PR #994); the parts reference them by path
