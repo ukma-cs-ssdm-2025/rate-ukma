@@ -26,7 +26,7 @@ def test_provide_raises_if_file_not_exists(file_reader: CoursesJSONLFileReader, 
     fake_file = tmp_path / "inexistent.jsonl"
 
     # Act & Assert
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(FileNotFoundError, match="File not found"):
         list(file_reader.provide(fake_file))
 
 

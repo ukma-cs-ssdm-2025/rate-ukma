@@ -1,6 +1,8 @@
+from django.urls import reverse
+
 import pytest
 
-FLAGS_URL = "/api/v1/flags/"
+FLAGS_URL = reverse("flags-list")
 
 
 @pytest.mark.django_db

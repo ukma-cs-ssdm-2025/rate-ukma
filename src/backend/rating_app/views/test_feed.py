@@ -16,7 +16,7 @@ def _at(**offset):
 
 
 def test_requires_authentication(api_client, feed_url):
-    assert api_client.get(feed_url).status_code in (401, 403)
+    assert api_client.get(feed_url).status_code == 403
 
 
 @pytest.mark.django_db

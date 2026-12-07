@@ -1,1 +1,27 @@
-export const LINT_ALLOWLIST: Record<string, string[]> = {};
+export const LINT_ALLOWLIST = {
+	"rate-ukma-tests/no-mock-own-modules": [
+		"src/components/AuthShell.test.tsx",
+		"src/features/connection-error/components/ConnectionErrorPage.test.tsx",
+		"src/features/course-offerings/components/CourseAbout.test.tsx",
+		"src/features/courses/components/CourseFiltersPanel.test.tsx",
+		"src/features/courses/components/CoursesPage.test.tsx",
+		"src/features/feed/components/FeedPage.test.tsx",
+		"src/features/feed/components/FeedStrip.test.tsx",
+		"src/features/feed/feedFlagGating.test.tsx",
+		"src/features/instructors/components/InstructorFilterSelect.test.tsx",
+		"src/features/notifications/components/NotificationBell.test.tsx",
+		"src/features/personal-plan/components/AddToPlanButton.test.tsx",
+		"src/features/ratings/components/MyRatingCard.test.tsx",
+		"src/features/ratings/components/MyRatingsSemesterSection.test.tsx",
+		"src/features/ratings/components/RatingComments.test.tsx",
+		"src/features/ratings/components/RatingModal.test.tsx",
+		"src/features/ratings/components/RatingSuggestionPrompt.test.tsx",
+		"src/features/ratings/components/RatingVotes.test.tsx",
+		"src/lib/api/apiClient.test.ts",
+		"src/lib/events/PageViewEvents.test.tsx",
+		"src/lib/events/sendProductEvent.test.ts",
+		"src/lib/feature-flags/FeatureFlagsContext.test.tsx",
+		"src/routes/-courses.$courseId.test.tsx",
+		"src/routes/-data.test.tsx",
+	],
+} satisfies Record<string, string[]>;
