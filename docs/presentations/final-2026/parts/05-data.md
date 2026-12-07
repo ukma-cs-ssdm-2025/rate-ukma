@@ -11,7 +11,7 @@
 </div>
 
 <div class="flowstat">
-<div class="stat"><div class="big">104</div><p>запуски поспіль</p></div>
+<div class="stat runs"><div class="big">104</div><div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p>щоденні запуски поспіль</p></div>
 <div class="stat"><div class="big">0</div><p>збоїв</p></div>
 <div class="stat was"><div class="big">2–3 год</div><p>раніше: ручна робота на кожне оновлення</p></div>
 </div>

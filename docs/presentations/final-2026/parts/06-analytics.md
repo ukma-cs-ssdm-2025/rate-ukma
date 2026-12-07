@@ -11,16 +11,18 @@
 <li><b>Звіти в нашій базі</b><span>лише цифри, без імен; Grafana може тільки читати</span></li>
 <li><b>Дашборд у Grafana Cloud</b><span>один для всієї команди</span></li>
 </ol>
-<div class="an-key"><div class="n">130<i>→</i>18<i>→</i>11</div><p>сесій, дійшли до форми оцінки, залишили оцінку</p></div>
+<figure class="an-proof"><img src="assets/real/grafana-funnel.png" alt="Та сама воронка в Grafana: 130, 18, 11"><figcaption>та сама воронка в Grafana, 3–8 грудня</figcaption></figure>
 </div>
-<div class="an-shots">
-<img src="assets/real/grafana-stats.png" alt="Grafana: покриття 537 з 3 008 курсів, 17,8%; автори 16,5%; написали знову 25,1%; оцінки з текстом 47,5%; медіанна довжина 153 знаки">
-<img src="assets/real/grafana-funnel.png" alt="Grafana, від візиту до оцінки: 130 сесій, 18 дійшли до форми оцінки, 11 залишили оцінку">
+<div class="fun">
+<div class="f"><b>130</b><span class="bar" style="--w:100%"></span><p>сесій на сайті</p></div>
+<p class="drop">−112 сесій не дійшли до форми</p>
+<div class="f"><b>18</b><span class="bar" style="--w:13.9%"></span><p>дійшли до форми оцінки</p></div>
+<div class="f hit"><b>11</b><span class="bar" style="--w:8.5%"></span><p>залишили оцінку</p></div>
 </div>
 </div>
 
 <!--
-_ Говорить Мілана · на екрані три кроки аналітики і дві панелі її дашборда в Grafana: покриття й воронка 130 → 18 → 11
+_ Говорить Мілана · на екрані три кроки аналітики і велика воронка 130 → 18 → 11, під кроками та сама воронка в Grafana
 -->
 
 <!--
