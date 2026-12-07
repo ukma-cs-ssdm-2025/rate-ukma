@@ -40,9 +40,11 @@ const overlayScript = (takeOverLabel: string | null) => `
 		const caption = document.getElementById("__demo-caption");
 		if (!caption || caption.style.opacity === "0") return;
 		// In a narrow window the centred caption leaves room for «Взяти керування» on both
-		// sides, so it wraps instead of jumping to the top over the page title.
+		// sides, so it wraps instead of jumping to the top over the page title, unless
+		// that would squeeze the text below 320 px.
 		const button = document.getElementById("__demo-takeover");
-		const room = button ? 2 * (button.offsetWidth + 32) : 48;
+		const reserve = button ? 2 * (button.offsetWidth + 32) : 48;
+		const room = window.innerWidth - reserve >= 320 ? reserve : 48;
 		caption.style.maxWidth = "min(820px, calc(100vw - " + room + "px))";
 		const height = caption.offsetHeight;
 		const width = caption.offsetWidth;
@@ -59,7 +61,8 @@ const overlayScript = (takeOverLabel: string | null) => `
 			if (rect.width && rect.height) busy.push(rect);
 		}
 		const cost = (zone) => busy.reduce((sum, rect) => sum + overlap(zone, rect), 0);
-		const top = cost(atBottom) > 0 && cost(atTop) < cost(atBottom);
+		const fitsTop = atTop.bottom <= window.innerHeight;
+		const top = fitsTop && cost(atBottom) > 0 && cost(atTop) < cost(atBottom);
 		caption.style.top = top ? TOP + "px" : "auto";
 		caption.style.bottom = top ? "auto" : EDGE + "px";
 	};
