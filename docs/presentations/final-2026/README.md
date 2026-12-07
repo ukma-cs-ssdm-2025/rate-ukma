@@ -13,13 +13,17 @@ One file per speaker, so five people edit without merge conflicts:
 |---|---|---|---|
 | `parts/01-intro.md` | What Rate UKMA is, MVP scope, traction | open: the teammate who offered the intro | 1:47 |
 | `parts/02-demo.md` | Live demo, ІНП as the main stop | Kateryna Bratiuk drives, Anastasiia Dvoilenko narrates | 4:26 (4:15 of it in the browser) |
-| `parts/03-data.md` | UKMA Data, alerts | Andrii Valenia, Anastasiia Aleksieienko | 0:29 |
+| `parts/03-data.md` | UKMA Data: daily data, change queue | Andrii Valenia | 0:24 |
+| `parts/03-infra.md` | UKMA Data monitoring, diagram from PR #994 | Anastasiia Aleksieienko | 0:22 |
 | `parts/04-analytics.md` | What the data shows | Milana Horalevych | 0:21 |
 | `parts/05-ai.md` | Scale, AI wins and misses, close | open: conclusions and AI reflection | 2:27 |
 | `parts/99-appendix.md` | Backup slides for questions, not timed | whoever owns the topic | |
 
-Total 9:28 of 10:00. Speaker notes are the HTML comments under each slide. Text after `[[d]]` is not spoken: sources
+Total 9:45 of 10:00. Speaker notes are the HTML comments under each slide. Text after `[[d]]` is not spoken: sources
 and answers for questions.
+
+Anastasiia's diagrams stay in `../fall-2026/final-demo/parser-infra-demo/assets/` (PR #994); the parts reference them by path
+and frame them in a white `.figpanel` so they read on every look. Her infrastructure slide is in the appendix.
 
 ## Build
 

@@ -97,3 +97,15 @@
 <!--
 [[d]] Джерела: AGENTS.md у корені, docs/architecture/decisions/INDEX.md, docs/presentations/deployment-infra/slides.pdf для деталей деплою.
 -->
+
+---
+
+<!-- _class: appendix -->
+
+## UKMA Data: свій сервер, своя база, свій реліз
+
+<div class="figpanel"><img src="../fall-2026/final-demo/parser-infra-demo/assets/dg-parser-infra.svg" alt="Сервер Hetzner з k3s: parser-api, parser-worker, parser-db з реплікою, Traefik, Alloy"></div>
+
+<!--
+[[d]] Слайд Анастасії Алексєєнко з PR #994, для питань «де це живе». Злиття в main саме випускає версію парсера і деплоїть її на live. Репліка бази живе на тому самому сервері cx23: вона рятує від падіння процесу бази, а не від втрати сервера; від втрати сервера рятує нічний бекап в Object Storage на 7 днів.
+-->

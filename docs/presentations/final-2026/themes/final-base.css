@@ -186,3 +186,7 @@ section.lead { padding-right: 600px; }
 section.lead { padding-right: 80px; }
 section.lead > :not(.leadshot) { position: relative; z-index: 1; max-width: 540px; }
 section.lead .leadshot { right: -230px; z-index: 0; }
+
+/* A teammate's light SVG diagram, framed as a white card so it reads the same on every look. */
+.figpanel { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 14px 18px; margin-top: 8px; }
+.figpanel img { display: block; width: 100%; }
