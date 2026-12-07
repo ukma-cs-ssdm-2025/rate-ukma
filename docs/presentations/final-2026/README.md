@@ -11,15 +11,16 @@ One file per speaker, so five people edit without merge conflicts:
 
 | File | Part | Who (proposed, confirm at the rehearsal) | Budget |
 |---|---|---|---|
-| `parts/01-intro.md` | Title, the problem, what the site does | ? (team decides) | 0:53 |
-| `parts/02-reach.md` | Who already uses it: reach and coverage | Milana Horalevych | 0:26 |
-| `parts/03-mvp.md` | MVP of this semester and what comes next | ? (same as the intro) | 0:19 |
-| `parts/04-demo.md` | Live demo, ІНП from search to the database | Kateryna Bratiuk drives, Anastasiia Dvoilenko narrates | 3:55 (3:40 of it in the browser) |
-| `parts/05-data.md` | Parser: daily САЗ data | Andrii Valenia | 0:17 |
-| `parts/05-infra.md` | Parser server and monitoring, diagrams from PR #994 | Anastasiia Aleksieienko | 0:52 |
-| `parts/06-ai.md` | AI: levels of steering, one win, one miss, call to action | ? (team decides) | 1:35 |
+| `parts/01-intro.md` | Title, the problem, what the site does | ? (team decides) | 0:51 |
+| `parts/02-reach.md` | Who already uses it: reach and coverage | Milana Horalevych | 0:27 |
+| `parts/03-mvp.md` | MVP of this semester and what comes next | ? (same as the intro) | 0:20 |
+| `parts/04-demo.md` | Live demo, ІНП from search to the database | Kateryna Bratiuk drives, Anastasiia Dvoilenko narrates | 4:00 (3:40 of it in the browser) |
+| `parts/05-data.md` | Parser: daily data from САЗ and smart.ukma | Andrii Valenia | 0:19 |
+| `parts/05-infra.md` | Parser server and monitoring, diagrams from PR #994 | Anastasiia Aleksieienko | 0:53 |
+| `parts/06-analytics.md` | Product analytics: events, views, Grafana Cloud, first funnel | Milana Horalevych | 0:29 |
+| `parts/07-ai.md` | AI: levels of steering, one win, one miss, call to action | ? (team decides) | 1:20 |
 
-Total 8:17 of 10:00 (rehearsal.md has the clock). Speaker notes are the HTML comments under each slide. Text after `[[d]]` is not spoken: sources
+Total 8:39 of 10:00, team cap 9:15 (rehearsal.md has the clock). Speaker notes are the HTML comments under each slide. Text after `[[d]]` is not spoken: sources
 and answers for questions.
 
 Anastasiia's diagrams stay in `../fall-2026/final-demo/parser-infra-demo/assets/` (PR #994); the parts reference them by path
