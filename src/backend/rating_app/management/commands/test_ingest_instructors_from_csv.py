@@ -325,7 +325,7 @@ def test_undecodable_csv_raises_command_error(tmp_path):
     # Invalid as utf-8 and odd-length for utf-16 → neither encoding decodes.
     csv_path.write_bytes(b"\x80\x81\x82")
 
-    with pytest.raises(CommandError):
+    with pytest.raises(CommandError, match="Unable to decode CSV"):
         call_command("ingest_instructors_from_csv", str(csv_path), stdout=io.StringIO())
 
 
@@ -385,5 +385,5 @@ def test_missing_required_column_raises(tmp_path):
     path = tmp_path / "users.csv"
     path.write_text("displayName,userPrincipalName\nFoo,foo@ukma.edu.ua\n", encoding="utf-8")
 
-    with pytest.raises(CommandError):
+    with pytest.raises(CommandError, match="missing required columns: userType"):
         call_command("ingest_instructors_from_csv", str(path), stdout=io.StringIO())

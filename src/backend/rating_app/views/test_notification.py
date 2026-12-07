@@ -77,7 +77,7 @@ def _make_client(user):
 def test_notifications_unauthenticated(api_client):
     response = api_client.get(NOTIFICATIONS_URL)
 
-    assert response.status_code in (401, 403)
+    assert response.status_code == 403
 
 
 @pytest.mark.django_db

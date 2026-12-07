@@ -61,6 +61,10 @@ jobs:
         working-directory: ${{ env.BACKEND_DIR }}
         run: uv run ruff format --check .
 
+      - name: Check test conventions
+        working-directory: ${{ env.BACKEND_DIR }}
+        run: uv run python scripts/check_test_conventions.py
+
       - name: Check generated UKMA Data models are current
         working-directory: ${{ env.BACKEND_DIR }}
         run: |
