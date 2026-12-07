@@ -29,11 +29,15 @@ Moved out of the talk on 07.12: «Масштаб» (PRs, tests, releases), «О�
 Fallback: if the demo is not back on slides by 6:05, Anastasiia A. skips slide 7 (server) with one sentence and goes to alerts; past 6:20 Milana says only the first two numbers.
 If the live site fails: switch to the local stack (`./scripts/demo.sh --app-only`), and play `demo-video/rate-ukma-demo.mp4` (1:39, captions) only while it comes up. The course scores slides or static pictures 0 of 6, and a video is not a live demo either.
 
+Each slide's notes open with a line «_ Говорить … · на екрані …»: who speaks and what is on screen. It is not counted as speech (the word count skips notes that start with «_»).
+
+Draft slides for Milana are at the end of the appendix («Від візиту до відгуку»), with fresh numbers from the Grafana dashboard Product metrics (07.12) and a suggested text in its notes.
+
 ## Five numbers to know without the slide
 
-1. 1 332 students with an account, about one in five (roster 6 177 is an estimate).
-2. 1 988 ratings, 940 with text.
-3. 535 of 3 008 courses this year have a review, 18%.
+1. 1 334 students with an account, about one in five (roster 6 177 is an estimate).
+2. 1 997 ratings, 949 with text.
+3. 537 of 3 008 courses this year have a review, 18%.
 4. 553 merged PRs, about 2 360 tests, 408 releases.
 5. 104 parser runs, 0 failed (07.12; recheck before the defense).
 

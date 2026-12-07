@@ -72,11 +72,13 @@ a { color: var(--primary); }
 
 /* feature cards, the launch-event grid */
 .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-.fcard { background: var(--tile); border-radius: var(--r-lg); box-shadow: var(--tile-shadow); padding: 10px 10px 0; overflow: hidden; display: flex; flex-direction: column; }
-.fcard img { width: 100%; height: 150px; object-fit: cover; object-position: top left; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--card); display: block; }
-.fcard .t { padding: 12px 10px 14px; }
-.fcard h3 { font-size: 23px; margin: 0; }
-.fcard p { font-size: 17px; color: var(--muted); margin: 3px 0 0; line-height: 1.3; }
+/* Each card is a small app window: a screen with a title bar, the label under it, no container. */
+.fcard { display: flex; flex-direction: column; }
+.screen { border-radius: var(--r-md); overflow: hidden; background: var(--card); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(15, 17, 21, 0.05), 0 12px 32px rgba(15, 17, 21, 0.08); }
+.screen::before { content: ""; display: block; height: 20px; border-bottom: 1px solid var(--line); background: radial-gradient(circle at 14px 10px, var(--dot) 4px, transparent 4.5px), radial-gradient(circle at 28px 10px, var(--dot) 4px, transparent 4.5px), radial-gradient(circle at 42px 10px, var(--dot) 4px, transparent 4.5px), var(--bg2); }
+.screen img { width: 100%; height: 152px; object-fit: cover; object-position: top left; display: block; }
+.fcard h3 { font-size: 23px; margin: 14px 0 0; }
+.fcard p { font-size: 17px; color: var(--muted); margin: 2px 0 0; line-height: 1.3; }
 .fcard.flag h3::after { content: "за прапорцем"; font-size: 13px; font-weight: 600; color: var(--accent2); border: 1px solid var(--accent2); border-radius: 999px; padding: 1px 9px; margin-left: 10px; vertical-align: 4px; letter-spacing: 0; }
 
 /* scope */
@@ -151,6 +153,27 @@ a { color: var(--primary); }
 .shots3 figure, .shots2 figure { margin: 0; }
 .shots3 figcaption, .shots2 figcaption { font-size: 15px; color: var(--muted); margin-top: 6px; }
 
+/* AI slide: two plain columns split by a hairline, spec-sheet rows */
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-top: 18px; }
+.duo > div { padding: 4px 44px 0 0; }
+.duo > div + div { padding: 4px 0 0 44px; border-left: 1px solid var(--line); }
+.duo .tag { font-size: 18px; font-weight: 650; margin: 0 0 8px; }
+.duo .tag::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 10px; vertical-align: 1px; }
+.duo .win .tag { color: var(--primary); }
+.duo .win .tag::before { background: var(--primary); }
+.duo .miss .tag { color: var(--accent2); }
+.duo .miss .tag::before { background: var(--accent2); }
+.duo h3 { font-size: 30px; line-height: 1.18; margin: 0 0 22px; min-height: 2.36em; }
+.duo dl { margin: 0; }
+.duo dt { font-size: 15px; color: var(--muted); font-style: normal; margin: 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.duo dd { margin: 2px 0 14px; padding: 0; font-size: 21px; line-height: 1.3; }
+
+/* agent slide: one number, one short terminal */
+.agent { grid-template-columns: 1fr 1.15fr; align-items: center; margin-top: 30px; }
+.agent .hero { font-size: 128px; }
+.agent .hero-sub { font-size: 26px; max-width: 420px; }
+.agent .term { font-size: 19px; padding: 20px 26px 24px; }
+
 /* two-column lessons */
 .lesson { background: var(--tile); border-radius: var(--r-lg); box-shadow: var(--tile-shadow); padding: 26px 30px 28px; margin-bottom: 14px; }
 .lesson h3 { font-size: 26px; line-height: 1.2; margin-bottom: 14px; }
@@ -189,19 +212,13 @@ td { padding: 8px 16px 8px 0; border-bottom: 1px solid var(--line) !important; v
 
 /* fixes after the first render */
 .ch.grid { width: auto; max-width: 100%; height: 300px; margin: 10px 0 0; }
-.fcard img { height: 196px; object-position: top left; }
-.cards { gap: 16px; }
+.cards { gap: 26px 28px; }
 .cards .fcard p { font-size: 16px; }
-section.lead { padding-right: 640px; }
-section.lead h1 { font-size: 82px; }
-.leadshot { position: absolute; right: -180px; top: 120px; width: 860px; border-radius: var(--r-md); border: 1px solid var(--shot-border); box-shadow: 0 40px 90px rgba(0, 0, 0, 0.22); transform: perspective(1600px) rotateY(-14deg) rotateX(4deg); }
+section.lead h1 { font-size: 92px; margin: 4px 0 26px; }
+section.lead .wordmark { margin-bottom: 44px; }
 .ch-lab { font-size: 17px; }
 .ch.grid { height: 320px; margin: 10px auto 0; }
-.fcard img { height: 168px; }
-section.lead { padding-right: 600px; }
-section.lead { padding-right: 80px; }
-section.lead > :not(.leadshot) { position: relative; z-index: 1; max-width: 540px; }
-section.lead .leadshot { right: -230px; z-index: 0; }
+section.lead { padding-left: 110px; }
 
 /* A teammate's light SVG diagram, framed as a white card so it reads the same on every look. */
 .figpanel { background: #fff; border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 18px; margin-top: 8px; }
@@ -209,3 +226,11 @@ section.lead .leadshot { right: -230px; z-index: 0; }
 
 /* «Хто вже користується»: three numbers over the faculty bars on one slide. */
 .reach .ch { width: 100%; height: 330px; margin-top: 22px; }
+
+/* funnel draft: one bar per step, the label left, the count right */
+.funnel { display: grid; gap: 14px; margin-top: 26px; }
+.funnel div { display: grid; grid-template-columns: 300px 1fr 80px; align-items: center; gap: 18px; }
+.funnel span { font-size: 22px; text-align: right; }
+.funnel i { display: block; height: 34px; border-radius: 6px; background: var(--primary); min-width: 6px; }
+.funnel div + div i { opacity: 0.55; }
+.funnel b { font-size: 26px; font-weight: 700; }

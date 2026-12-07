@@ -1,6 +1,6 @@
 {
  "_sources": {
-  "coverage,reach,reviews,authors,return,funnel": "rate-ukma-live Postgres, schema analytics, read as role analytics_reader in a READ ONLY transaction, 2026-12-06 ~02:30 Kyiv",
+  "coverage,reach,reviews,authors,return,funnel": "rate-ukma-live Postgres, schema analytics, through Grafana's read-only analytics datasource (dashboard Product metrics), 2026-12-07 ~00:00 Kyiv; reviews_by_month and habit are from 2026-12-06",
   "parser_runs": "Grafana Cloud Prometheus cnpg_parser_runs_total{cluster=parser-live}, 2026-12-07",
   "repo": "git log origin/main and gh pr/issue list on ukma-cs-ssdm-2025/rate-ukma, 2026-12-06; merged PRs counted by mergedAt month",
   "flags": "GET https://rateukma.com/api/v1/flags/ anonymous, 2026-12-06"
@@ -8,19 +8,19 @@
  "coverage": {
   "academic_year": 2026,
   "courses_available": 3008,
-  "courses_covered": 535,
-  "share": 0.1779
+  "courses_covered": 537,
+  "share": 0.1785
  },
  "reach_all": {
   "students": 6177,
-  "accounts": 1332,
-  "share": 0.2156
+  "accounts": 1334,
+  "share": 0.216
  },
  "reach_by_faculty": [
   {
    "short": "Інформатики",
    "students": 884,
-   "accounts": 485
+   "accounts": 487
   },
   {
    "short": "Економічних наук",
@@ -127,28 +127,28 @@
   ]
  ],
  "substance": {
-  "reviews": 1988,
-  "with_text": 940,
+  "reviews": 1997,
+  "with_text": 949,
   "median_text_length": 153
  },
  "authors": {
-  "can_rate": 1463,
-  "authors": 241
+  "can_rate": 1465,
+  "authors": 242
  },
  "habit": {
   "authors": 187,
   "wrote_again": 47
  },
  "active_30d": {
-  "active": 228,
-  "returning": 182,
-  "new": 46,
-  "registered": 1497
+  "active": 226,
+  "returning": 179,
+  "new": 47,
+  "registered": 1499
  },
  "funnel_since_2026_12_03": {
-  "sessions": 90,
-  "with_form": 12,
-  "with_review": 7
+  "sessions": 128,
+  "with_form": 18,
+  "with_review": 11
  },
  "parser_runs": {
   "succeeded": 104,
@@ -269,5 +269,23 @@
   "fe_course_instructors": false,
   "fe_personal_plan": false
  },
- "reach_note": "reach_all.accounts counts accounts of students enrolled in the current academic year; authors.can_rate counts every account with any enrollment whose rating window opened, graduates included"
+ "reach_note": "reach_all.accounts counts accounts of students enrolled in the current academic year; authors.can_rate counts every account with any enrollment whose rating window opened, graduates included",
+ "anonymous": {
+  "anonymous_reviews": 1256,
+  "reviews": 1997
+ },
+ "reached_review": {
+  "users_with_page_view": 59,
+  "opened_course_with_review": 56
+ },
+ "reach_by_degree_2026_12_07": {
+  "bachelor": {
+   "students": 5122,
+   "accounts": 1240
+  },
+  "master": {
+   "students": 1055,
+   "accounts": 94
+  }
+ }
 }

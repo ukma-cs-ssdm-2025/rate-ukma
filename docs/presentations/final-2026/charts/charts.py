@@ -81,7 +81,7 @@ def reach_by_faculty() -> str:
 
 def prs_cumulative() -> str:
     rows = DATA["repo_by_month"]
-    w, h, left, bottom, top, right = 1000, 300, 20, 40, 40, 30
+    w, h, left, bottom, top, right = 1000, 300, 20, 40, 52, 30
     total = sum(r["prs"] for r in rows)
     n = len(rows)
     xs = [left + i * (w - left - right) / (n - 1) for i in range(n)]
@@ -103,7 +103,8 @@ def prs_cumulative() -> str:
     for i, r in enumerate(rows):
         if r["month"][5:] in ("09", "01", "05"):
             labels.append(f'<text class="ch-lab" x="{xs[i]:.1f}" y="{h - 14}" text-anchor="middle">{r["month"][5:]}.{r["month"][2:4]}</text>')
-    end = f'<circle class="ch-end" cx="{xs[-1]:.1f}" cy="{ys[-1]:.1f}" r="7"/><text class="ch-val big" x="{xs[-1] - 18:.1f}" y="{ys[-1] + 24:.1f}" text-anchor="end">{total} PR</text>'
+    # the label sits above-left of the end dot: the line comes in from below, so nothing crosses it
+    end = f'<circle class="ch-end" cx="{xs[-1]:.1f}" cy="{ys[-1]:.1f}" r="7"/><text class="ch-val big" x="{xs[-1] - 16:.1f}" y="{ys[-1] - 16:.1f}" text-anchor="end">{total} PR</text>'
     return (
         f'<svg class="ch" viewBox="0 0 {w} {h}" role="img" aria-label="Змерджені PR наростаючим підсумком">'
         + "".join(bands)
@@ -117,7 +118,7 @@ def prs_cumulative() -> str:
 
 if __name__ == "__main__":
     write("courses-dark", course_grid(0, "3 008 дисциплін цього навчального року"))
-    write("courses-lit", course_grid(DATA["coverage"]["courses_covered"], "535 з 3 008 дисциплін мають відгук"))
+    write("courses-lit", course_grid(DATA["coverage"]["courses_covered"], f'{DATA["coverage"]["courses_covered"]} з 3 008 дисциплін мають відгук'))
     write("reviews-by-month", reviews_by_month())
     write("reach-by-faculty", reach_by_faculty())
     write("prs-cumulative", prs_cumulative())
