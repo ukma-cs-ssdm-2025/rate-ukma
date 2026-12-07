@@ -35,6 +35,7 @@ STUDENT_USERNAME = "student"
 STUDENT_PASSWORD = "student"
 ADMIN_USERNAME = "admin"
 ADMIN_PASSWORD = "admin"
+MOCK_SEED = 991
 DEMO_FLAGS = ("fe_feed", "fe_rate_flow", "fe_course_instructors", "fe_personal_plan")
 
 # Informatics courses the demo student took; the last ones are left to rate.
@@ -58,7 +59,8 @@ class Command(BaseCommand):
             raise CommandError("seed_demo is for local databases only.")
 
         if not Course.objects.exists():
-            call_command("generate_mock_data")
+            # A fixed seed: the video and a live demo show the same numbers every run.
+            call_command("generate_mock_data", seed=MOCK_SEED)
 
         past = CourseOffering.objects.exclude(semester__year__gte=2027)
         missing = [t for t, *_ in TAKEN if not past.filter(course__title=t).exists()]
@@ -140,7 +142,7 @@ class Command(BaseCommand):
             offering = (
                 CourseOffering.objects.filter(course__title=title)
                 .exclude(semester__year__gte=2027)
-                .order_by("-semester__year", "-semester__term")
+                .order_by("-semester__year", "-semester__term", "code")
                 .first()
             )
             if offering is None:

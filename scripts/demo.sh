@@ -98,9 +98,12 @@ REDIS_PORT="${DEMO_REDIS_PORT:-6390}"
 API_PORT="${DEMO_API_PORT:-8100}"
 WEB_PORT="${DEMO_WEB_PORT:-3100}"
 DB_NAME="rateukma_demo"
-DB_CONTAINER="rateukma-demo-db"
-REDIS_CONTAINER="rateukma-demo-redis"
-LOGS="$ROOT/.demo-logs"
+# Named after the web port, so a second demo on other DEMO_*_PORT values leaves the first alone.
+DB_CONTAINER="rateukma-demo-db-$WEB_PORT"
+REDIS_CONTAINER="rateukma-demo-redis-$WEB_PORT"
+# Logs and the built web app live per web port, so a second demo never rebuilds
+# the page the first one serves (the API port is baked into the build).
+LOGS="$ROOT/.demo-logs/$WEB_PORT"
 mkdir -p "$LOGS"
 
 say() { printf '\n\033[1;34m▸ %s\033[0m\n' "$*"; }
@@ -193,8 +196,8 @@ say "3/5 $(msg "Вебзастосунок" "Web app")"
 cd "$WEBAPP"
 pnpm install --frozen-lockfile --silent >"$LOGS/pnpm.log" 2>&1 || fail "pnpm install: $(msg "помилка, див." "failed, see") $LOGS/pnpm.log"
 VITE_API_BASE_URL="http://localhost:$API_PORT" VITE_ENVIRONMENT="development" \
-	pnpm exec vite build --logLevel error >"$LOGS/build.log" 2>&1 || fail "$(msg "Збірка впала, див." "Build failed, see") $LOGS/build.log"
-pnpm exec vite preview --port "$WEB_PORT" --strictPort --host localhost >"$LOGS/web.log" 2>&1 &
+	pnpm exec vite build --outDir "$LOGS/web" --emptyOutDir --logLevel error >"$LOGS/build.log" 2>&1 || fail "$(msg "Збірка впала, див." "Build failed, see") $LOGS/build.log"
+pnpm exec vite preview --outDir "$LOGS/web" --port "$WEB_PORT" --strictPort --host localhost >"$LOGS/web.log" 2>&1 &
 PIDS+=("$!")
 
 say "4/5 $(msg "Чекаю, поки все підніметься" "Waiting for everything to start")"

@@ -37,6 +37,7 @@ test("Rate UKMA: основний сценарій студента", async ({ p
 			"__demo-caption",
 			"__demo-ring",
 			"__demo-takeover",
+			"__demo-space",
 		]) {
 			document.getElementById(id)?.remove();
 		}

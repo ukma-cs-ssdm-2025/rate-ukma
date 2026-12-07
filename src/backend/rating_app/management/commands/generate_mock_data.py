@@ -23,6 +23,12 @@ class Command(BaseCommand):
             ),
         )
         parser.add_argument(
+            "--seed",
+            type=int,
+            default=None,
+            help="Seed the random generator, so every run creates the same data",
+        )
+        parser.add_argument(
             "--clean-only",
             action="store_true",
             help=(
@@ -81,6 +87,9 @@ class Command(BaseCommand):
             PracticeType,
             SemesterTerm,
         )
+
+        if options["seed"] is not None:
+            random.seed(options["seed"])
 
         if options["clear"] and options["clean_only"]:
             raise CommandError("Cannot use --clear and --clean-only options together.")
@@ -336,7 +345,7 @@ class Command(BaseCommand):
                 first_name=random.choice(ukrainian_student_first),
                 last_name=random.choice(ukrainian_student_last),
                 education_level=random.choice([EducationLevel.BACHELOR, EducationLevel.MASTER]),
-                speciality=random.choice(Speciality.objects.all()),
+                speciality=random.choice(Speciality.objects.order_by("name")),
             )
             students.append(student)
 
@@ -711,9 +720,11 @@ class Command(BaseCommand):
         courses = []
         course_specialities = {}
         for course_data in courses_data:
-            department = Department.objects.filter(
-                faculty=faculties[course_data["faculty"]]
-            ).first()
+            department = (
+                Department.objects.filter(faculty=faculties[course_data["faculty"]])
+                .order_by("name")
+                .first()
+            )
             course = Course.objects.create(
                 title=course_data["title"],
                 description=course_data["description"],
