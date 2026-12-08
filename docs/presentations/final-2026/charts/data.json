@@ -3,7 +3,8 @@
   "coverage,reach,reviews,authors,return,funnel": "rate-ukma-live Postgres, schema analytics, through Grafana's read-only analytics datasource (dashboard Product metrics), 2026-12-07 ~00:00 Kyiv; reviews_by_month and habit are from 2026-12-06",
   "parser_runs": "Grafana Cloud Prometheus cnpg_parser_runs_total{cluster=parser-live}, 2026-12-07",
   "repo": "git log origin/main and gh pr/issue list on ukma-cs-ssdm-2025/rate-ukma, 2026-12-06; merged PRs counted by mergedAt month",
-  "flags": "GET https://rateukma.com/api/v1/flags/ anonymous, 2026-12-06"
+  "flags": "GET https://rateukma.com/api/v1/flags/ anonymous, 2026-12-06",
+  "ratings_this_year": "rate-ukma-live Postgres, read-only transaction on raw tables, 2026-12-08 17:47 Kyiv; students enrolled this academic year as in analytics.student_reach, their ratings from any time"
  },
  "coverage": {
   "academic_year": 2026,
@@ -134,6 +135,12 @@
  "authors": {
   "can_rate": 1465,
   "authors": 242
+ },
+ "ratings_this_year": {
+  "accounts": 1334,
+  "authors": 216,
+  "ratings": 1740,
+  "with_text": 833
  },
  "habit": {
   "authors": 187,
