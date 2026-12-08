@@ -2,7 +2,8 @@ import { posix } from "node:path";
 
 const OWN_MODULE = /^(@\/|\.{1,2}\/)/;
 const RELATIVE = /^\.{1,2}\//;
-const HTTP_EDGE = /^@\/(lib\/api\/(apiClient|generated)(\/|$)|env$)/;
+const HTTP_EDGE =
+	/^@\/(lib\/api\/(apiClient(\.ts)?$|generated(\/|$))|env(\.ts)?$)/;
 const MOCK_CALLS = new Set(["mock", "doMock"]);
 
 const NOT_ALLOWED =

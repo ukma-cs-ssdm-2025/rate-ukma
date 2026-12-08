@@ -1,7 +1,9 @@
 import { screen, waitFor } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getNotificationsUnreadCountRetrieveQueryKey } from "@/lib/api/generated";
 import { testIds } from "@/lib/test-ids";
 import { fakeApi } from "@/test-utils/api";
 import { renderWithProviders } from "@/test-utils/render";
@@ -75,7 +77,11 @@ describe("NotificationBell", () => {
 
 	it("should not show badge when unread count is 0", () => {
 		serve({ unreadCount: 0 });
-		renderBell();
+		const queryClient = new QueryClient();
+		queryClient.setQueryData(getNotificationsUnreadCountRetrieveQueryKey(), {
+			count: 0,
+		});
+		renderWithProviders(<NotificationBell />, { auth: {}, queryClient });
 
 		const button = screen.getByTestId(testIds.notifications.bellTrigger);
 		expect(button.querySelector("span")).not.toBeInTheDocument();
