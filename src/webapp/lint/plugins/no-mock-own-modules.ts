@@ -20,6 +20,7 @@ type Node = {
 	name?: string;
 	value?: unknown;
 	arguments?: Node[];
+	source?: Node;
 };
 type Context = { report(descriptor: { node: Node; message: string }): void };
 
@@ -33,6 +34,13 @@ function isViMock(callee: Node | undefined): boolean {
 	);
 }
 
+function mockedLiteral(target: Node | undefined): Node | undefined {
+	const literal = target?.type === "ImportExpression" ? target.source : target;
+	return literal?.type === "Literal" && typeof literal.value === "string"
+		? literal
+		: undefined;
+}
+
 export default {
 	meta: { name: "rate-ukma-tests" },
 	rules: {
@@ -40,12 +48,8 @@ export default {
 			create(context: Context) {
 				return {
 					CallExpression(node: Node) {
-						const [target] = node.arguments ?? [];
-						if (
-							!isViMock(node.callee) ||
-							target?.type !== "Literal" ||
-							typeof target.value !== "string"
-						) {
+						const target = mockedLiteral(node.arguments?.[0]);
+						if (!isViMock(node.callee) || typeof target?.value !== "string") {
 							return;
 						}
 						const message = mockTargetProblem(target.value);
