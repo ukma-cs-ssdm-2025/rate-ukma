@@ -107,8 +107,8 @@ _ Говорить Мілана · на екрані ті самі 3 008 точ�
 
 <div class="stats">
 <div class="stat"><div class="n">1 334</div><div class="k">студенти з акаунтом цього навчального року, 22% студентів університету</div></div>
-<div class="stat"><div class="n">—</div><div class="k">з них залишили хоча б одну оцінку</div></div>
-<div class="stat"><div class="n">—</div><div class="k">оцінок від них, — з текстовим відгуком</div></div>
+<div class="stat"><div class="n">216</div><div class="k">з них залишили хоча б одну оцінку</div></div>
+<div class="stat"><div class="n">1 740</div><div class="k">оцінок від них, 833 з текстовим відгуком</div></div>
 </div>
 
 <div class="reach">
