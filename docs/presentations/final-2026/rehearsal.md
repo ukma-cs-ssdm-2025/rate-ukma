@@ -30,7 +30,7 @@ If Andrii also takes the intro or the AI part, his total is 1:35 or 1:39.
 | 1:05 | 5 Хто вже користується | Milana | 0:23 | «кожен п'ятий», «на інформатиці більше ніж у половини» |
 | 1:28 | 6 MVP цього семестру | ? | 0:20 | «одинадцять готові, не встигли лише попередження» |
 | 1:48 | 7 Живе демо | Kateryna B., Anastasiia D. | 4:00 | slide 0:09, then the browser; back on slides by 5:48 |
-| 5:48 | 8 Парсер: дані університету щодня | Andrii | 0:19 | «понад сто запусків, жодного збою» |
+| 5:48 | 8 Парсер: дані університету щодня | Andrii | 0:19 | «понад сто успішних запусків, за 30 днів жодного збою» |
 | 6:07 | 9 Парсер: інфраструктура | Anastasiia A. | 0:27 | «злиття в main збирає образ» |
 | 6:34 | 10 Парсер: моніторинг | Anastasiia A. | 0:26 | «двадцять вісім правил» |
 | 7:00 | 11 Аналітика продукту | Milana | 0:29 | «зі ста тридцяти сесій до форми дійшли вісімнадцять» |
@@ -54,7 +54,7 @@ If the live site fails: switch to the local stack (`./scripts/demo.sh --app-only
 2. 1 997 ratings, 949 with text.
 3. 537 of 3 008 courses this year have a review, 18%.
 4. 553 merged PRs, about 2 360 tests, 408 releases.
-5. 104 parser runs, 0 failed (07.12; recheck before the defense).
+5. 104 successful parser runs in total (not a daily streak), 0 failed in the last 30 days (07.12; recheck before the defense).
 
 ## What a skeptical teacher or guest asks, and where the answer is
 

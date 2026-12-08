@@ -11,7 +11,7 @@
 <li><b>Звіти в нашій базі</b><span>лише цифри, без імен; Grafana може тільки читати</span></li>
 <li><b>Дашборд у Grafana Cloud</b><span>один для всієї команди</span></li>
 </ol>
-<figure class="an-proof"><img src="assets/real/grafana-funnel.png" alt="Та сама воронка в Grafana: 130, 18, 11"><figcaption>та сама воронка в Grafana, 3–8 грудня</figcaption></figure>
+<figure class="an-proof"><img src="../assets/real/grafana-funnel.png" alt="Та сама воронка в Grafana: 130, 18, 11"><figcaption>та сама воронка в Grafana, 3–8 грудня</figcaption></figure>
 </div>
 <div class="fun">
 <div class="f"><b>130</b><span class="bar" style="--w:100%"></span><p>сесій на сайті</p></div>

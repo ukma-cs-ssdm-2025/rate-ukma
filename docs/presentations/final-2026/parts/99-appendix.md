@@ -5,12 +5,12 @@
 ## Новий інтерфейс з усіма прапорцями, 1 з 2
 
 <div class="shots3">
-<figure><img class="shot" src="assets/shots/01-home-light.png" alt=""><figcaption>Головна: стрічка, пошук, карта, таблиця</figcaption></figure>
-<figure><img class="shot" src="assets/shots/02-explore-light.png" alt=""><figcaption>Карта на весь екран</figcaption></figure>
-<figure><img class="shot" src="assets/shots/04-course-light.png" alt=""><figcaption>Курс: оцінки, викладачі, історія</figcaption></figure>
-<figure><img class="shot" src="assets/shots/05-course-reviews-light.png" alt=""><figcaption>Відгуки з голосами</figcaption></figure>
-<figure><img class="shot" src="assets/shots/06-my-ratings-light.png" alt=""><figcaption>Мої оцінки: що ще оцінити</figcaption></figure>
-<figure><img class="shot" src="assets/shots/07-rate-modal-light.png" alt=""><figcaption>Нова форма оцінки</figcaption></figure>
+<figure><img class="shot" src="../assets/shots/01-home-light.png" alt=""><figcaption>Головна: стрічка, пошук, карта, таблиця</figcaption></figure>
+<figure><img class="shot" src="../assets/shots/02-explore-light.png" alt=""><figcaption>Карта на весь екран</figcaption></figure>
+<figure><img class="shot" src="../assets/shots/04-course-light.png" alt=""><figcaption>Курс: оцінки, викладачі, історія</figcaption></figure>
+<figure><img class="shot" src="../assets/shots/05-course-reviews-light.png" alt=""><figcaption>Відгуки з голосами</figcaption></figure>
+<figure><img class="shot" src="../assets/shots/06-my-ratings-light.png" alt=""><figcaption>Мої оцінки: що ще оцінити</figcaption></figure>
+<figure><img class="shot" src="../assets/shots/07-rate-modal-light.png" alt=""><figcaption>Нова форма оцінки</figcaption></figure>
 </div>
 
 <!--
@@ -24,8 +24,8 @@
 ## Новий інтерфейс з усіма прапорцями, 2 з 2
 
 <div class="shots2">
-<figure><img class="shot" src="assets/shots/08-plan-light.png" alt=""><figcaption>Мій ІНП: кредити проти норм</figcaption></figure>
-<figure><img class="shot" src="assets/shots/09-plan-scrolled-light.png" alt=""><figcaption>Семестри, основні й запасні</figcaption></figure>
+<figure><img class="shot" src="../assets/shots/08-plan-light.png" alt=""><figcaption>Мій ІНП: кредити проти норм</figcaption></figure>
+<figure><img class="shot" src="../assets/shots/09-plan-scrolled-light.png" alt=""><figcaption>Семестри, основні й запасні</figcaption></figure>
 </div>
 
 <!--

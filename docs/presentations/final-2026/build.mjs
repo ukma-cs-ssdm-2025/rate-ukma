@@ -6,6 +6,8 @@
 //   node docs/presentations/final-2026/build.mjs studio --png <dir>   one PNG per slide
 // Each part is parts/NN-*.md; its first line `<!-- [part] ... -->` names the speaker and budget
 // and is dropped from the deck. `<!-- chart:name -->` inlines charts/name.svg.html.
+// Image paths in a part are relative to parts/ (so link checks pass); the decks sit one level up,
+// so each `src="../` loses one `../`.
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -25,6 +27,7 @@ const parts = readdirSync(join(here, "parts"))
   .map((f) =>
     readFileSync(join(here, "parts", f), "utf8")
       .replace(/^<!-- \[part\][\s\S]*?-->\s*/, "")
+      .replaceAll('src="../', 'src="')
       .replace(/<!-- chart:([a-z-]+) -->/g, (_, name) =>
         readFileSync(join(here, "charts", `${name}.svg.html`), "utf8").trim(),
       )

@@ -2,7 +2,7 @@
 
 ## Парсер: інфраструктура
 
-<div class="figpanel"><img src="../fall-2026/final-demo/parser-infra-demo/assets/dg-parser-infra.svg" alt="Сервер Hetzner з k3s: parser-api, parser-worker, parser-db з реплікою, Traefik, Alloy"></div>
+<div class="figpanel"><img src="../../fall-2026/final-demo/parser-infra-demo/assets/dg-parser-infra.svg" alt="Сервер Hetzner з k3s: parser-api, parser-worker, parser-db з реплікою, Traefik, Alloy"></div>
 
 <!--
 _ Говорить Анастасія Алексєєнко · на екрані схема сервера парсера
@@ -17,7 +17,7 @@ UKMA Data живе окремо від Rate UKMA: один сервер на Het
 
 ## Парсер: моніторинг
 
-<div class="figpanel"><img src="../fall-2026/final-demo/parser-infra-demo/assets/dg-parser-alerts.svg" alt="Метрики й логи з кластера йдуть у Grafana Cloud, 28 правил шлють алерт у Telegram"></div>
+<div class="figpanel"><img src="../../fall-2026/final-demo/parser-infra-demo/assets/dg-parser-alerts.svg" alt="Метрики й логи з кластера йдуть у Grafana Cloud, 28 правил шлють алерт у Telegram"></div>
 
 <!--
 _ Говорить Анастасія Алексєєнко · на екрані схема алертів

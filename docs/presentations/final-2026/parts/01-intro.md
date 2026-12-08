@@ -3,9 +3,9 @@
 <!-- _class: lead -->
 <!-- _paginate: false -->
 
-<img class="leadshot" src="assets/real/home.png" alt="">
+<img class="leadshot" src="../assets/real/home.png" alt="">
 
-<div class="wordmark"><img src="assets/logo.png" alt=""><span>Rate <b>UKMA</b></span></div>
+<div class="wordmark"><img src="../assets/logo.png" alt=""><span>Rate <b>UKMA</b></span></div>
 
 # Обирай курси<br>за відгуками студентів
 
@@ -48,10 +48,10 @@ _ Говорить ? · на екрані 3 008 точок, по одній на
 
 
 <div class="bento">
-<div class="tile map"><p class="lab">Карта: праворуч корисніші, вище складніші</p><img src="assets/real/map-zoom.png" alt="Карта курсів, підказка для курсу «Українська мова за професійним спрямуванням»: корисність 3.42, складність 2.52, 64 відгуки"></div>
-<div class="tile head"><p class="lab">Сторінка курсу</p><img src="assets/real/course-head.png" alt="Нейротехнології: складність 2.3, корисність 3.2"></div>
-<div class="tile review"><p class="lab">Відгук того, хто курс уже пройшов</p><img src="assets/real/review-card.png" alt="Анонімний відгук про курс"></div>
-<div class="tile rate"><p class="lab">Пройшов курс – оціни сам</p><img src="assets/real/rating-form.png" alt="Форма оцінки: складність 3, корисність 5 і коментар"></div>
+<div class="tile map"><p class="lab">Карта: праворуч корисніші, вище складніші</p><img src="../assets/real/map-zoom.png" alt="Карта курсів, підказка для курсу «Українська мова за професійним спрямуванням»: корисність 3.42, складність 2.52, 64 відгуки"></div>
+<div class="tile head"><p class="lab">Сторінка курсу</p><img src="../assets/real/course-head.png" alt="Нейротехнології: складність 2.3, корисність 3.2"></div>
+<div class="tile review"><p class="lab">Відгук того, хто курс уже пройшов</p><img src="../assets/real/review-card.png" alt="Анонімний відгук про курс"></div>
+<div class="tile rate"><p class="lab">Пройшов курс – оціни сам</p><img src="../assets/real/rating-form.png" alt="Форма оцінки: складність 3, корисність 5 і коментар"></div>
 </div>
 
 <!--
