@@ -1,7 +1,7 @@
 # Rehearsal
 
-Talk limit 10:00 (DistEdu), team cap 9:15. Spoken notes 4:56 at 125 words a minute (617 words, the demo slide's 0:08 included), plus 3:51 in the browser (3:40 of script, 0:11 to switch), total 8:47, 0:28 under 9:15.
-So the demo slot can stretch from 3:59 to 4:27 and the talk still ends by 9:15.
+Talk limit 10:00 (DistEdu), team cap 9:15. Spoken notes 4:58 at 125 words a minute (621 words, the demo slide's 0:08 included), plus 3:51 in the browser (3:40 of script, 0:11 to switch), total 8:49, 0:26 under 9:15.
+So the demo slot can stretch from 3:59 to 4:25 and the talk still ends by 9:15.
 Recount after every notes edit: `node build.mjs --md`, then `notes.py` from Andrii's slides skill (words in the HTML comments before `[[d]]`, 125 a minute). Then recheck the table «Time per person» below.
 
 ## Time per person
@@ -12,7 +12,7 @@ Speaker order is Мілана Горалевич's proposal from the team chat: 
 | Person | What they present | Slides | Time |
 |---|---|---|---|
 | Катерина Братюк (drives and narrates) | Live demo of the ІНП, UI → server → database | 8 + browser | 3:59 |
-| Мілана Горалевич | Who already uses it (537 courses lit, reach by faculty); product analytics she built (events, views, Grafana); how we work with AI | 4, 5, 6, 12 | 1:27 |
+| Мілана Горалевич | Who already uses it (537 courses lit, reach by faculty); product analytics she built (events, views, Grafana); how we work with AI | 4, 5, 6, 12 | 1:29 |
 | Анастасія Двойленко | MVP of this semester; AI win and miss; closing call to action | 7, 13, 14 | 1:20 |
 | Андрій Валеня | Intro: problem, what the site does; parser: daily data from САЗ and smart.ukma | 1, 2, 3, 9 | 1:09 |
 | Анастасія Алексєєнко | Parser infrastructure and monitoring, her titles and notes | 10, 11 | 0:52 |
@@ -26,18 +26,18 @@ Speaker order is Мілана Горалевич's proposal from the team chat: 
 | 0:26 | 3 screenshots, no title: map, course, review, rating form | Андрій Валеня | 0:18 | «праворуч корисніші, вище складніші», «оцінюєш його сам» |
 | 0:44 | 4 537: the same dots, lit | Мілана Горалевич | 0:09 | «ті самі три тисячі… кольорові вже мають відгук» |
 | 0:53 | 5 Хто вже користується | Мілана Горалевич | 0:23 | «кожен п'ятий», «на інформатиці більше ніж у половини» |
-| 1:16 | 6 Аналітика продукту | Мілана Горалевич | 0:29 | «зі ста тридцяти сесій до форми дійшли вісімнадцять» |
-| 1:45 | 7 MVP цього семестру | Анастасія Двойленко | 0:24 | «одинадцять готові… покаже Катерина» |
-| 2:09 | 8 Живе демо | Катерина Братюк | 3:59 | slide 0:08, then the browser; back on slides by 6:08 |
-| 6:08 | 9 Парсер: дані університету щодня | Андрій Валеня | 0:25 | «за 30 днів жодного збою… розкаже Анастасія» |
-| 6:33 | 10 Парсер: інфраструктура | Анастасія Алексєєнко | 0:26 | «злиття в main збирає образ» |
-| 6:59 | 11 Парсер: моніторинг | Анастасія Алексєєнко | 0:26 | «двадцять вісім правил» |
-| 7:25 | 12 Як ми працюємо з ШІ | Мілана Горалевич | 0:26 | «що дорожча помилка, то більше вирішує людина» |
-| 7:51 | 13 ШІ: виграш і помилка | Анастасія Двойленко | 0:42 | «п'ять неперевірених випадків», «помітила людина» |
-| 8:33 | 14 rateukma.com | Анастасія Двойленко | 0:14 | «почитайте відгуки… Дякуємо» |
-| 8:47 | end, questions | all | 8:00 | different people answer |
+| 1:16 | 6 Аналітика продукту | Мілана Горалевич | 0:31 | «зі ста тридцяти сесій до форми дійшли вісімнадцять» |
+| 1:47 | 7 MVP цього семестру | Анастасія Двойленко | 0:24 | «одинадцять готові… покаже Катерина» |
+| 2:11 | 8 Живе демо | Катерина Братюк | 3:59 | slide 0:08, then the browser; back on slides by 6:10 |
+| 6:10 | 9 Парсер: дані університету щодня | Андрій Валеня | 0:25 | «за 30 днів жодного збою… розкаже Анастасія» |
+| 6:35 | 10 Парсер: інфраструктура | Анастасія Алексєєнко | 0:26 | «злиття в main збирає образ» |
+| 7:01 | 11 Парсер: моніторинг | Анастасія Алексєєнко | 0:26 | «двадцять вісім правил» |
+| 7:27 | 12 Як ми працюємо з ШІ | Мілана Горалевич | 0:26 | «що дорожча помилка, то більше вирішує людина» |
+| 7:53 | 13 ШІ: виграш і помилка | Анастасія Двойленко | 0:42 | «п'ять неперевірених випадків», «помітила людина» |
+| 8:35 | 14 rateukma.com | Анастасія Двойленко | 0:14 | «почитайте відгуки… Дякуємо» |
+| 8:49 | end, questions | all | 8:00 | different people answer |
 
-Per grading part: context, reach and MVP, slides 1–7, 2:09 (criterion 1); demo 3:59 (criterion 2); parser 1:17; AI and close 1:22 (criterion 3).
+Per grading part: context, reach and MVP, slides 1–7, 2:11 (criterion 1); demo 3:59 (criterion 2); parser 1:17; AI and close 1:22 (criterion 3).
 
 Changed on 08.12 (round 6, speaker order): the parts follow Мілана Горалевич's order. Андрій Валеня opens (intro trimmed from 0:56 to 0:44); Milana's analytics moves up next to her reach slides; Анастасія Двойленко takes the MVP, the AI win and miss and the close; Катерина Братюк drives and narrates the demo alone; the parser stays a pair, Андрій Валеня then Анастасія Алексєєнко; Milana returns for «Як ми працюємо з ШІ». The AI part is split into `parts/07-ai.md` (Milana) and `parts/08-ai-close.md` (Анастасія Двойленко). Slide numbers in the older entries below are from before this round.
 
