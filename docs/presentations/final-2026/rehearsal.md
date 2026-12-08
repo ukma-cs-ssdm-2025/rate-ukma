@@ -1,21 +1,21 @@
 # Rehearsal
 
-Talk limit 10:00 (DistEdu), team cap 9:15. Spoken notes 4:58 at 125 words a minute (621 words, the demo slide's 0:08 included), plus 3:51 in the browser (3:40 of script, 0:11 to switch), total 8:49, 0:26 under 9:15.
-So the demo slot can stretch from 3:59 to 4:25 and the talk still ends by 9:15.
+Talk limit 10:00 (DistEdu), team cap 9:15. Spoken notes 4:56 at 125 words a minute (617 words, the demo slide's 0:09 included), plus 3:51 in the browser (3:40 of script, 0:11 to switch), total 8:47, 0:28 under 9:15.
+So the demo slot can stretch from 4:00 to 4:28 and the talk still ends by 9:15.
 Recount after every notes edit: `node build.mjs --md`, then `notes.py` from Andrii's slides skill (words in the HTML comments before `[[d]]`, 125 a minute). Then recheck the table «Time per person» below.
 
 ## Time per person
 
 The rule: everyone presents their own feature with fair time. Timing is fixed by trimming Андрій Валеня's intro first, never by cutting a teammate's part.
-Speaker order is Мілана Горалевич's proposal from the team chat: intro, Milana, MVP, demo, parser pair, AI and close.
+Speaker order is Мілана Горалевич's plan from the team chat: intro, Milana's reach, MVP, demo, parser pair, Milana's analytics, AI and conclusions.
 
 | Person | What they present | Slides | Time |
 |---|---|---|---|
-| Катерина Братюк (drives and narrates) | Live demo of the ІНП, UI → server → database | 8 + browser | 3:59 |
-| Мілана Горалевич | Who already uses it (537 courses lit, reach by faculty); product analytics she built (events, views, Grafana); how we work with AI | 4, 5, 6, 12 | 1:29 |
-| Анастасія Двойленко | MVP of this semester; AI win and miss; closing call to action | 7, 13, 14 | 1:20 |
-| Андрій Валеня | Intro: problem, what the site does; parser: daily data from САЗ and smart.ukma | 1, 2, 3, 9 | 1:09 |
-| Анастасія Алексєєнко | Parser infrastructure and monitoring, her titles and notes | 10, 11 | 0:52 |
+| Катерина Братюк (drives and narrates) | Live demo of the ІНП, UI → server → database | 7 + browser | 4:00 |
+| Анастасія Двойленко | MVP of this semester; AI: how we work, one win, one miss; closing call to action | 6, 12, 13, 14 | 1:43 |
+| Андрій Валеня | Intro: problem, what the site does; parser: daily data from САЗ and smart.ukma | 1, 2, 3, 8 | 1:08 |
+| Мілана Горалевич | Who already uses it (537 courses lit, reach by faculty); product analytics she built (events, views, Grafana, first funnel) | 4, 5, 11 | 1:03 |
+| Анастасія Алексєєнко | Parser infrastructure and monitoring, her titles and notes | 9, 10 | 0:53 |
 
 ## Order and clock
 
@@ -26,18 +26,20 @@ Speaker order is Мілана Горалевич's proposal from the team chat: 
 | 0:26 | 3 screenshots, no title: map, course, review, rating form | Андрій Валеня | 0:18 | «праворуч корисніші, вище складніші», «оцінюєш його сам» |
 | 0:44 | 4 537: the same dots, lit | Мілана Горалевич | 0:09 | «ті самі три тисячі… кольорові вже мають відгук» |
 | 0:53 | 5 Хто вже користується | Мілана Горалевич | 0:23 | «кожен п'ятий», «на інформатиці більше ніж у половини» |
-| 1:16 | 6 Аналітика продукту | Мілана Горалевич | 0:31 | «зі ста тридцяти сесій до форми дійшли вісімнадцять» |
-| 1:47 | 7 MVP цього семестру | Анастасія Двойленко | 0:24 | «одинадцять готові… покаже Катерина» |
-| 2:11 | 8 Живе демо | Катерина Братюк | 3:59 | slide 0:08, then the browser; back on slides by 6:10 |
-| 6:10 | 9 Парсер: дані університету щодня | Андрій Валеня | 0:25 | «за 30 днів жодного збою… розкаже Анастасія» |
-| 6:35 | 10 Парсер: інфраструктура | Анастасія Алексєєнко | 0:26 | «злиття в main збирає образ» |
-| 7:01 | 11 Парсер: моніторинг | Анастасія Алексєєнко | 0:26 | «двадцять вісім правил» |
-| 7:27 | 12 Як ми працюємо з ШІ | Мілана Горалевич | 0:26 | «що дорожча помилка, то більше вирішує людина» |
-| 7:53 | 13 ШІ: виграш і помилка | Анастасія Двойленко | 0:42 | «п'ять неперевірених випадків», «помітила людина» |
-| 8:35 | 14 rateukma.com | Анастасія Двойленко | 0:14 | «почитайте відгуки… Дякуємо» |
-| 8:49 | end, questions | all | 8:00 | different people answer |
+| 1:16 | 6 MVP цього семестру | Анастасія Двойленко | 0:23 | «одинадцять готові… покаже Катерина» |
+| 1:39 | 7 Живе демо | Катерина Братюк | 4:00 | slide 0:09, then the browser; back on slides by 5:39 |
+| 5:39 | 8 Парсер: дані університету щодня | Андрій Валеня | 0:24 | «за 30 днів жодного збою… розкаже Анастасія» |
+| 6:03 | 9 Парсер: інфраструктура | Анастасія Алексєєнко | 0:27 | «злиття в main збирає образ» |
+| 6:30 | 10 Парсер: моніторинг | Анастасія Алексєєнко | 0:26 | «двадцять вісім правил» |
+| 6:56 | 11 Аналітика продукту | Мілана Горалевич | 0:31 | «зі ста тридцяти сесій до форми дійшли вісімнадцять» |
+| 7:27 | 12 Як ми працюємо з ШІ | Анастасія Двойленко | 0:24 | «що дорожча помилка, то більше вирішує людина» |
+| 7:51 | 13 ШІ: виграш і помилка | Анастасія Двойленко | 0:42 | «п'ять неперевірених випадків», «помітила людина» |
+| 8:33 | 14 rateukma.com | Анастасія Двойленко | 0:14 | «почитайте відгуки… Дякуємо» |
+| 8:47 | end, questions | all | 8:00 | different people answer |
 
-Per grading part: context, reach and MVP, slides 1–7, 2:11 (criterion 1); demo 3:59 (criterion 2); parser 1:17; AI and close 1:22 (criterion 3).
+Per grading part: context, reach and MVP, slides 1–6, 1:39 (criterion 1); demo 4:00 (criterion 2); parser and analytics, slides 8–11, 1:48; AI and conclusions, slides 12–14, 1:20 (criterion 3).
+
+Changed on 08.12 (round 7, Milana's correction): her analytics slide goes back to its #996 place, slide 11, as her second appearance after the parser; the whole AI part and the conclusions are Анастасія Двойленко's (`parts/07-ai.md`, slides 12–14). Parts are renumbered to the order. Same 14 talk slides as #996.
 
 Changed on 08.12 (round 6, speaker order): the parts follow Мілана Горалевич's order. Андрій Валеня opens (intro trimmed from 0:56 to 0:44); Milana's analytics moves up next to her reach slides; Анастасія Двойленко takes the MVP, the AI win and miss and the close; Катерина Братюк drives and narrates the demo alone; the parser stays a pair, Андрій Валеня then Анастасія Алексєєнко; Milana returns for «Як ми працюємо з ШІ». The AI part is split into `parts/07-ai.md` (Milana) and `parts/08-ai-close.md` (Анастасія Двойленко). Slide numbers in the older entries below are from before this round.
 
@@ -45,7 +47,7 @@ Changed on 08.12 (round 5, cinematic pass, checked with Fable, Opus and Neon): s
 
 Changed on 08.12 (round 4): the title shows the full, real home page (all courses), with only rateukma.com and «команда Rate UKMA» under the heading; slide 3 has no title and fills the screen with four real screenshots (the full-screen map with a course hovered, a course page and the home page in dark theme at phone width, a whole anonymous review); the parser slide shows both sources, САЗ and smart.ukma; Milana gets her own slide 10 on the analytics she built, with a real Grafana dashboard and the first funnel (130 sessions, 18 reached the rating form, 11 rated); the AI miss is in plain words; MVP names the unfinished story; wording follows a native-speaker pass by three models (Fable, Opus, Neon).
 
-Fallback: slides 9–14 take 2:39, so the demo must be back on slides by 6:36. If it is later, Андрій Валеня's parser slide shrinks to its last sentence first, then Анастасія Алексєєнко says only the first two sentences per slide. The AI part (criterion 3) stays whole: Мілана Горалевич keeps the three levels and the review order on slide 12.
+Fallback: slides 8–14 take 3:08, so the demo must be back on slides by 6:07. If it is later, Андрій Валеня's parser slide shrinks to its last sentence first, then Анастасія Алексєєнко says only the first two sentences per slide. Milana's analytics and the AI part (criterion 3) stay whole.
 If the live site fails: switch to the local stack (`./scripts/demo.sh --app-only`), and play `demo-video/rate-ukma-demo.mp4` (1:39, captions) only while it comes up. The course scores slides or static pictures 0 of 6, and a video is not a live demo either.
 
 ## Five numbers to know without the slide
@@ -62,14 +64,14 @@ If the live site fails: switch to the local stack (`./scripts/demo.sh --app-only
 |---|---|---|
 | Is the ІНП live for students, or only in the demo? | On production it sits behind `fe_personal_plan`; for a guest it is off. Who has it on: check the admin before the defense. | appendix «Що вже ввімкнено» |
 | 22% of whom? | 1 332 accounts among 6 177 students enrolled in courses this academic year. The appendix's 1 463 also counts graduates who once had a course to rate. | slide 5 notes |
-| Where does САЗ data come from, and is it allowed? Student data? | The parser signs in with a university account and crawls daily; student data stays in our database and is never printed in logs or CI; `cases` commands run only through `kubectl exec`. Whether the university formally allowed it: the team has to answer (see open questions). | slides 9, 10 |
+| Where does САЗ data come from, and is it allowed? Student data? | The parser signs in with a university account and crawls daily; student data stays in our database and is never printed in logs or CI; `cases` commands run only through `kubectl exec`. Whether the university formally allowed it: the team has to answer (see open questions). | slides 8, 9 |
 | How do you stop fake or toxic reviews? | Microsoft sign-in, students only, and only for a course you were enrolled in. Anonymous by default. Moderation of toxic text is not built: an open question from the first semester's reflections. | not on a slide: say it |
 | If AI writes the frontend, do you understand the code? | Rules in `AGENTS.md`, every PR reviewed by a person and by CodeRabbit or Greptile, about 2 360 tests, tests checked by breaking the code on purpose. Anyone on the team can open a file and explain it: show it. | slides 12, 13 |
-| Why only 18% of courses covered? | 3 008 is every course of every faculty; 55% of informatics students have an account, law 7%. Next: reach other faculties; events since 03.12 show where people drop off: 18 of 130 sessions reach the rating form. | slides 4, 5, 6 |
-| What if САЗ changes its pages? | A failed run alerts the team in Telegram; a run that would remove over 5% of a year's offerings is held for a person. | slides 9, 11 |
-| Why should we trust a funnel of 130 sessions? | It is five days of data; the dashboard itself says not to act on a share with fewer than about 20 in the numerator. The point is that the measurement now exists. | slide 6 notes |
-| Do the events track students personally? | Each event has the account, the page pattern (no full URL) and the time; it stays in our database, Grafana reads only aggregate views through a read-only role; the staging copy drops the table (ADR-0026). | slide 6 notes |
-| The database has a replica: what if the server dies? | Both copies sit on one cx23 node, so the replica covers a crashed database process, not a lost server. The nightly backup to Object Storage (7 days) covers the server; the outside /health check alerts within 2 minutes. | slide 10 notes |
+| Why only 18% of courses covered? | 3 008 is every course of every faculty; 55% of informatics students have an account, law 7%. Next: reach other faculties; events since 03.12 show where people drop off: 18 of 130 sessions reach the rating form. | slides 4, 5, 11 |
+| What if САЗ changes its pages? | A failed run alerts the team in Telegram; a run that would remove over 5% of a year's offerings is held for a person. | slides 8, 10 |
+| Why should we trust a funnel of 130 sessions? | It is five days of data; the dashboard itself says not to act on a share with fewer than about 20 in the numerator. The point is that the measurement now exists. | slide 11 notes |
+| Do the events track students personally? | Each event has the account, the page pattern (no full URL) and the time; it stays in our database, Grafana reads only aggregate views through a read-only role; the staging copy drops the table (ADR-0026). | slide 11 notes |
+| The database has a replica: what if the server dies? | Both copies sit on one cx23 node, so the replica covers a crashed database process, not a lost server. The nightly backup to Object Storage (7 days) covers the server; the outside /health check alerts within 2 minutes. | slide 9 notes |
 | Why fewer PRs this semester than the first? | First semester 244, this one 197 by 06.12; this semester also built a separate service and its infrastructure. Commits are not compared: early PRs were not squashed. | appendix «П'ятеро людей» notes |
 | What did each of you do? | Each speaker answers for their part; Q&A is graded on different people answering. | speaker table |
 | Will it live after the course? | Live since 2025; 228 people active in the last 30 days (a quiet month, outside registration), README says about 300 a month on average; the same team keeps it. | slide 5, appendix «Хто пише» |
