@@ -14,7 +14,7 @@ One file per speaker, so five people edit without merge conflicts:
 | `parts/01-intro.md` | Title, the problem, what the site does | Андрій Валеня | 0:44 |
 | `parts/02-reach.md` | Who already uses it: 537 courses lit, reach by faculty | Мілана Горалевич | 0:32 |
 | `parts/03-mvp.md` | MVP of this semester and what comes next | Анастасія Двойленко | 0:23 |
-| `parts/04-demo.md` | Live demo, ІНП from search to the database | Катерина Братюк drives and narrates | 4:00 (3:40 of it in the browser) |
+| `parts/04-demo.md` | Live demo, ІНП from search to the database | Катерина Братюк або Анастасія Двойленко (not decided), drives and narrates | 4:00 (3:40 of it in the browser) |
 | `parts/05-data.md` | Parser: daily data from САЗ and smart.ukma | Андрій Валеня | 0:24 |
 | `parts/05-infra.md` | Parser server and monitoring, diagrams from PR #994 | Анастасія Алексєєнко | 0:53 |
 | `parts/06-analytics.md` | Product analytics: events, views, Grafana Cloud, first funnel | Мілана Горалевич | 0:31 |

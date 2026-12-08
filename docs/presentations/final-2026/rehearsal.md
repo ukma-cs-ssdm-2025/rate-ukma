@@ -11,7 +11,7 @@ Speaker order is Мілана Горалевич's plan from the team chat: intr
 
 | Person | What they present | Slides | Time |
 |---|---|---|---|
-| Катерина Братюк (drives and narrates) | Live demo of the ІНП, UI → server → database | 7 + browser | 4:00 |
+| Катерина Братюк або Анастасія Двойленко (not decided; drives and narrates) | Live demo of the ІНП, UI → server → database | 7 + browser | 4:00 |
 | Анастасія Двойленко | MVP of this semester; AI: how we work, one win, one miss; closing call to action | 6, 12, 13, 14 | 1:43 |
 | Андрій Валеня | Intro: problem, what the site does; parser: daily data from САЗ and smart.ukma | 1, 2, 3, 8 | 1:08 |
 | Мілана Горалевич | Who already uses it (537 courses lit, reach by faculty); product analytics she built (events, views, Grafana, first funnel) | 4, 5, 11 | 1:03 |
@@ -26,8 +26,8 @@ Speaker order is Мілана Горалевич's plan from the team chat: intr
 | 0:26 | 3 screenshots, no title: map, course, review, rating form | Андрій Валеня | 0:18 | «праворуч корисніші, вище складніші», «оцінюєш його сам» |
 | 0:44 | 4 537: the same dots, lit | Мілана Горалевич | 0:09 | «ті самі три тисячі… кольорові вже мають відгук» |
 | 0:53 | 5 Хто вже користується | Мілана Горалевич | 0:23 | «кожен п'ятий», «на інформатиці більше ніж у половини» |
-| 1:16 | 6 MVP цього семестру | Анастасія Двойленко | 0:23 | «одинадцять готові… покаже Катерина» |
-| 1:39 | 7 Живе демо | Катерина Братюк | 4:00 | slide 0:09, then the browser; back on slides by 5:39 |
+| 1:16 | 6 MVP цього семестру | Анастасія Двойленко | 0:23 | «одинадцять готові… покажемо наживо» |
+| 1:39 | 7 Живе демо | Катерина Братюк або Анастасія Двойленко | 4:00 | slide 0:09, then the browser; back on slides by 5:39 |
 | 5:39 | 8 Парсер: дані університету щодня | Андрій Валеня | 0:24 | «за 30 днів жодного збою… розкаже Анастасія» |
 | 6:03 | 9 Парсер: інфраструктура | Анастасія Алексєєнко | 0:27 | «злиття в main збирає образ» |
 | 6:30 | 10 Парсер: моніторинг | Анастасія Алексєєнко | 0:26 | «двадцять вісім правил» |
@@ -39,7 +39,7 @@ Speaker order is Мілана Горалевич's plan from the team chat: intr
 
 Per grading part: context, reach and MVP, slides 1–6, 1:39 (criterion 1); demo 4:00 (criterion 2); parser and analytics, slides 8–11, 1:48; AI and conclusions, slides 12–14, 1:20 (criterion 3).
 
-Changed on 08.12 (round 7, Milana's correction): her analytics slide goes back to its #996 place, slide 11, as her second appearance after the parser; the whole AI part and the conclusions are Анастасія Двойленко's (`parts/07-ai.md`, slides 12–14). Parts are renumbered to the order. Same 14 talk slides as #996.
+Changed on 08.12 (round 7, Milana's correction): her analytics slide goes back to its #996 place, slide 11, as her second appearance after the parser; the whole AI part and the conclusions are Анастасія Двойленко's (`parts/07-ai.md`, slides 12–14). Parts are renumbered to the order. Same 14 talk slides as #996. The demo speaker is not decided yet: Катерина Братюк or Анастасія Двойленко. If Анастасія Двойленко takes it, she speaks 5:43 in total, so the team may move the MVP slide to someone else.
 
 Changed on 08.12 (round 6, speaker order): the parts follow Мілана Горалевич's order. Андрій Валеня opens (intro trimmed from 0:56 to 0:44); Milana's analytics moves up next to her reach slides; Анастасія Двойленко takes the MVP, the AI win and miss and the close; Катерина Братюк drives and narrates the demo alone; the parser stays a pair, Андрій Валеня then Анастасія Алексєєнко; Milana returns for «Як ми працюємо з ШІ». The AI part is split into `parts/07-ai.md` (Milana) and `parts/08-ai-close.md` (Анастасія Двойленко). Slide numbers in the older entries below are from before this round.
 
