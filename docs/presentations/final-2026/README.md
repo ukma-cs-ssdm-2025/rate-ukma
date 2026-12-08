@@ -26,6 +26,8 @@ and answers for questions.
 Анастасія Алексєєнко's diagrams stay in `../fall-2026/final-demo/parser-infra-demo/assets/` (PR #994); the parts reference them by path
 and frame them in a white `.figpanel`. Both of her slides are in the talk.
 
+The demo account `demo-student` (no real person behind it) and the commands that create it on staging and live: `demo-account/README.md`.
+
 ## Build
 
 ```sh
