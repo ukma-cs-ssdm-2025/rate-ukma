@@ -364,8 +364,6 @@ section.bento-slide .bento { flex: 1 1 auto; min-height: 0; height: 100%; }
   .leadshot { transform: matrix(0.988, -0.035, 0, 1, 0, 0); }
 }
 
-/* Who speaks: set per part with `<!-- footer: ... -->`. */
-section > footer { position: absolute; left: 80px; bottom: 12px; color: var(--muted); font-size: 14px; }
 /* text left, the course dots right */
 section.dots { display: grid; grid-template-columns: 1fr 1.1fr; column-gap: 48px; align-items: center; }
 section.dots .hero-sub { max-width: 440px; }
