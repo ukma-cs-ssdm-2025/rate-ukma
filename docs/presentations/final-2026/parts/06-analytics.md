@@ -15,7 +15,7 @@
 </div>
 <div class="fun">
 <div class="f"><b>130</b><span class="bar" style="--w:100%"></span><p>сесій на сайті</p></div>
-<p class="drop">−112 сесій не дійшли до форми</p>
+<p class="drop">112 сесій не дійшли до форми</p>
 <div class="f"><b>18</b><span class="bar" style="--w:13.9%"></span><p>дійшли до форми оцінки</p></div>
 <div class="f hit"><b>11</b><span class="bar" style="--w:8.5%"></span><p>залишили оцінку</p></div>
 </div>
