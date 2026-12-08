@@ -1,7 +1,7 @@
 # Rehearsal
 
 Talk limit 10:00 (DistEdu), team cap 9:15. Spoken notes 4:56 at 125 words a minute (617 words, the demo slide's 0:08 included), plus 3:51 in the browser (3:40 of script, 0:11 to switch), total 8:47, 0:28 under 9:15.
-So the demo slot can stretch from 4:00 to 4:28 and the talk still ends by 9:15.
+So the demo slot can stretch from 3:59 to 4:27 and the talk still ends by 9:15.
 Recount after every notes edit: `node build.mjs --md`, then `notes.py` from Andrii's slides skill (words in the HTML comments before `[[d]]`, 125 a minute). Then recheck the table «Time per person» below.
 
 ## Time per person
@@ -45,7 +45,7 @@ Changed on 08.12 (round 5, cinematic pass, checked with Fable, Opus and Neon): s
 
 Changed on 08.12 (round 4): the title shows the full, real home page (all courses), with only rateukma.com and «команда Rate UKMA» under the heading; slide 3 has no title and fills the screen with four real screenshots (the full-screen map with a course hovered, a course page and the home page in dark theme at phone width, a whole anonymous review); the parser slide shows both sources, САЗ and smart.ukma; Milana gets her own slide 10 on the analytics she built, with a real Grafana dashboard and the first funnel (130 sessions, 18 reached the rating form, 11 rated); the AI miss is in plain words; MVP names the unfinished story; wording follows a native-speaker pass by three models (Fable, Opus, Neon).
 
-Fallback: if the demo is not back on slides by 6:30, Анастасія Алексєєнко and Мілана Горалевич keep their slides but say only the first two sentences each; Андрій Валеня's parser slide shrinks to its last sentence first.
+Fallback: slides 9–14 take 2:39, so the demo must be back on slides by 6:36. If it is later, Андрій Валеня's parser slide shrinks to its last sentence first, then Анастасія Алексєєнко says only the first two sentences per slide. The AI part (criterion 3) stays whole: Мілана Горалевич keeps the three levels and the review order on slide 12.
 If the live site fails: switch to the local stack (`./scripts/demo.sh --app-only`), and play `demo-video/rate-ukma-demo.mp4` (1:39, captions) only while it comes up. The course scores slides or static pictures 0 of 6, and a video is not a live demo either.
 
 ## Five numbers to know without the slide
