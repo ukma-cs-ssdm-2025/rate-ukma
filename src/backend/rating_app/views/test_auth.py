@@ -48,7 +48,7 @@ def test_logout_successful(mock_logout, api_client):
 
 
 def test_session_returns_unauthorized_for_anonymous(api_client):
-    response = api_client.get("/api/v1/auth/session/")
+    response = api_client.get(reverse("session"))
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
@@ -64,7 +64,7 @@ def test_session_returns_is_student_true_for_student_user(
     api_client.force_authenticate(user=user)
 
     # Act
-    response = api_client.get("/api/v1/auth/session/")
+    response = api_client.get(reverse("session"))
 
     # Assert
     assert response.status_code == status.HTTP_200_OK
@@ -86,7 +86,7 @@ def test_session_returns_is_student_false_for_non_student_user(api_client, user_
     api_client.force_authenticate(user=user)
 
     # Act
-    response = api_client.get("/api/v1/auth/session/")
+    response = api_client.get(reverse("session"))
 
     # Assert
     assert response.status_code == status.HTTP_200_OK
@@ -106,7 +106,7 @@ def test_session_returns_is_superuser_true_for_superuser(api_client, user_factor
     api_client.force_authenticate(user=user)
 
     # Act
-    response = api_client.get("/api/v1/auth/session/")
+    response = api_client.get(reverse("session"))
 
     # Assert
     assert response.status_code == status.HTTP_200_OK
