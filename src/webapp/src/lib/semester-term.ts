@@ -32,3 +32,23 @@ export function getSemesterDisplay(
 ): string {
 	return `${getSemesterTermDisplay(term, fallback)} ${year}`;
 }
+
+export const TERM_START_MONTH = {
+	SPRING: 0,
+	SUMMER: 4,
+	FALL: 8,
+} satisfies Record<SemesterTermEnum, number>;
+
+export type SemesterTiming = "past" | "current" | "future";
+
+export function semesterTiming(
+	year: number,
+	season: SemesterTermEnum,
+	now: Date,
+): SemesterTiming {
+	const startMonth = TERM_START_MONTH[season];
+	if (now < new Date(year, startMonth, 1)) {
+		return "future";
+	}
+	return now < new Date(year, startMonth + 4, 1) ? "current" : "past";
+}
