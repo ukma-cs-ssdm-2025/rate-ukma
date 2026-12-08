@@ -1,138 +1,96 @@
-import type { ReactNode } from "react";
-
-import { render, screen } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-	DEFAULT_COURSE_FILTERS_PARAMS,
-	useCourseFiltersParams,
-} from "@/features/courses/courseFiltersParams";
-import { useCoursesList } from "@/lib/api/generated";
+import { testIds } from "@/lib/test-ids";
+import { FakeApiError, fakeApi } from "@/test-utils/api";
+import { createMockCourse } from "@/test-utils/factories";
+import { renderWithProviders, screen } from "@/test-utils/render";
 import { CoursesPage } from "./CoursesPage";
 
-vi.mock("@/components/Layout", () => {
-	return {
-		default: ({ children }: { children: ReactNode }) => <>{children}</>,
-	};
-});
+const { fetcherMock } = vi.hoisted(() => ({ fetcherMock: vi.fn() }));
 
-vi.mock("@/features/courses/components/CoursesTable", () => {
-	return {
-		CoursesTable: ({ params }: { params: { q: string } }) => (
-			<div>
-				<div data-testid="courses-table" />
-				<input data-testid="courses-search-input" readOnly value={params.q} />
-			</div>
-		),
-	};
-});
+vi.mock("@/lib/api/apiClient", async () => ({
+	...(await vi.importActual("@/lib/api/apiClient")),
+	authorizedFetcher: fetcherMock,
+}));
 
-vi.mock("@/features/promo/components/PromoBanner", () => {
-	return {
-		PromoBanner: () => null,
-	};
-});
+vi.mock("@tanstack/react-router", async () => ({
+	...(await vi.importActual("@tanstack/react-router")),
+	Link: (await import("@/test-utils/router")).MockLink,
+}));
 
-vi.mock("@/features/feed/components/FeedStrip", () => {
-	return {
-		FeedStrip: () => null,
-	};
-});
+const COURSES_URL = "/api/v1/courses/";
+const COURSE = createMockCourse({ title: "Теорія ігор" });
 
-vi.mock("@/features/courses/courseFiltersParams", async () => {
-	const actual = await vi.importActual<
-		typeof import("@/features/courses/courseFiltersParams")
-	>("@/features/courses/courseFiltersParams");
+function coursePage(items: unknown[]) {
+	return { items, page: 1, page_size: 10, total: items.length, total_pages: 1 };
+}
 
-	return {
-		...actual,
-		useCourseFiltersParams: vi.fn(),
-	};
-});
+function serveCourses(reply: unknown) {
+	fetcherMock.mockImplementation(fakeApi({ [`GET ${COURSES_URL}`]: reply }));
+}
 
-vi.mock("@/lib/api/generated", () => {
-	return {
-		useCoursesList: vi.fn(),
-	};
+function courseRequests() {
+	return fetcherMock.mock.calls
+		.map(([config]) => config)
+		.filter((config) => config.url === COURSES_URL);
+}
+
+function renderPage(searchParams = "") {
+	return renderWithProviders(
+		<NuqsTestingAdapter searchParams={searchParams}>
+			<CoursesPage />
+		</NuqsTestingAdapter>,
+		{
+			queryClient: new QueryClient({
+				defaultOptions: { queries: { retry: false } },
+			}),
+		},
+	);
+}
+
+beforeEach(() => {
+	fetcherMock.mockReset();
+	serveCourses(coursePage([COURSE]));
 });
 
 describe("CoursesPage", () => {
-	it("renders error state and calls refetch on retry", async () => {
-		const user = userEvent.setup();
-		const setParams = vi.fn();
-		vi.mocked(useCourseFiltersParams).mockReturnValue([
-			{ ...DEFAULT_COURSE_FILTERS_PARAMS, q: "test" },
-			setParams,
-		]);
+	it("shows the error state and loads the courses on retry, keeping the search", async () => {
+		serveCourses(() => {
+			throw new FakeApiError(500, "Server error");
+		});
+		renderPage("?q=test");
 
-		const refetch = vi.fn();
-		vi.mocked(useCoursesList).mockReturnValue({
-			data: undefined,
-			isFetching: false,
-			isError: true,
-			refetch,
-		} as unknown as ReturnType<typeof useCoursesList>);
+		const retry = await screen.findByTestId("courses-retry-button");
+		serveCourses(coursePage([COURSE]));
+		await userEvent.click(retry);
 
-		render(<CoursesPage />);
-
-		const retryButton = screen.getByTestId("courses-retry-button");
-		await user.click(retryButton);
-
-		expect(refetch).toHaveBeenCalledTimes(1);
-		expect(setParams).not.toHaveBeenCalled();
+		expect(await screen.findByText("Теорія ігор")).toBeInTheDocument();
+		expect(screen.getByTestId(testIds.courses.searchInput)).toHaveValue("test");
 	});
 
-	it("renders courses table when query succeeds", () => {
-		const setParams = vi.fn();
-		vi.mocked(useCourseFiltersParams).mockReturnValue([
-			{ ...DEFAULT_COURSE_FILTERS_PARAMS, q: "persisted" },
-			setParams,
-		]);
+	it("renders the courses table with the search from the URL", async () => {
+		renderPage("?q=persisted");
 
-		vi.mocked(useCoursesList).mockReturnValue({
-			data: {
-				items: [],
-				page: 1,
-				page_size: 10,
-				total: 0,
-				total_pages: 0,
-			},
-			isFetching: false,
-			isError: false,
-			refetch: vi.fn(),
-		} as unknown as ReturnType<typeof useCoursesList>);
-
-		render(<CoursesPage />);
-
+		expect(await screen.findByText("Теорія ігор")).toBeInTheDocument();
 		expect(screen.queryByTestId("courses-error-state")).not.toBeInTheDocument();
-		expect(screen.getByTestId("courses-table")).toBeInTheDocument();
-		expect(screen.getByTestId("courses-search-input")).toHaveValue("persisted");
-		expect(vi.mocked(useCoursesList)).toHaveBeenCalledWith(
-			expect.objectContaining({ last_review_order: undefined }),
-			expect.anything(),
+		expect(screen.getByTestId(testIds.courses.searchInput)).toHaveValue(
+			"persisted",
 		);
+		expect(courseRequests().at(-1)?.params).toMatchObject({
+			name: "persisted",
+			last_review_order: undefined,
+		});
 	});
 
-	it("uses newest review sorting when explicitly selected", () => {
-		const setParams = vi.fn();
-		vi.mocked(useCourseFiltersParams).mockReturnValue([
-			{ ...DEFAULT_COURSE_FILTERS_PARAMS, reviewSort: "newest" },
-			setParams,
-		]);
+	it("uses newest review sorting when explicitly selected", async () => {
+		renderPage("?reviewSort=newest");
 
-		vi.mocked(useCoursesList).mockReturnValue({
-			data: { items: [], page: 1, page_size: 10, total: 0, total_pages: 0 },
-			isFetching: false,
-			isError: false,
-			refetch: vi.fn(),
-		} as unknown as ReturnType<typeof useCoursesList>);
-
-		render(<CoursesPage />);
-
-		expect(vi.mocked(useCoursesList)).toHaveBeenCalledWith(
-			expect.objectContaining({ last_review_order: "desc" }),
-			expect.anything(),
-		);
+		await screen.findByText("Теорія ігор");
+		expect(courseRequests().at(-1)?.params).toMatchObject({
+			last_review_order: "desc",
+		});
 	});
 });

@@ -1,3 +1,6 @@
+import type { ComponentProps } from "react";
+
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -6,12 +9,12 @@ import {
 } from "@/lib/api/generated";
 import { toast } from "@/components/ui/Toaster";
 import { testIds } from "@/lib/test-ids";
-import { render, screen } from "@/test-utils/render";
+import { render, screen, within } from "@/test-utils/render";
 import { RatingContinuationContext } from "../RatingContinuationContext";
 import { RatingModal } from "./RatingModal";
-import type { RatingFormData } from "../ratingFormSchema";
 
-vi.mock("@/components/ui/Toaster", () => ({
+vi.mock("sonner", async () => ({
+	...(await vi.importActual("sonner")),
 	toast: { success: vi.fn(), error: vi.fn() },
 }));
 
@@ -22,21 +25,7 @@ vi.mock("@/lib/api/generated", async (importOriginal) => {
 		...actual,
 		useCoursesRatingsCreate: vi.fn(),
 		useCoursesRatingsPartialUpdate: vi.fn(),
-	};
-});
-
-let capturedSubmit: ((data: RatingFormData) => Promise<void>) | undefined;
-
-vi.mock("./RatingForm", () => {
-	return {
-		RatingForm: ({
-			onSubmit,
-		}: {
-			onSubmit: (data: RatingFormData) => Promise<void>;
-		}) => {
-			capturedSubmit = onSubmit;
-			return <div data-testid="rating-form-stub" />;
-		},
+		useCoursesInstructorsRetrieve: () => ({ data: [] }),
 	};
 });
 
@@ -50,19 +39,25 @@ const EXISTING = {
 	is_anonymous: false,
 };
 
-function formData(over: Partial<RatingFormData>): RatingFormData {
-	return {
-		difficulty: 3,
-		usefulness: 4,
-		comment: "",
-		instructor_ids: [],
-		instructor: "Сегін",
-		is_anonymous: false,
-		...over,
-	};
+const INSTRUCTOR = {
+	id: "33333333-3333-4333-8333-333333333333",
+	first_name: "Олена",
+	last_name: "Сегін",
+	patronymic: "Петрівна",
+};
+
+async function submit() {
+	await userEvent.click(screen.getByTestId(testIds.rating.submitButton));
 }
 
-function renderModal() {
+async function rate(name: string) {
+	const scores = screen.getByRole("radiogroup", { name });
+	await userEvent.click(within(scores).getByRole("radio", { name: "4 з 5" }));
+}
+
+function renderModal(
+	existing: ComponentProps<typeof RatingModal>["existingRating"] = EXISTING,
+) {
 	const mutateAsync = vi.fn().mockResolvedValue({});
 	vi.mocked(useCoursesRatingsPartialUpdate).mockReturnValue({
 		mutateAsync,
@@ -79,7 +74,7 @@ function renderModal() {
 			onClose={vi.fn()}
 			courseId="22222222-2222-2222-2222-222222222222"
 			courseName="Алгоритми та структури даних"
-			existingRating={EXISTING}
+			existingRating={existing}
 		/>,
 	);
 
@@ -111,14 +106,12 @@ function renderModalWithoutCourseName() {
 
 describe("RatingModal instructor write path", () => {
 	it("clears the legacy text when instructors are selected", async () => {
-		const mutateAsync = renderModal();
+		const mutateAsync = renderModal({ ...EXISTING, instructors: [INSTRUCTOR] });
 
-		await capturedSubmit?.(
-			formData({ instructor_ids: ["33333333-3333-3333-3333-333333333333"] }),
-		);
+		await submit();
 
 		expect(mutateAsync.mock.calls[0][0].data).toMatchObject({
-			instructor_ids: ["33333333-3333-3333-3333-333333333333"],
+			instructor_ids: [INSTRUCTOR.id],
 			instructor: "",
 		});
 	});
@@ -126,7 +119,7 @@ describe("RatingModal instructor write path", () => {
 	it("leaves the legacy text untouched when nothing is selected", async () => {
 		const mutateAsync = renderModal();
 
-		await capturedSubmit?.(formData({ instructor_ids: [] }));
+		await submit();
 
 		const { data } = mutateAsync.mock.calls[0][0];
 		expect(data.instructor_ids).toEqual([]);
@@ -181,8 +174,11 @@ describe("RatingModal new-rating continuation behind fe_rate_flow", () => {
 
 	it("hands the saved rating to the continuation when the flag is on", async () => {
 		const { complete, onClose } = renderCreate({ fe_rate_flow: true });
+		await rate("Складність");
+		await rate("Корисність");
+		await userEvent.click(screen.getByTestId(testIds.rating.anonymousCheckbox));
 
-		await capturedSubmit?.(formData({ is_anonymous: true }));
+		await submit();
 
 		expect(complete).toHaveBeenCalledWith(
 			{
@@ -201,8 +197,10 @@ describe("RatingModal new-rating continuation behind fe_rate_flow", () => {
 		"saves and closes without a continuation when the flag is %s",
 		async (_name, flags, flagsReady) => {
 			const { complete, onClose, onSuccess } = renderCreate(flags, flagsReady);
+			await rate("Складність");
+			await rate("Корисність");
 
-			await capturedSubmit?.(formData({}));
+			await submit();
 
 			expect(complete).not.toHaveBeenCalled();
 			expect(toast.success).toHaveBeenCalledWith("Оцінку успішно додано");

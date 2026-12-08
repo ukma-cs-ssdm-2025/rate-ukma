@@ -20,17 +20,14 @@ const { sessionRetrieveMock } = vi.hoisted(() => ({
 	sessionRetrieveMock: vi.fn(),
 }));
 
+vi.mock("@tanstack/react-router", async () => ({
+	...(await vi.importActual("@tanstack/react-router")),
+	Link: (await import("@/test-utils/router")).MockLink,
+}));
+
 vi.mock("@/lib/api/generated", async () => ({
 	...(await vi.importActual("@/lib/api/generated")),
 	authSessionRetrieve: sessionRetrieveMock,
-}));
-
-vi.mock("@/components/ModeToggle", () => ({
-	ModeToggle: () => null,
-}));
-
-vi.mock("@/components/Logo", () => ({
-	Logo: () => null,
 }));
 
 vi.mock("@/env", async () => {

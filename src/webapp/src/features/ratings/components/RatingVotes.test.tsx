@@ -16,7 +16,8 @@ vi.mock("@/lib/api/generated", async (importOriginal) => ({
 	useRatingsVotesDestroy: () => ({ mutateAsync: deleteVote }),
 }));
 
-vi.mock("@/components/ui/Toaster", () => ({
+vi.mock("sonner", async () => ({
+	...(await vi.importActual("sonner")),
 	toast: { error: toastError },
 }));
 

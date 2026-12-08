@@ -3,28 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { testIds } from "@/lib/test-ids";
+import { fakeApi } from "@/test-utils/api";
 import { renderWithProviders } from "@/test-utils/render";
 import { NotificationBell } from "./NotificationBell";
 
-const mockMarkAllRead = vi.fn();
-const mockMarkGroupRead = vi.fn();
-const mockResetPagination = vi.fn();
-const mockRefetch = vi.fn();
-const mockLoadMore = vi.fn();
+const { fetcherMock } = vi.hoisted(() => ({ fetcherMock: vi.fn() }));
 
-const mockUseUnreadCount = vi.fn();
-const mockUseNotifications = vi.fn();
-
-vi.mock("../hooks/useNotifications", () => ({
-	useUnreadCount: (...args: unknown[]) => mockUseUnreadCount(...args),
-	useNotifications: (...args: unknown[]) => mockUseNotifications(...args),
-	useMarkAllRead: () => ({
-		markAllRead: mockMarkAllRead,
-		isPending: false,
-	}),
-	useMarkGroupRead: () => ({
-		markGroupRead: mockMarkGroupRead,
-	}),
+vi.mock("@/lib/api/apiClient", async () => ({
+	...(await vi.importActual("@/lib/api/apiClient")),
+	authorizedFetcher: fetcherMock,
 }));
 
 vi.mock("@tanstack/react-router", async () => {
@@ -49,83 +36,79 @@ vi.mock("@tanstack/react-router", async () => {
 	};
 });
 
-function setupDefaultMocks({
+type Notification = {
+	group_key: string;
+	event_type: string;
+	message: string;
+	is_unread: boolean;
+};
+
+function serve({
 	unreadCount = 0,
 	notifications = [],
-	isLoading = false,
-	isError = false,
-	hasMore = false,
 }: {
 	unreadCount?: number;
-	notifications?: Array<{
-		group_key: string;
-		event_type: string;
-		message: string;
-		is_unread: boolean;
-		course_id?: string | null;
-		latest_created_at?: string;
-		count?: number;
-	}>;
-	isLoading?: boolean;
-	isError?: boolean;
-	hasMore?: boolean;
+	notifications?: Notification[];
 } = {}) {
-	mockUseUnreadCount.mockReturnValue({ data: { count: unreadCount } });
-	mockUseNotifications.mockReturnValue({
-		notifications,
-		isLoading,
-		isError,
-		refetch: mockRefetch,
-		isRefetching: false,
-		loadMore: mockLoadMore,
-		isLoadingMore: false,
-		hasMore,
-		resetPagination: mockResetPagination,
-	});
+	let count = unreadCount;
+	fetcherMock.mockImplementation(
+		fakeApi({
+			"GET /api/v1/notifications/unread-count/": () => ({ count }),
+			"GET /api/v1/notifications/": notifications,
+			"POST /api/v1/notifications/mark-read/": () => {
+				count = 0;
+				return {};
+			},
+		}),
+	);
+}
+
+function renderBell() {
+	return renderWithProviders(<NotificationBell />, { auth: {} });
 }
 
 describe("NotificationBell", () => {
 	beforeEach(() => {
-		vi.clearAllMocks();
-		setupDefaultMocks();
+		fetcherMock.mockReset();
+		serve();
 	});
 
 	it("should not show badge when unread count is 0", () => {
-		setupDefaultMocks({ unreadCount: 0 });
-		renderWithProviders(<NotificationBell />);
+		serve({ unreadCount: 0 });
+		renderBell();
 
 		const button = screen.getByTestId(testIds.notifications.bellTrigger);
 		expect(button.querySelector("span")).not.toBeInTheDocument();
 	});
 
-	it("should show badge with unread count", () => {
-		setupDefaultMocks({ unreadCount: 5 });
-		renderWithProviders(<NotificationBell />);
+	it("should show badge with unread count", async () => {
+		serve({ unreadCount: 5 });
+		renderBell();
 
-		expect(screen.getByText("5")).toBeInTheDocument();
+		expect(await screen.findByText("5")).toBeInTheDocument();
 	});
 
-	it("should show 99+ for large unread counts", () => {
-		setupDefaultMocks({ unreadCount: 150 });
-		renderWithProviders(<NotificationBell />);
+	it("should show 99+ for large unread counts", async () => {
+		serve({ unreadCount: 150 });
+		renderBell();
 
-		expect(screen.getByText("99+")).toBeInTheDocument();
+		expect(await screen.findByText("99+")).toBeInTheDocument();
 	});
 
-	it("should include unread count in aria-label", () => {
-		setupDefaultMocks({ unreadCount: 3 });
-		renderWithProviders(<NotificationBell />);
+	it("should include unread count in aria-label", async () => {
+		serve({ unreadCount: 3 });
+		renderBell();
 
 		expect(
-			screen.getByLabelText("Сповіщення (3 непрочитаних)"),
+			await screen.findByLabelText("Сповіщення (3 непрочитаних)"),
 		).toBeInTheDocument();
 	});
 
 	it("should not show mark-all-read button when no unread notifications", async () => {
 		const user = userEvent.setup();
-		setupDefaultMocks({ unreadCount: 0 });
+		serve({ unreadCount: 0 });
 
-		renderWithProviders(<NotificationBell />);
+		renderBell();
 
 		await user.click(screen.getByTestId(testIds.notifications.bellTrigger));
 
@@ -139,12 +122,13 @@ describe("NotificationBell", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("should call markAllRead and resetPagination when mark-all-read is clicked", async () => {
+	it("clears the unread badge when mark-all-read is clicked", async () => {
 		const user = userEvent.setup();
-		setupDefaultMocks({ unreadCount: 3 });
+		serve({ unreadCount: 3 });
 
-		renderWithProviders(<NotificationBell />);
+		renderBell();
 
+		await screen.findByText("3");
 		await user.click(screen.getByTestId(testIds.notifications.bellTrigger));
 
 		await waitFor(() => {
@@ -154,15 +138,18 @@ describe("NotificationBell", () => {
 		});
 
 		await user.click(screen.getByTestId(testIds.notifications.markReadButton));
-		expect(mockMarkAllRead).toHaveBeenCalledTimes(1);
-		expect(mockResetPagination).toHaveBeenCalledTimes(1);
+		await waitFor(() =>
+			expect(
+				screen.getByLabelText(/^Сповіщення/, { selector: "button" }),
+			).not.toHaveAccessibleName(/непрочитаних/),
+		);
 	});
 
 	it("should show empty state when no notifications exist", async () => {
 		const user = userEvent.setup();
-		setupDefaultMocks({ notifications: [] });
+		serve({ notifications: [] });
 
-		renderWithProviders(<NotificationBell />);
+		renderBell();
 
 		await user.click(screen.getByTestId(testIds.notifications.bellTrigger));
 
