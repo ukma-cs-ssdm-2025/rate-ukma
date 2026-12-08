@@ -4,25 +4,32 @@ import plugin, { mockTargetProblem } from "./no-mock-own-modules.ts";
 import type { Node } from "./no-mock-own-modules.ts";
 
 describe("mockTargetProblem", () => {
+	const inLibApi = "/repo/src/webapp/src/lib/api/x.test.ts";
+	const inFlags = "/repo/src/webapp/src/lib/feature-flags/x.test.tsx";
+
 	it.each([
-		"@/lib/api/apiClient",
-		"@/lib/api/generated",
-		"../api/generated",
-		"@/env",
-		"@tanstack/react-router",
-		"@sentry/react",
-	])("allows the HTTP edge and packages: %s", (specifier) => {
-		expect(mockTargetProblem(specifier)).toBeUndefined();
+		["@/lib/api/apiClient", inFlags],
+		["@/lib/api/generated", inFlags],
+		["@/env", inFlags],
+		["../api/generated", inFlags],
+		["./apiClient", inLibApi],
+		["../../env", inLibApi],
+		["@tanstack/react-router", inFlags],
+		["@sentry/react", inFlags],
+	])("allows the HTTP edge and packages: %s from %s", (specifier, file) => {
+		expect(mockTargetProblem(specifier, file)).toBeUndefined();
 	});
 
 	it.each([
-		"@/lib/auth/useAuth",
-		"@/features/courses/components/CoursesTable",
-		"./RatingModal",
-		"../hooks/usePersonalPlan",
-		"@/lib/api/apiClientHelpers",
-	])("rejects our own module: %s", (specifier) => {
-		expect(mockTargetProblem(specifier)).toBeDefined();
+		["@/lib/auth/useAuth", inFlags],
+		["@/features/courses/components/CoursesTable", inFlags],
+		["./RatingModal", inFlags],
+		["../hooks/usePersonalPlan", inFlags],
+		["@/lib/api/apiClientHelpers", inFlags],
+		["./networkError", inLibApi],
+		["../generated", inLibApi],
+	])("rejects our own module: %s from %s", (specifier, file) => {
+		expect(mockTargetProblem(specifier, file)).toBeDefined();
 	});
 });
 
@@ -40,7 +47,10 @@ describe("no-mock-own-modules", () => {
 	const reported = (call: Node) => {
 		const messages: string[] = [];
 		plugin.rules["no-mock-own-modules"]
-			.create({ report: ({ message }) => messages.push(message) })
+			.create({
+				filename: "/repo/src/webapp/src/features/x.test.tsx",
+				report: ({ message }) => messages.push(message),
+			})
 			.CallExpression(call);
 		return messages.length;
 	};
