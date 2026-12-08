@@ -10,14 +10,6 @@ import {
 	SPOTLIGHT_START_MS,
 } from "./AuthShell";
 
-vi.mock("@/components/ModeToggle", () => ({
-	ModeToggle: () => null,
-}));
-
-vi.mock("@/components/Logo", () => ({
-	Logo: () => null,
-}));
-
 const FIRST_COURSE = "Архітектура обчислювальних систем";
 const SECOND_COURSE = "Політична економія";
 const HOVERED_COURSE = "Військова соціологія";
@@ -81,6 +73,11 @@ function dotOf(course: string) {
 		.findIndex((tooltip) => tooltip.textContent?.includes(course));
 	return screen.getAllByTestId(testIds.authShell.dot)[index];
 }
+
+vi.mock("@tanstack/react-router", async () => ({
+	...(await vi.importActual("@tanstack/react-router")),
+	Link: (await import("@/test-utils/router")).MockLink,
+}));
 
 describe("AuthShell course carousel", () => {
 	beforeEach(() => {

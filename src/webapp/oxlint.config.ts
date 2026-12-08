@@ -113,7 +113,7 @@ export default defineConfig({
 		...LAYER_OVERRIDES,
 		...(allowlistOff
 			? []
-			: Object.entries(LINT_ALLOWLIST)
+			: Object.entries<string[]>(LINT_ALLOWLIST)
 					.filter(([, files]) => files.length > 0)
 					.map(([rule, files]) => ({
 						files,

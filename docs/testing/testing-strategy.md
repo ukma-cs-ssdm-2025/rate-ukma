@@ -30,7 +30,7 @@ Not worth a test: a framework or library doing its job (DRF field types, Django 
 ## Webapp unit and component (Vitest, `src/webapp/src`)
 
 - Pure logic lives in plain `.ts` modules and is tested without React.
-- Components: render with the real providers and drive them with `userEvent`, querying by role, label or text. Feed data at the HTTP edge: mock `authorizedFetcher` (`lib/api/apiClient.ts`) so the generated client stays under test, or stub the generated query hook for a page that only displays data.
+- Components: render with the real providers and drive them with `userEvent`, querying by role, label or text. Feed data at the HTTP edge: mock `authorizedFetcher` (`lib/api/apiClient.ts`) with `fakeApi` from `test-utils/api.ts` so the generated client stays under test, or stub the generated query hook for a page that only displays data. Sign a user in with `render(ui, { auth: { isStudent: true } })`, not by mocking `useAuth`.
 - Don't `vi.mock` our own components or feature hooks to assert they were called. Stub a child only when it does network or animation the test can't run.
 - No snapshot tests, no class-name assertions unless the class is the behaviour (a tone that encodes meaning).
 

@@ -5,12 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { authorizedHttpClient } from "@/lib/api/apiClient";
 import { stubBrowserLocation } from "@/lib/api/browserMocks.test-support";
 import { resetRedirectFlag } from "@/lib/api/networkError";
-import { notifySessionExpired } from "@/lib/auth/sessionExpiry";
+import { setSessionExpiryListener } from "@/lib/auth/sessionExpiry";
 import { sendProductEvent } from "./sendProductEvent";
-
-vi.mock("@/lib/auth/sessionExpiry", () => ({
-	notifySessionExpired: vi.fn(),
-}));
 
 vi.mock("@sentry/react", () => ({
 	captureException: vi.fn(),
@@ -22,6 +18,17 @@ const COURSE_VIEW = {
 	page: "/courses/$courseId",
 	course: "course-1",
 } as const;
+
+const onSessionExpired = vi.fn();
+
+beforeEach(() => {
+	onSessionExpired.mockClear();
+	setSessionExpiryListener(onSessionExpired);
+});
+
+afterEach(() => {
+	setSessionExpiryListener(null);
+});
 
 describe("sendProductEvent", () => {
 	let mockAxios: MockAdapter;
@@ -53,7 +60,7 @@ describe("sendProductEvent", () => {
 			// Assert
 			await vi.waitFor(() => expect(mockAxios.history.post).toHaveLength(1));
 			await new Promise((resolve) => setTimeout(resolve, 0));
-			expect(notifySessionExpired).not.toHaveBeenCalled();
+			expect(onSessionExpired).not.toHaveBeenCalled();
 			expect(Sentry.captureException).not.toHaveBeenCalled();
 		},
 	);
@@ -71,7 +78,7 @@ describe("sendProductEvent", () => {
 			await vi.waitFor(() =>
 				expect(Sentry.captureException).toHaveBeenCalledTimes(1),
 			);
-			expect(notifySessionExpired).not.toHaveBeenCalled();
+			expect(onSessionExpired).not.toHaveBeenCalled();
 			expect(mockWindowReplace).not.toHaveBeenCalled();
 		},
 	);

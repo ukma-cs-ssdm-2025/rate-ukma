@@ -1,48 +1,66 @@
+import type { AxiosRequestConfig } from "axios";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { fakeApi } from "@/test-utils/api";
 import { render, screen } from "@/test-utils/render";
 import { InstructorFilterSelect } from "./InstructorFilterSelect";
-import { useInfiniteInstructors } from "../hooks/useInfiniteInstructors";
 
-vi.mock("../hooks/useInfiniteInstructors", () => ({
-	useInfiniteInstructors: vi.fn(),
+const { fetcherMock } = vi.hoisted(() => ({ fetcherMock: vi.fn() }));
+
+vi.mock("@/lib/api/apiClient", async () => ({
+	...(await vi.importActual("@/lib/api/apiClient")),
+	authorizedFetcher: fetcherMock,
 }));
 
-const mockedHook = vi.mocked(useInfiniteInstructors);
+const MENTIONED = {
+	id: "instructor-1",
+	last_name: "Сегін",
+	first_name: "Олена",
+	patronymic: "Петрівна",
+};
+const NEVER_MENTIONED = {
+	id: "instructor-2",
+	last_name: "Коваль",
+	first_name: "Тарас",
+	patronymic: "Іванович",
+};
 
-function mockHook() {
-	mockedHook.mockReturnValue({
-		allInstructors: [],
-		total: 0,
-		hasMore: false,
-		isLoading: false,
-		isFetchingNextPage: false,
-		loaderRef: { current: null },
-	});
+function page(items: unknown[]) {
+	return { items, total: items.length, page: 1, next_page: null };
 }
 
 beforeEach(() => {
-	vi.clearAllMocks();
-	mockHook();
+	fetcherMock.mockReset();
+	fetcherMock.mockImplementation(
+		fakeApi({
+			"GET /api/v1/instructors/": (config: AxiosRequestConfig) =>
+				config.params?.mentioned_only
+					? page([MENTIONED])
+					: page([MENTIONED, NEVER_MENTIONED]),
+		}),
+	);
 });
 
 describe("InstructorFilterSelect", () => {
-	it("should forward mentionedOnly to the instructors query", () => {
+	it("lists only instructors mentioned in ratings when mentionedOnly is set", async () => {
 		render(
 			<InstructorFilterSelect value="" onChange={vi.fn()} mentionedOnly />,
 		);
 
-		expect(screen.getByRole("combobox")).toBeInTheDocument();
-		expect(mockedHook).toHaveBeenCalledWith(
-			expect.objectContaining({ mentionedOnly: true }),
-		);
+		await userEvent.click(screen.getByRole("combobox"));
+
+		expect(await screen.findByText("Сегін Олена Петрівна")).toBeInTheDocument();
+		expect(screen.queryByText("Коваль Тарас Іванович")).not.toBeInTheDocument();
 	});
 
-	it("should not scope the query by default", () => {
+	it("lists every instructor by default", async () => {
 		render(<InstructorFilterSelect value="" onChange={vi.fn()} />);
 
-		expect(mockedHook).toHaveBeenCalledWith(
-			expect.objectContaining({ mentionedOnly: false }),
-		);
+		await userEvent.click(screen.getByRole("combobox"));
+
+		expect(
+			await screen.findByText("Коваль Тарас Іванович"),
+		).toBeInTheDocument();
 	});
 });
