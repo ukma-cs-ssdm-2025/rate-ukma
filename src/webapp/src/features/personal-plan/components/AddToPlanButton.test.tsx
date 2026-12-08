@@ -1,6 +1,8 @@
+import { QueryClient } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getStudentsMePlanRetrieveQueryKey } from "@/lib/api/generated";
 import type { PlanYear } from "@/lib/api/generated";
 import { testIds } from "@/lib/test-ids";
 import { fakeApi, never } from "@/test-utils/api";
@@ -92,11 +94,27 @@ function servePlan(years: PlanYear[]) {
 	);
 }
 
-function render(options: { isStudent?: boolean; flagOn?: boolean } = {}) {
+function render(
+	options: {
+		isStudent?: boolean;
+		flagOn?: boolean;
+		queryClient?: QueryClient;
+	} = {},
+) {
 	return renderWithProviders(<AddToPlanButton course={COURSE} />, {
 		auth: { isStudent: options.isStudent ?? true },
 		flags: { fe_personal_plan: options.flagOn ?? true },
+		queryClient: options.queryClient,
 	});
+}
+
+function withLoadedPlan(): QueryClient {
+	const queryClient = new QueryClient();
+	queryClient.setQueryData(getStudentsMePlanRetrieveQueryKey(), {
+		plan_years: [yearWith("none")],
+		current_year_start: 2026,
+	});
+	return queryClient;
 }
 
 beforeEach(() => {
@@ -184,13 +202,19 @@ describe("AddToPlanButton (US-5.1)", () => {
 	});
 
 	it("shows nothing for a user who is not a student", () => {
-		const { container } = render({ isStudent: false });
+		const { container } = render({
+			isStudent: false,
+			queryClient: withLoadedPlan(),
+		});
 
 		expect(container.innerHTML).toBe("");
 	});
 
 	it("shows nothing while the feature flag is off", () => {
-		const { container } = render({ flagOn: false });
+		const { container } = render({
+			flagOn: false,
+			queryClient: withLoadedPlan(),
+		});
 
 		expect(container.innerHTML).toBe("");
 	});

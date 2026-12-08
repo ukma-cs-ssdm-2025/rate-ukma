@@ -11,6 +11,9 @@ describe("mockTargetProblem", () => {
 		["@/lib/api/apiClient", inFlags],
 		["@/lib/api/generated", inFlags],
 		["@/env", inFlags],
+		["@/env.ts", inFlags],
+		["@/lib/api/apiClient.ts", inFlags],
+		["@/lib/api/generated/index.ts", inFlags],
 		["../api/generated", inFlags],
 		["./apiClient", inLibApi],
 		["../../env", inLibApi],
@@ -26,6 +29,8 @@ describe("mockTargetProblem", () => {
 		["./RatingModal", inFlags],
 		["../hooks/usePersonalPlan", inFlags],
 		["@/lib/api/apiClientHelpers", inFlags],
+		["@/lib/api/apiClientHelpers.ts", inFlags],
+		["@/environment", inFlags],
 		["./networkError", inLibApi],
 		["../generated", inLibApi],
 	])("rejects our own module: %s from %s", (specifier, file) => {
