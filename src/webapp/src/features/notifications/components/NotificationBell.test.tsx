@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getNotificationsUnreadCountRetrieveQueryKey } from "@/lib/api/generated";
+import type { NotificationGroup } from "@/lib/api/generated";
 import { testIds } from "@/lib/test-ids";
 import { fakeApi } from "@/test-utils/api";
 import { renderWithProviders } from "@/test-utils/render";
@@ -38,19 +39,12 @@ vi.mock("@tanstack/react-router", async () => {
 	};
 });
 
-type Notification = {
-	group_key: string;
-	event_type: string;
-	message: string;
-	is_unread: boolean;
-};
-
 function serve({
 	unreadCount = 0,
 	notifications = [],
 }: {
 	unreadCount?: number;
-	notifications?: Notification[];
+	notifications?: NotificationGroup[];
 } = {}) {
 	let count = unreadCount;
 	fetcherMock.mockImplementation(
