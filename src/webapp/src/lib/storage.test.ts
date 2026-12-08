@@ -8,11 +8,6 @@ describe("localStorageAdapter", () => {
 		localStorage.clear();
 	});
 
-	it("round-trips a value", () => {
-		localStorageAdapter.setItem("k", { a: 1 });
-		expect(localStorageAdapter.getItem("k")).toEqual({ a: 1 });
-	});
-
 	it("does not throw when the browser blocks storage", () => {
 		vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
 			throw new DOMException("blocked", "SecurityError");

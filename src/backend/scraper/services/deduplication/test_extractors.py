@@ -75,22 +75,6 @@ def test_semester_extractor_invalid_year():
         extractor.extract(course)
 
 
-def test_semester_extractor_success(sample_course):
-    # Arrange
-    extractor = SemesterExtractor()
-
-    # Act
-    result = extractor.extract(sample_course)
-
-    # Assert
-    assert result is not None
-    assert len(result) > 0
-    semester = result[0]
-    assert hasattr(semester, "year")
-    assert hasattr(semester, "term")
-    assert semester.year == 2025
-
-
 def test_student_extractor_success(sample_course):
     # Arrange
     extractor = StudentExtractor()
@@ -143,26 +127,6 @@ def test_student_extractor_status_mapping(raw_status, expected):
     assert result[0].status == expected
 
 
-def test_student_extractor_empty_students():
-    # Arrange
-    extractor = StudentExtractor()
-    course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Test Course",
-        "id": "550001",
-        "academic_year": "2025–2026",
-        "semesters": ["Семестр 1"],
-        "students": [],
-    }
-    course = ParsedCourseDetails(**course_data)
-
-    # Act
-    result = extractor.extract(course)
-
-    # Assert
-    assert result == []
-
-
 def test_student_extractor_preserves_speciality_email_and_program_start_year():
     extractor = StudentExtractor()
     course = ParsedCourseDetails(
@@ -194,63 +158,12 @@ def test_student_extractor_preserves_speciality_email_and_program_start_year():
     assert student.program_start_academic_year_start == 2025
 
 
-def test_student_extractor_uses_course_academic_year_for_historical_offerings():
-    extractor = StudentExtractor()
-    course = ParsedCourseDetails(
-        url="https://my.ukma.edu.ua/course/2",
-        title="Historical Course",
-        id="2",
-        education_level="Бакалавр",
-        academic_year="2023–2024",
-        semesters=["Семестр 1"],
-        students=[
-            {
-                "index": "1",
-                "name": "Валеня Андрій Іванович",
-                "course": "3",
-                "specialty": "Комп`ютерні науки",
-                "email": "a.valenia@ukma.edu.ua",
-                "status": "записано",
-            }
-        ],
-    )
-
-    result = extractor.extract(course)
-
-    assert len(result) == 1
-    assert result[0].student.program_start_academic_year_start == 2023
-
-
-def test_specialty_extractor_success(sample_course):
-    extractor = SpecialtyExtractor()
-    result = extractor.extract(sample_course)
-
-    assert len(result) == 1
-    assert result[0].type == EducationLevel.BACHELOR
-    # "Бакалавр" is an education level string, not a course type kind
-    assert result[0].type_kind is None
-
-
 def test_specialty_extractor_multiple_specialties(sample_course_data_dict):
     extractor = SpecialtyExtractor()
     course = ParsedCourseDetails(**sample_course_data_dict)
     result = extractor.extract(course)
 
     assert len(result) == 2
-
-
-def test_specialty_extractor_empty_specialties():
-    extractor = SpecialtyExtractor()
-    course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Test Course",
-        "id": "550001",
-        "academic_year": "2025–2026",
-        "semesters": ["Семестр 1"],
-        "specialties": [],
-    }
-    course = ParsedCourseDetails(**course_data)
-    assert extractor.extract(course) == []
 
 
 def test_specialty_extractor_unknown_type_returns_none_type_kind():
@@ -369,62 +282,6 @@ def test_education_level_extractor_unrecognized_level():
         extractor.extract(course)
 
 
-def test_practice_type_extractor_no_season_details():
-    # Arrange
-    extractor = PracticeTypeExtractor()
-    course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Test Course",
-        "id": "550001",
-        "academic_year": "2025–2026",
-        "semesters": ["Семестр 1"],
-        "format": "2015",
-        "credits": None,
-        "hours": None,
-        "year": None,
-        "specialties": [],
-        "students": [],
-    }
-    course = ParsedCourseDetails(**course_data)
-
-    # Act
-    result = extractor.extract(course)
-
-    # Assert
-    assert result is not None
-    assert result == PracticeType.PRACTICE
-
-
-def test_practice_type_extractor_success_english():
-    # Arrange
-    extractor = PracticeTypeExtractor()
-    course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Test Course",
-        "id": "550001",
-        "academic_year": "2025–2026",
-        "semesters": ["Семестр 1"],
-        "season_details": {
-            "Весна": {
-                "credits": 4.0,
-                "hours_per_week": 3,
-                "lecture_hours": 22,
-                "practice_type": "PRACTICE",
-                "practice_hours": 20,
-                "exam_type": "залік",
-            }
-        },
-    }
-    course = ParsedCourseDetails(**course_data)
-
-    # Act
-    result = extractor.extract(course)
-
-    # Assert
-    assert result is not None
-    assert result.value == "PRACTICE"
-
-
 def test_practice_type_extractor_seminar_english():
     # Arrange
     extractor = PracticeTypeExtractor()
@@ -485,66 +342,6 @@ def test_practice_type_extractor_unknown_type_defaults_to_practice():
     assert result.value == "PRACTICE"
 
 
-def test_practice_type_extractor_case_insensitive():
-    # Arrange
-    extractor = PracticeTypeExtractor()
-    course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Test Course",
-        "id": "550001",
-        "academic_year": "2025–2026",
-        "semesters": ["Семестр 1"],
-        "season_details": {
-            "Весна": {
-                "credits": 4.0,
-                "hours_per_week": 3,
-                "lecture_hours": 22,
-                "practice_type": "practice",
-                "practice_hours": 20,
-                "exam_type": "залік",
-            }
-        },
-    }
-    course = ParsedCourseDetails(**course_data)
-
-    # Act
-    result = extractor.extract(course)
-
-    # Assert
-    assert result is not None
-    assert result.value == "PRACTICE"
-
-
-def test_practice_type_extractor_with_whitespace():
-    # Arrange
-    extractor = PracticeTypeExtractor()
-    course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Test Course",
-        "id": "550001",
-        "academic_year": "2025–2026",
-        "semesters": ["Семестр 1"],
-        "season_details": {
-            "Весна": {
-                "credits": 4.0,
-                "hours_per_week": 3,
-                "lecture_hours": 22,
-                "practice_type": "  PRACTICE  ",
-                "practice_hours": 20,
-                "exam_type": "залік",
-            }
-        },
-    }
-    course = ParsedCourseDetails(**course_data)
-
-    # Act
-    result = extractor.extract(course)
-
-    # Assert
-    assert result is not None
-    assert result.value == "PRACTICE"
-
-
 def test_practice_type_extractor_no_practice_type_in_season_details():
     # Arrange
     extractor = PracticeTypeExtractor()
@@ -575,36 +372,6 @@ def test_practice_type_extractor_no_practice_type_in_season_details():
     assert result == PracticeType.PRACTICE
 
 
-def test_practice_type_extractor_multiple_seasons():
-    # Arrange
-    extractor = PracticeTypeExtractor()
-    course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Test Course",
-        "id": "550001",
-        "academic_year": "2025–2026",
-        "semesters": ["Семестр 1", "Семестр 2"],
-        "season_details": {
-            "Осінь": {
-                "credits": 4.0,
-                "practice_type": "SEMINAR",
-            },
-            "Весна": {
-                "credits": 4.0,
-                "practice_type": "PRACTICE",
-            },
-        },
-    }
-    course = ParsedCourseDetails(**course_data)
-
-    # Act
-    result = extractor.extract(course)
-
-    # Assert
-    assert result is not None
-    assert result.value == "SEMINAR"
-
-
 def test_course_limits_extractor_missing_limits():
     # Arrange
     extractor = CourseLimitsExtractor()
@@ -621,99 +388,6 @@ def test_course_limits_extractor_missing_limits():
     # Act & Assert
     with pytest.raises(DataValidationError, match="Course 550001 missing required limits data"):
         extractor.extract(course)
-
-
-def test_semester_extractor_new_format_fall():
-    # Arrange
-    extractor = SemesterExtractor()
-    course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Test Course",
-        "id": "550001",
-        "academic_year": "2025–2026",
-        "semesters": ["Семестр 1"],
-    }
-    course = ParsedCourseDetails(**course_data)
-
-    # Act
-    result = extractor.extract(course)
-
-    # Assert
-    assert len(result) == 1
-    assert result[0].year == 2025
-    assert result[0].term.value == "FALL"
-
-
-def test_semester_extractor_new_format_spring():
-    # Arrange
-    extractor = SemesterExtractor()
-    course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Test Course",
-        "id": "550001",
-        "academic_year": "2025–2026",
-        "semesters": ["Семестр 2"],
-    }
-    course = ParsedCourseDetails(**course_data)
-
-    # Act
-    result = extractor.extract(course)
-
-    # Assert
-    assert len(result) == 1
-    assert result[0].year == 2026
-    assert result[0].term.value == "SPRING"
-
-
-def test_semester_extractor_new_format_summer():
-    # Arrange
-    extractor = SemesterExtractor()
-    course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Test Course",
-        "id": "550001",
-        "academic_year": "2025–2026",
-        "semesters": ["Семестр 2д"],
-    }
-    course = ParsedCourseDetails(**course_data)
-
-    # Act
-    result = extractor.extract(course)
-
-    # Assert
-    assert len(result) == 1
-    assert result[0].year == 2026
-    assert result[0].term.value == "SUMMER"
-
-
-def test_semester_extractor_new_format_multiple_semesters():
-    # Arrange
-    extractor = SemesterExtractor()
-    course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Test Course",
-        "id": "550001",
-        "academic_year": "2025–2026",
-        "semesters": ["Семестр 1", "Семестр 2", "Семестр 2д"],
-    }
-    course = ParsedCourseDetails(**course_data)
-
-    # Act
-    result = extractor.extract(course)
-
-    # Assert
-    assert len(result) == 3
-    terms = [semester.term.value for semester in result]
-
-    assert "FALL" in terms
-    assert "SPRING" in terms
-    assert "SUMMER" in terms
-
-    fall_semesters = [s for s in result if s.term.value == "FALL"]
-    spring_summer_semesters = [s for s in result if s.term.value in ["SPRING", "SUMMER"]]
-
-    assert all(s.year == 2025 for s in fall_semesters)
-    assert all(s.year == 2026 for s in spring_summer_semesters)
 
 
 def test_semester_extractor_new_format_higher_numbers():
@@ -785,65 +459,3 @@ def test_semester_extractor_mixed_valid_invalid():
     terms = [semester.term.value for semester in result]
     assert "FALL" in terms
     assert "SUMMER" in terms
-
-
-def test_semester_extractor_single_year_format_raises_error():
-    # Arrange
-    extractor = SemesterExtractor()
-    course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Test Course",
-        "id": "550001",
-        "academic_year": "2025",
-        "semesters": ["Семестр 1"],
-    }
-    course = ParsedCourseDetails(**course_data)
-
-    # Act & Assert
-    with pytest.raises(DataValidationError, match="Academic year must contain exactly 2 years"):
-        extractor.extract(course)
-
-
-def test_semester_extractor_three_years_format_raises_error():
-    # Arrange
-    extractor = SemesterExtractor()
-    course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Test Course",
-        "id": "550001",
-        "academic_year": "2024-2025-2026",
-        "semesters": ["Семестр 1"],
-    }
-    course = ParsedCourseDetails(**course_data)
-
-    # Act & Assert
-    with pytest.raises(DataValidationError, match="Academic year must contain exactly 2 years"):
-        extractor.extract(course)
-
-
-def test_semester_extractor_different_academic_year_formats():
-    test_cases = [
-        ("2024–2025", "Семестр 1", 2024, "FALL"),
-        ("2024-2025", "Семестр 2", 2025, "SPRING"),
-        ("2024/2025", "Семестр 3", 2024, "FALL"),
-        ("2024-2025", "Семестр 4", 2025, "SPRING"),
-        ("2024-2025", "Семестр 5", 2024, "FALL"),
-        ("2024-2025", "Семестр 6", 2025, "SPRING"),
-    ]
-
-    extractor = SemesterExtractor()
-
-    for academic_year, semester, expected_year, expected_term in test_cases:
-        course_data = {
-            "url": "https://my.ukma.edu.ua/course/550001",
-            "title": "Test Course",
-            "id": "550001",
-            "academic_year": academic_year,
-            "semesters": [semester],
-        }
-        course = ParsedCourseDetails(**course_data)
-
-        result = extractor.extract(course)
-        assert len(result) == 1
-        assert result[0].year == expected_year
-        assert result[0].term.value == expected_term

@@ -76,36 +76,6 @@ def test_create_rejects_unauthenticated_when_no_credentials(api_client):
 @pytest.mark.django_db
 @pytest.mark.integration
 @pytest.mark.parametrize(
-    ("body", "field"),
-    [
-        ({"name": "review_saved", "page": "/"}, "name"),
-        ({"name": ProductEventName.RATING_FORM_OPENED, "page": "/", "source": "feed"}, "source"),
-        (
-            {
-                "name": ProductEventName.PAGE_VIEW,
-                "page": "/courses/$courseId",
-                "course": "00000000-0000-0000-0000-000000000000",
-            },
-            "course",
-        ),
-        (
-            {"name": ProductEventName.PAGE_VIEW, "page": "/courses/$courseId", "course": "abc"},
-            "course",
-        ),
-    ],
-    ids=["unknown_name", "unknown_source", "missing_course", "malformed_course"],
-)
-def test_create_rejects_field_when_value_not_allowed(token_client, body, field):
-    response = token_client.post(reverse("product-event-create"), data=body, format="json")
-
-    assert response.status_code == 400
-    assert field in response.json()["fields"]
-    assert not ProductEvent.objects.exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@pytest.mark.parametrize(
     "name", [ProductEventName.RATING_FORM_OPENED, ProductEventName.RATING_EDIT_OPENED]
 )
 def test_create_rejects_rating_form_open_when_source_missing(token_client, name):

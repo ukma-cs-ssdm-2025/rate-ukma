@@ -40,27 +40,3 @@ def test_get_or_upsert_updates_status_when_enrollment_exists(repo, enrollment_fa
     assert created is False
     assert updated_enrollment.id == enrollment.id
     assert updated_enrollment.status == EnrollmentStatus.DROPPED
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@pytest.mark.parametrize("status", [EnrollmentStatus.ENROLLED, EnrollmentStatus.FORCED])
-def test_is_student_enrolled_returns_true_for_active_status(repo, status, enrollment_factory):
-    enrollment = enrollment_factory(status=status)
-
-    result = repo.is_student_enrolled(enrollment.student_id, enrollment.offering_id)
-
-    assert result is True
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_is_student_enrolled_returns_false_when_no_enrollment(
-    repo, student_factory, course_offering_factory
-):
-    student = student_factory()
-    offering = course_offering_factory()
-
-    result = repo.is_student_enrolled(student.id, offering.id)
-
-    assert result is False

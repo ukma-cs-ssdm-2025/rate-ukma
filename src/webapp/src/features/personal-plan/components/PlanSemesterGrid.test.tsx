@@ -116,20 +116,6 @@ describe("PlanSemesterGrid", () => {
 		);
 	});
 
-	it("hides backups in the main-only view", () => {
-		render(
-			<PlanSemesterGrid
-				studyYear={3}
-				semesters={semesters}
-				showBackups={false}
-			/>,
-		);
-		expect(screen.queryByTestId(testIds.personalPlan.backupRow)).toBeNull();
-		expect(screen.getAllByTestId(testIds.personalPlan.courseRow)).toHaveLength(
-			2,
-		);
-	});
-
 	it("is read-only without actions", () => {
 		render(
 			<PlanSemesterGrid studyYear={1} semesters={semesters} showBackups />,

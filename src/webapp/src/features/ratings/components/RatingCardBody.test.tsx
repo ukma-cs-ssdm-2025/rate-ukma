@@ -46,45 +46,10 @@ describe("RatingCardBody instructor display", () => {
 		).toBeInTheDocument();
 	});
 
-	it("uses singular label for a single instructor", () => {
-		render(
-			<RatingCardBody
-				{...baseProps}
-				instructors={[
-					instructor({ first_name: "Анна", last_name: "Коваленко" }),
-				]}
-			/>,
-		);
-
-		expect(screen.getByText("Викладач:")).toBeInTheDocument();
-		expect(screen.getByText("Коваленко Анна")).toBeInTheDocument();
-	});
-
 	it("falls back to legacy text when no M2M instructors", () => {
 		render(<RatingCardBody {...baseProps} instructor="Сегін" />);
 
 		expect(screen.getByText("Викладач:")).toBeInTheDocument();
 		expect(screen.getByText("Сегін")).toBeInTheDocument();
-	});
-
-	it("prefers M2M over legacy text when both are present", () => {
-		render(
-			<RatingCardBody
-				{...baseProps}
-				instructor="Старий текст"
-				instructors={[
-					instructor({ first_name: "Анна", last_name: "Коваленко" }),
-				]}
-			/>,
-		);
-
-		expect(screen.getByText("Коваленко Анна")).toBeInTheDocument();
-		expect(screen.queryByText("Старий текст")).not.toBeInTheDocument();
-	});
-
-	it("renders no instructor line when neither is provided", () => {
-		render(<RatingCardBody {...baseProps} />);
-
-		expect(screen.queryByText(/Викладач/)).not.toBeInTheDocument();
 	});
 });

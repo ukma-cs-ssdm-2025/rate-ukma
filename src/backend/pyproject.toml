@@ -100,7 +100,7 @@ select = [
     "C4", # collections comprehensions
     "UP", # use more modern Python
     "N",  # naming conventions
-    "PT", # pytest style, see docs/testing/backend-tests.md
+    "PT", # pytest style, see docs/testing/testing-strategy.md
     "PGH003", # no blanket type: ignore
     "G004", # no f-strings in logging calls
 ]

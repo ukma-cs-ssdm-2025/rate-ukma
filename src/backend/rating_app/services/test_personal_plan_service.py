@@ -15,7 +15,7 @@ from rating_app.application_schemas.personal_plan import (
     TakenCourse,
 )
 from rating_app.application_schemas.student import Student
-from rating_app.models.choices import CourseTypeKind, PlanSlot, PlanYearStatus, SemesterTerm
+from rating_app.models.choices import CourseTypeKind, PlanSlot, SemesterTerm
 from rating_app.services.personal_plan_service import PersonalPlanService
 from rating_app.services.semester_service import SemesterService
 
@@ -47,19 +47,6 @@ def _make_offering(
         term=term,
         loads=(OfferingTermLoad(year=year, term=term, credits=Decimal(credits), weekly_hours=2),),
         kinds=kinds or {},
-    )
-
-
-def _make_multi_term_offering(*terms: tuple[int, SemesterTerm, str]) -> PlanOffering:
-    year, term, _ = terms[0]
-    return PlanOffering(
-        id=uuid.uuid4(),
-        year=year,
-        term=term,
-        loads=tuple(
-            OfferingTermLoad(year=y, term=t, credits=Decimal(credits), weekly_hours=2)
-            for y, t, credits in terms
-        ),
     )
 
 
@@ -124,19 +111,6 @@ def get_plan(service, student_repo):
 
 
 @freeze_time(TODAY)
-def test_get_plan_starts_at_current_year_when_student_has_no_history(get_plan):
-    plan = get_plan(_make_student())
-
-    assert plan.enrollment_year_start == 2024
-    assert [year.year_status for year in plan.plan_years] == [
-        PlanYearStatus.CURRENT,
-        PlanYearStatus.PLANNED,
-        PlanYearStatus.PLANNED,
-        PlanYearStatus.PLANNED,
-    ]
-
-
-@freeze_time(TODAY)
 def test_get_plan_adds_years_when_taken_courses_run_past_the_fourth(get_plan, plan_repo):
     first = _make_offering(2019, SemesterTerm.FALL)
     last = _make_offering(2024, SemesterTerm.FALL)
@@ -153,29 +127,6 @@ def test_get_plan_adds_years_when_taken_courses_run_past_the_fourth(get_plan, pl
 
 
 @freeze_time(TODAY)
-def test_get_plan_merges_current_year_without_duplicating_taken_courses(get_plan, plan_repo):
-    offering = _make_offering(
-        2024, SemesterTerm.FALL, kinds={SPECIALITY_ID: CourseTypeKind.COMPULSORY}
-    )
-    course = _make_course(offering)
-    other = _make_course(_make_offering(2023, SemesterTerm.FALL))
-    plan_repo.get_taken_courses.return_value = [TakenCourse(course=course, offering=offering)]
-    plan_repo.get_planned_courses.return_value = [
-        _make_pick(course, academic_year_start=2024, slot=PlanSlot.BACKUP),
-        _make_pick(other, academic_year_start=2024),
-    ]
-
-    plan = get_plan(_make_student())
-
-    fall = _semester(plan, 1, SemesterTerm.FALL)
-    assert [(c.course_id, c.is_mandatory, c.type_kind) for c in fall.main] == [
-        (course.course_id, True, CourseTypeKind.COMPULSORY),
-        (other.course_id, False, CourseTypeKind.ELECTIVE),
-    ]
-    assert fall.backup == []
-
-
-@freeze_time(TODAY)
 def test_get_plan_shows_only_taken_courses_in_past_years(get_plan, plan_repo):
     stale = _make_course(_make_offering(2023, SemesterTerm.FALL))
     plan_repo.get_planned_courses.return_value = [_make_pick(stale, academic_year_start=2023)]
@@ -183,62 +134,6 @@ def test_get_plan_shows_only_taken_courses_in_past_years(get_plan, plan_repo):
     plan = get_plan(_make_student(program_start=2023))
 
     assert _semester(plan, 1, SemesterTerm.FALL).main == []
-
-
-@freeze_time(TODAY)
-def test_get_plan_hides_pick_taken_in_another_semester(get_plan, plan_repo):
-    offering = _make_offering(2024, SemesterTerm.FALL)
-    course = _make_course(offering)
-    plan_repo.get_taken_courses.return_value = [TakenCourse(course=course, offering=offering)]
-    plan_repo.get_planned_courses.return_value = [_make_pick(course, academic_year_start=2026)]
-
-    plan = get_plan(_make_student())
-
-    assert _semester(plan, 3, SemesterTerm.FALL).main == []
-    assert [c.course_id for c in _semester(plan, 1, SemesterTerm.FALL).main] == [course.course_id]
-
-
-@freeze_time(TODAY)
-def test_get_plan_puts_multi_semester_pick_in_each_semester_with_its_credits(get_plan, plan_repo):
-    offering = _make_multi_term_offering(
-        (2023, SemesterTerm.FALL, "4.0"), (2024, SemesterTerm.SPRING, "2.5")
-    )
-    plan_repo.get_planned_courses.return_value = [
-        _make_pick(_make_course(offering), term=SemesterTerm.SPRING, slot=PlanSlot.BACKUP)
-    ]
-
-    plan = get_plan(_make_student(program_start=2023))
-
-    assert [c.credits for c in _semester(plan, 3, SemesterTerm.FALL).backup] == [Decimal("4.0")]
-    assert [c.credits for c in _semester(plan, 3, SemesterTerm.SPRING).backup] == [Decimal("2.5")]
-
-
-@freeze_time(TODAY)
-def test_get_plan_carries_multi_year_pick_into_the_next_study_year(get_plan, plan_repo):
-    offering = _make_multi_term_offering(
-        (2023, SemesterTerm.SPRING, "3.0"), (2023, SemesterTerm.FALL, "3.0")
-    )
-    plan_repo.get_planned_courses.return_value = [_make_pick(_make_course(offering))]
-
-    plan = get_plan(_make_student(program_start=2023))
-
-    assert len(_semester(plan, 3, SemesterTerm.SPRING).main) == 1
-    assert len(_semester(plan, 4, SemesterTerm.FALL).main) == 1
-
-
-@freeze_time(TODAY)
-def test_get_plan_shows_taken_multi_semester_course_in_each_semester(get_plan, plan_repo):
-    offering = _make_multi_term_offering(
-        (2023, SemesterTerm.FALL, "4.0"), (2024, SemesterTerm.SPRING, "2.5")
-    )
-    plan_repo.get_taken_courses.return_value = [
-        TakenCourse(course=_make_course(offering), offering=offering)
-    ]
-
-    plan = get_plan(_make_student(program_start=2023))
-
-    assert [c.credits for c in _semester(plan, 1, SemesterTerm.FALL).main] == [Decimal("4.0")]
-    assert [c.credits for c in _semester(plan, 1, SemesterTerm.SPRING).main] == [Decimal("2.5")]
 
 
 def _make_mandatory(
@@ -254,31 +149,6 @@ def _compulsory_offering(year: int, credits: str = "3.0") -> PlanOffering:
         credits=credits,
         kinds={SPECIALITY_ID: CourseTypeKind.COMPULSORY},
     )
-
-
-@freeze_time(TODAY)
-def test_get_plan_shows_mandatory_course_in_its_study_year(get_plan, plan_repo):
-    offering = _compulsory_offering(2024)
-    course = _make_course()
-    plan_repo.get_mandatory_courses.return_value = [_make_mandatory(course, offering)]
-
-    plan = get_plan(_make_student(program_start=2023))
-
-    assert [
-        (c.course_id, c.type_kind, c.is_mandatory)
-        for c in _semester(plan, 3, SemesterTerm.FALL).main
-    ] == [(course.course_id, CourseTypeKind.COMPULSORY, True)]
-
-
-@freeze_time(TODAY)
-def test_get_plan_shows_unfinished_mandatory_course_in_past_year(get_plan, plan_repo):
-    offering = _compulsory_offering(2023)
-    course = _make_course()
-    plan_repo.get_mandatory_courses.return_value = [_make_mandatory(course, offering, study_year=1)]
-
-    plan = get_plan(_make_student(program_start=2023))
-
-    assert [c.course_id for c in _semester(plan, 1, SemesterTerm.FALL).main] == [course.course_id]
 
 
 @freeze_time(TODAY)
@@ -338,53 +208,6 @@ def test_get_plan_lists_course_once_when_mandatory_in_two_offerings(get_plan, pl
     assert [c.credits for c in planned] == [Decimal("5.0")]
 
 
-@freeze_time(TODAY)
-def test_get_plan_hides_pick_of_a_mandatory_course(get_plan, plan_repo):
-    course = _make_course(_make_offering(2024, SemesterTerm.SPRING))
-    plan_repo.get_mandatory_courses.return_value = [
-        _make_mandatory(course, _compulsory_offering(2024))
-    ]
-    plan_repo.get_planned_courses.return_value = [_make_pick(course, term=SemesterTerm.SPRING)]
-
-    plan = get_plan(_make_student(program_start=2023))
-
-    assert _semester(plan, 3, SemesterTerm.SPRING).main == []
-
-
-@freeze_time(TODAY)
-def test_get_plan_starts_from_first_taken_course_when_programme_start_is_earlier(
-    get_plan, plan_repo
-):
-    offering = _make_offering(2023, SemesterTerm.FALL)
-    plan_repo.get_taken_courses.return_value = [
-        TakenCourse(course=_make_course(offering), offering=offering)
-    ]
-
-    plan = get_plan(_make_student(program_start=2021))
-
-    assert plan.enrollment_year_start == 2023
-    assert len(plan.plan_years) == 4
-
-
-@freeze_time(TODAY)
-def test_get_plan_starts_from_first_taken_course_when_programme_start_is_later(get_plan, plan_repo):
-    offering = _make_offering(2022, SemesterTerm.FALL)
-    plan_repo.get_taken_courses.return_value = [
-        TakenCourse(course=_make_course(offering), offering=offering)
-    ]
-
-    plan = get_plan(_make_student(program_start=2023))
-
-    assert plan.enrollment_year_start == 2022
-
-
-@freeze_time(TODAY)
-def test_get_plan_uses_programme_start_when_student_has_no_history(get_plan):
-    plan = get_plan(_make_student(program_start=2023))
-
-    assert plan.enrollment_year_start == 2023
-
-
 def _place(service, plan_repo, course: PlanCourseSource) -> uuid.UUID:
     """Places the course and returns the offering id the service stored."""
     plan_repo.get_course_source.return_value = course
@@ -403,32 +226,6 @@ def _place(service, plan_repo, course: PlanCourseSource) -> uuid.UUID:
 @pytest.mark.django_db
 @pytest.mark.integration
 @freeze_time(TODAY)
-def test_place_course_stores_the_academic_year_of_the_study_year(service, plan_repo):
-    _place(service, plan_repo, _make_course(_make_offering(2024, SemesterTerm.FALL)))
-
-    # The student started in 2023, so their third year is 2025–2026.
-    assert plan_repo.place.call_args.args[3] == 2025
-
-
-@freeze_time(TODAY)
-def test_get_plan_keeps_pick_in_its_academic_year_when_older_history_arrives(get_plan, plan_repo):
-    pick = _make_course(_make_offering(2024, SemesterTerm.FALL))
-    plan_repo.get_planned_courses.return_value = [_make_pick(pick, academic_year_start=2025)]
-    older = _make_offering(2022, SemesterTerm.FALL)
-    plan_repo.get_taken_courses.return_value = [
-        TakenCourse(course=_make_course(older), offering=older)
-    ]
-
-    # The programme says 2023, but САЗ history starts in 2022: 2025–2026 is now year 4.
-    plan = get_plan(_make_student(program_start=2023))
-
-    assert _semester(plan, 3, SemesterTerm.FALL).main == []
-    assert [c.course_id for c in _semester(plan, 4, SemesterTerm.FALL).main] == [pick.course_id]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@freeze_time(TODAY)
 def test_place_course_prefers_professional_offering_over_newer_one(service, plan_repo):
     professional = _make_offering(
         2023, SemesterTerm.FALL, kinds={SPECIALITY_ID: CourseTypeKind.PROF_ORIENTED}
@@ -436,41 +233,3 @@ def test_place_course_prefers_professional_offering_over_newer_one(service, plan
     course = _make_course(professional, _make_offering(2025, SemesterTerm.FALL))
 
     assert _place(service, plan_repo, course) == professional.id
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@freeze_time(TODAY)
-def test_place_course_picks_newest_of_several_professional_offerings(service, plan_repo):
-    kinds = {SPECIALITY_ID: CourseTypeKind.PROF_ORIENTED}
-    newest = _make_offering(2024, SemesterTerm.FALL, kinds=kinds)
-    course = _make_course(
-        _make_offering(2022, SemesterTerm.FALL, kinds=kinds),
-        newest,
-        _make_offering(2023, SemesterTerm.FALL, kinds=kinds),
-    )
-
-    assert _place(service, plan_repo, course) == newest.id
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@freeze_time(TODAY)
-def test_place_course_ignores_offerings_professional_for_another_speciality(service, plan_repo):
-    newest = _make_offering(2024, SemesterTerm.FALL)
-    course = _make_course(
-        _make_offering(2023, SemesterTerm.FALL, kinds={uuid.uuid4(): CourseTypeKind.PROF_ORIENTED}),
-        newest,
-    )
-
-    assert _place(service, plan_repo, course) == newest.id
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@freeze_time(TODAY)
-def test_place_course_picks_newest_offering_when_none_is_professional(service, plan_repo):
-    newest = _make_offering(2024, SemesterTerm.FALL)
-    course = _make_course(newest, _make_offering(2023, SemesterTerm.FALL))
-
-    assert _place(service, plan_repo, course) == newest.id

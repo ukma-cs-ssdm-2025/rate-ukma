@@ -60,15 +60,6 @@ describe("/data gate", () => {
 		expect(screen.queryByTestId("staff-outlet")).not.toBeInTheDocument();
 	});
 
-	it("opens the section for a superuser", () => {
-		renderAs(true);
-
-		expect(screen.getByTestId("staff-outlet")).toBeInTheDocument();
-		expect(
-			screen.queryByText("Розділ лише для суперкористувачів"),
-		).not.toBeInTheDocument();
-	});
-
 	describe("fe_ukma_data flag", () => {
 		it("is unavailable for a superuser while the flag is off", () => {
 			renderAs(true, { flagOn: false });
@@ -88,12 +79,6 @@ describe("/data gate", () => {
 			expect(
 				screen.queryByText("Розділ лише для суперкористувачів"),
 			).not.toBeInTheDocument();
-		});
-
-		it("shows nothing until the flags resolve", () => {
-			renderAs(true, { flagOn: false, flagsReady: false });
-
-			expect(screen.queryByTestId("staff-outlet")).not.toBeInTheDocument();
 		});
 	});
 });

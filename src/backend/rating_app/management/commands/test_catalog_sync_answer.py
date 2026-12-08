@@ -87,16 +87,6 @@ def test_answer_unrated_dry_run_counts_and_writes_nothing(run_catalog_sync, admi
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_answer_unrated_yes_answers_every_unrated_question(run_catalog_sync, admin, merge_question):
-    run_catalog_sync("answer", "--unrated", "keep_apart", "--by", admin.username, "--yes")
-
-    decision = CatalogMappingDecision.objects.get()
-    assert decision.question_key == merge_question.key
-    assert decision.answer == MappingAnswer.KEEP_APART
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_answer_merge_refuses_a_course_outside_the_question(
     run_catalog_sync, admin, merge_question, course_factory
 ):

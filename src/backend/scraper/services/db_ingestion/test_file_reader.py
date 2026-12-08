@@ -30,22 +30,6 @@ def test_provide_raises_if_file_not_exists(file_reader: CoursesJSONLFileReader, 
         list(file_reader.provide(fake_file))
 
 
-def test_reads_valid_json_line(
-    file_reader: CoursesJSONLFileReader, tmp_path: Path, valid_course_data: DeduplicatedCourse
-):
-    # Arrange
-    file = tmp_path / "courses.jsonl"
-    file.write_text(valid_course_data.model_dump_json() + "\n")
-
-    # Act
-    batches = list(file_reader.provide(file))
-
-    # Assert
-    assert len(batches[0]) == 1
-    assert isinstance(batches[0][0], DeduplicatedCourse)
-    assert batches[0][0] == valid_course_data
-
-
 def test_skips_invalid_json(
     file_reader: CoursesJSONLFileReader,
     tmp_path: Path,

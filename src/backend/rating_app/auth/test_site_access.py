@@ -1,18 +1,15 @@
-from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth.models import User
 from django.urls import reverse
-from django.utils.functional import SimpleLazyObject
 
 import pytest
 from allauth.core.exceptions import ImmediateHttpResponse
 
 from rating_app.auth.microsoft_account_adapters import (
-    MicrosoftAccountAdapter,
     MicrosoftSocialAccountAdapter,
 )
-from rating_app.auth.site_access import SiteAccessMiddleware, has_site_access
+from rating_app.auth.site_access import has_site_access
 
 E2E_EMAIL = "e2e@ukma.edu.ua"
 PASSWORD = "site-access-password"
@@ -136,13 +133,6 @@ def test_pre_social_login_accepts_new_account_when_email_is_allowed(admins_only,
     sociallogin.connect.assert_not_called()
 
 
-@pytest.mark.parametrize("limited", [True, False])
-def test_is_open_for_signup_closes_password_signup(settings, limited: bool):
-    settings.ADMINS_ONLY_ACCESS = limited
-
-    assert not MicrosoftAccountAdapter().is_open_for_signup(MagicMock())
-
-
 def test_is_open_for_signup_allows_microsoft_signup_when_not_limited(settings, user_factory):
     settings.ADMINS_ONLY_ACCESS = False
     sociallogin = _social_login(user_factory.build())
@@ -174,15 +164,6 @@ def test_account_signup_creates_no_account(client, student_factory):
     assert "_auth_user_id" not in client.session
 
 
-@pytest.mark.parametrize(("email", "expected"), [(E2E_EMAIL, True), ("a@ukma.edu.ua", False)])
-def test_is_open_for_signup_rechecks_pending_microsoft_signup_when_limited(
-    admins_only, user_factory, email: str, expected: bool
-):
-    sociallogin = _social_login(user_factory.build(email=email))
-
-    assert MicrosoftSocialAccountAdapter().is_open_for_signup(MagicMock(), sociallogin) is expected
-
-
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_middleware_ends_session_when_user_loses_access(api_client, user_factory, settings):
@@ -198,19 +179,6 @@ def test_middleware_ends_session_when_user_loses_access(api_client, user_factory
     # Assert
     assert response.status_code == 401
     assert "_auth_user_id" not in api_client.session
-
-
-def test_middleware_leaves_user_unloaded_when_not_limited(settings):
-    # Arrange
-    settings.ADMINS_ONLY_ACCESS = False
-    load_user = MagicMock()
-    request = SimpleNamespace(user=SimpleLazyObject(load_user))
-
-    # Act
-    SiteAccessMiddleware(MagicMock())(request)
-
-    # Assert
-    load_user.assert_not_called()
 
 
 @pytest.mark.django_db

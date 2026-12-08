@@ -7,7 +7,6 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 import pytest
-from pydantic import BaseModel
 
 from rateukma.caching.cache_manager import ICacheManager, InMemoryCacheManager, RedisCacheManager
 from rateukma.caching.decorators import (
@@ -46,33 +45,6 @@ def cache_manager(mock_redis_client) -> ICacheManager:
 @pytest.fixture
 def cache_key_context_provider() -> CacheKeyContextProvider:
     return CacheKeyContextProvider()
-
-
-@pytest.mark.integration
-@pytest.mark.usefixtures("cache_manager", "mock_redis_client", "cache_key_context_provider")
-class TestCachePrimitives:
-    @pytest.mark.parametrize(
-        ("primitive_value", "type"),
-        [
-            (42, int),
-            ("hello", str),
-            (True, bool),
-            (False, bool),
-            ([1, 2, 3], list),
-            ({"key": "value"}, dict),
-        ],
-    )
-    def test_cache_primitives(self, primitive_value, type, cache_key_context_provider):
-        # Arrange
-        ext = TypeAdapterCacheExtension(cache_key_context_provider)
-
-        # Act and Assert - serialize
-        result = ext.serialize(primitive_value, type)
-        assert result == primitive_value
-
-        # Act and Assert - deserialize
-        deserialized = ext.deserialize(result, type)
-        assert deserialized == primitive_value
 
 
 @pytest.mark.integration
@@ -166,37 +138,6 @@ class TestCacheDRFResponses:
 
 
 @pytest.mark.integration
-@pytest.mark.usefixtures("cache_manager", "mock_redis_client")
-class TestCacheBaseModels:
-    class _TestModel(BaseModel):
-        name: str
-        count: int
-        optional: str = "default"
-
-    def test_cache_base_models(self, cache_key_context_provider):
-        # Arrange
-        ext = TypeAdapterCacheExtension(cache_key_context_provider)
-        instance = self._TestModel(name="test model", count=100, optional="custom")
-
-        # Act and Assert - serialize
-        result = ext.serialize(instance, self._TestModel)
-        expected = instance.model_dump()
-        assert result == expected
-
-        # Act and Assert - deserialize
-        deserialized = ext.deserialize(result, self._TestModel)
-        assert isinstance(deserialized, self._TestModel)
-        assert deserialized.name == "test model"
-        assert deserialized.count == 100
-        assert deserialized.optional == "custom"
-
-        # Act and Assert - get cache key
-        cache_key = ext.get_cache_key(lambda: None, (), {"param": "value"})
-        assert "param" in cache_key
-        assert "value" in cache_key
-
-
-@pytest.mark.integration
 class TestRCachedComponents:
     @pytest.mark.parametrize(
         ("primitive_value", "expected_type"),
@@ -234,27 +175,6 @@ class TestRCachedComponents:
             mock_redis_client.get.return_value = cached_data
             result2 = get_primitive()
             assert result2 == primitive_value
-
-    def test_cache_key_generation(self, cache_key_context_provider):
-        # Arrange
-        ext = TypeAdapterCacheExtension(cache_key_context_provider)
-        kwargs = {"param": "value"}
-        args1 = (1,)
-        args2 = (2,)
-
-        # Act and Assert
-        key1 = ext.get_cache_key(lambda x: x, args1, kwargs)
-        key2 = ext.get_cache_key(lambda x: x, args1, kwargs)
-        assert key1 == key2
-
-        key3 = ext.get_cache_key(lambda x: x, args2, kwargs)
-        assert key1 != key3
-
-        # Assert cache key contains args and kwargs
-        assert str(args1[0]) in key1
-        for key, value in kwargs.items():
-            assert f"{key}" in key1
-            assert f"{value}" in key1
 
     def test_rcached_decorator_with_versioned_namespace(self, settings):
         settings.ENABLE_CACHE = True

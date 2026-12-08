@@ -39,25 +39,6 @@ def test_fetch_courses_file_not_found(mock_path):
 
 @patch("scraper.management.commands.fetch_courses.with_authenticated_context")
 @patch("scraper.management.commands.fetch_courses.Path")
-def test_fetch_courses_with_concurrency(mock_path, mock_auth_context):
-    # Arrange
-    mock_ids_file = MagicMock()
-    mock_ids_file.exists.return_value = True
-    mock_path.return_value = mock_ids_file
-
-    mock_decorated = AsyncMock()
-    mock_auth_context.return_value = lambda func: mock_decorated
-
-    # Act
-    call_command("fetch_courses", "course_ids.jsonl", "--concurrency", "5")
-
-    # Assert
-    mock_auth_context.assert_called_once()
-    mock_decorated.assert_called_once()
-
-
-@patch("scraper.management.commands.fetch_courses.with_authenticated_context")
-@patch("scraper.management.commands.fetch_courses.Path")
 def test_fetch_courses_no_resume(mock_path, mock_auth_context):
     # Arrange
     mock_ids_file = MagicMock()

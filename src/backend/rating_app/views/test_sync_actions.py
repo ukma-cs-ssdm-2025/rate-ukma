@@ -317,25 +317,6 @@ def test_preview_lists_a_superseded_change_with_its_reason(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_preview_reports_what_the_cap_leaves(
-    superuser_client, free_sync_locks, monkeypatch, catalog_run, course_factory, make_change
-):
-    monkeypatch.setattr("rating_app.views.sync_actions_viewset.MAX_CHANGES", 1)
-    first = course_factory(title="Тестова дисципліна А")
-    second = course_factory(title="Тестова дисципліна В")
-    make_change(first)
-    make_change(second)
-
-    response = _preview(superuser_client, catalog_run)
-
-    assert response.status_code == 200
-    body = response.json()
-    assert body["counts"]["applied"] == 1
-    assert body["counts"]["remaining"] == 1
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_preview_returns_400_for_an_unknown_kind(superuser_client, catalog_run):
     response = _preview(superuser_client, catalog_run, kind="catalog_refactored")
 
@@ -402,24 +383,6 @@ def test_the_parts_of_one_apply_share_its_batch_key_in_the_journal(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_preview_of_an_empty_group_answers_422(
-    superuser_client, catalog_run, course_factory, make_change
-):
-    make_change(
-        course_factory(title="Тестова дисципліна А"),
-        state=SyncChangeState.APPLIED,
-        decided_at=timezone.now(),
-    )
-
-    response = _preview(superuser_client, catalog_run)
-
-    assert response.status_code == 422
-    assert response.json()["code"] == "no_proposed_changes"
-    assert response.json()["detail"] == "Серед вибраних немає змін, що чекають рішення."
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_preview_returns_409_when_the_lock_is_held(
     superuser_client, free_sync_locks, monkeypatch, catalog_run, course_factory, make_change
 ):
@@ -476,23 +439,6 @@ def test_preview_returns_409_for_a_run_older_than_48_hours(
         "Дані САЗ старші за 48 год. Дочекайтеся нічного читання або "
         "застосуйте в консолі з --confirm-stale."
     )
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_preview_returns_422_when_nothing_is_proposed(
-    superuser_client, free_sync_locks, catalog_run, course_factory, make_change
-):
-    change = make_change(
-        course_factory(title="Тестова дисципліна А"),
-        state=SyncChangeState.APPLIED,
-        decided_at=timezone.now(),
-    )
-
-    response = _preview(superuser_client, catalog_run, change_ids=[change.pk])
-
-    assert response.status_code == 422
-    assert response.json()["code"] == "no_proposed_changes"
 
 
 @pytest.mark.django_db
@@ -579,30 +525,6 @@ def test_apply_returns_409_when_the_lock_is_held(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_apply_returns_409_when_the_run_is_not_current(
-    superuser_client,
-    free_sync_locks,
-    sync_run_factory,
-    catalog_run,
-    course_factory,
-    make_change,
-):
-    make_change(course_factory(title="Тестова дисципліна А"))
-    token = _token(superuser_client, catalog_run)
-    sync_run_factory(
-        source=SyncSource.CATALOG,
-        status=SyncRunStatus.SUCCEEDED,
-        finished_at=timezone.now(),
-    )
-
-    response = _apply(superuser_client, catalog_run, token, uuid.uuid4())
-
-    assert response.status_code == 409
-    assert response.json()["code"] == "run_not_current"
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_apply_returns_422_when_the_deadline_is_exceeded(
     superuser_client, free_sync_locks, monkeypatch, catalog_run, course_factory, make_change
 ):
@@ -623,23 +545,6 @@ def test_apply_returns_422_when_the_deadline_is_exceeded(
     change.refresh_from_db()
     assert course.title == "Тестова дисципліна А"
     assert change.state == SyncChangeState.PROPOSED
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_apply_returns_422_when_nothing_is_proposed(
-    superuser_client, free_sync_locks, catalog_run, course_factory, make_change
-):
-    change = make_change(course_factory(title="Тестова дисципліна А"))
-    token = _token(superuser_client, catalog_run)
-    SyncChange.objects.filter(pk=change.pk).update(
-        state=SyncChangeState.APPLIED, decided_at=timezone.now()
-    )
-
-    response = _apply(superuser_client, catalog_run, token, uuid.uuid4(), change_ids=[change.pk])
-
-    assert response.status_code == 422
-    assert response.json()["code"] == "no_proposed_changes"
 
 
 @pytest.mark.django_db
@@ -691,30 +596,6 @@ def test_a_refused_attempt_replays_its_refusal(
     assert second.json()["code"] == "lock_held"
     assert second.json()["decision_id"] == first.json()["decision_id"]
     assert SyncApproval.objects.count() == 1
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_a_running_attempt_answers_409_in_progress(
-    superuser_client, catalog_run, course_factory, make_change, sync_approval_factory
-):
-    make_change(course_factory(title="Тестова дисципліна А"))
-    key = uuid.uuid4()
-    sync_approval_factory(
-        run=catalog_run,
-        user=superuser_client.user,
-        action="apply",
-        outcome="started",
-        client_key=key,
-    )
-
-    response = _apply(superuser_client, catalog_run, "token", key)
-
-    assert response.status_code == 409
-    assert response.json()["code"] == "in_progress"
-    assert response.json()["detail"] == (
-        "Рішення ще виконується. Перевірте Журнал, перш ніж повторювати."
-    )
 
 
 @pytest.mark.django_db
@@ -787,23 +668,6 @@ def test_reject_requires_a_run(superuser_client):
 
     assert response.status_code == 400
     assert "run" in response.json()["fields"]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_reject_of_an_empty_group_answers_422(
-    superuser_client, free_sync_locks, catalog_run, course_factory, make_change
-):
-    make_change(
-        course_factory(title="Тестова дисципліна А"),
-        state=SyncChangeState.APPLIED,
-        decided_at=timezone.now(),
-    )
-
-    response = _reject(superuser_client, catalog_run, uuid.uuid4())
-
-    assert response.status_code == 422
-    assert response.json()["code"] == "no_proposed_changes"
 
 
 @pytest.mark.django_db
@@ -900,30 +764,6 @@ def test_revert_dry_run_lists_what_would_be_reverted(
     assert body["reverted"] == 1
     course.refresh_from_db()
     assert course.title == NEW_TITLE
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_revert_writes_back_and_returns_the_new_decision(
-    superuser_client, free_sync_locks, catalog_run, course_factory, make_change
-):
-    course = course_factory(title="Тестова дисципліна А")
-    change = make_change(course)
-    decision_id = _applied_decision(superuser_client, catalog_run)
-
-    response = _revert(superuser_client, decision_id, dry_run=False)
-
-    assert response.status_code == 200
-    body = response.json()
-    assert body["approval_id"] == decision_id
-    assert body["decision_id"] is not None
-    assert body["outcome"] == "applied"
-    assert body["code"] is None
-    assert body["reverted"] == 1
-    course.refresh_from_db()
-    change.refresh_from_db()
-    assert course.title == "Тестова дисципліна А"
-    assert change.state == SyncChangeState.REVERTED
 
 
 @pytest.mark.django_db

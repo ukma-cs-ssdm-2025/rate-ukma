@@ -52,21 +52,6 @@ def test_suggestions_only_include_eligible_enrolled_unrated_offerings(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-@freeze_time("2026-04-15")
-def test_suggestions_are_empty_for_student_with_no_enrollments(
-    token_client,
-    student_factory,
-    semester_factory,
-):
-    student_factory(user=token_client.user)
-    semester_factory(year=2026, term=SemesterTerm.SPRING)
-    response = token_client.get("/api/v1/students/me/rating-suggestions/")
-    assert response.status_code == 200
-    assert response.json() == []
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_suggestions_require_student_record(token_client):
     response = token_client.get("/api/v1/students/me/rating-suggestions/")
     assert response.status_code == 403

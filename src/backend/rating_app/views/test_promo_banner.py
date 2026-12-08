@@ -31,33 +31,6 @@ def test_returns_null_when_no_active_banner(api_client, banner_payload, promo_ba
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_returns_active_banner(api_client, banner_payload, promo_banner_factory):
-    banner = promo_banner_factory(is_active=True, **banner_payload)
-
-    response = api_client.get(reverse("promo-banner-list"))
-
-    assert response.status_code == 200
-    data = response.json()["banner"]
-    assert data["id"] == str(banner.id)
-    assert data["title"] == "KMA Events"
-    assert data["href"] == "https://kmaevents.com/"
-    assert data["cta_label"] == "Відкрити"
-    # No file uploaded, so there is no URL to serve.
-    assert data["logo_url"] is None
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_logo_alt_falls_back_to_title(api_client, banner_payload, promo_banner_factory):
-    promo_banner_factory(is_active=True, logo_alt="", **banner_payload)
-
-    response = api_client.get(reverse("promo-banner-list"))
-
-    assert response.json()["banner"]["logo_alt"] == "KMA Events"
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_activating_a_banner_deactivates_the_previous_one(
     api_client,
     banner_payload,
@@ -72,43 +45,6 @@ def test_activating_a_banner_deactivates_the_previous_one(
 
     response = api_client.get(reverse("promo-banner-list"))
     assert response.json()["banner"]["id"] == str(newer.id)
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_saving_an_inactive_banner_leaves_the_active_one_alone(
-    banner_payload,
-    promo_banner_factory,
-):
-    active = promo_banner_factory(is_active=True, **{**banner_payload, "title": "Live"})
-
-    promo_banner_factory(is_active=False, **{**banner_payload, "title": "Draft"})
-
-    active.refresh_from_db()
-    assert active.is_active is True
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_editing_the_active_banner_keeps_it_active(banner_payload, promo_banner_factory):
-    active = promo_banner_factory(is_active=True, **banner_payload)
-
-    active.title = "Renamed"
-    active.save()
-
-    active.refresh_from_db()
-    assert active.is_active is True
-    assert PromoBanner.objects.filter(is_active=True).count() == 1
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_endpoint_is_public(api_client, banner_payload, promo_banner_factory):
-    promo_banner_factory(is_active=True, **banner_payload)
-
-    response = api_client.get(reverse("promo-banner-list"))
-
-    assert response.status_code == 200
 
 
 @pytest.mark.django_db

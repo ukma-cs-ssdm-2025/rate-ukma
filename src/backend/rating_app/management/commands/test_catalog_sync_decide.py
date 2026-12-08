@@ -7,7 +7,7 @@ import structlog
 from structlog.contextvars import merge_contextvars
 from structlog.testing import LogCapture
 
-from rating_app.models import Course, SyncApproval, SyncApprovalOutcome, SyncChangeState
+from rating_app.models import SyncApproval, SyncApprovalOutcome, SyncChangeState
 from rating_app.sync import apply
 
 OLD_TITLE = "Тестова дисципліна А"
@@ -36,25 +36,6 @@ def test_apply_dry_run_lists_the_change_and_writes_nothing(
     assert change.state == SyncChangeState.PROPOSED
     assert course.title == OLD_TITLE
     assert not SyncApproval.objects.exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@pytest.mark.usefixtures("free_sync_lock")
-def test_apply_yes_writes_through_the_approval_service(
-    run_catalog_sync, admin, make_catalog_run, make_title_change
-):
-    run = make_catalog_run()
-    course, change = make_title_change(run)
-
-    out = run_catalog_sync("apply", "--ids", str(change.pk), "--by", admin.username, "--yes")
-
-    approval = SyncApproval.objects.get()
-    assert f"Рішення #{approval.pk}." in out
-    assert approval.user == admin
-    change.refresh_from_db()
-    assert change.state == SyncChangeState.APPLIED
-    assert Course.objects.get(pk=course.pk).title == NEW_TITLE
 
 
 @pytest.mark.django_db

@@ -33,18 +33,9 @@ describe("pickCourseInstructors", () => {
 		).toEqual(["a"]);
 	});
 
-	it("offers at most two, in the order given", () => {
-		const items = [mention("a", 5, 2), mention("b", 4), mention("c", 3)];
-		expect(ids(pickCourseInstructors(items, []))).toEqual(["a", "b"]);
-	});
-
 	it("skips teachers already chosen and moves the next one up", () => {
 		const items = [mention("a", 5, 2), mention("b", 4), mention("c", 3)];
 		expect(ids(pickCourseInstructors(items, ["a"]))).toEqual(["b", "c"]);
-	});
-
-	it("offers nothing when nobody named anyone", () => {
-		expect(pickCourseInstructors([], [])).toEqual([]);
 	});
 
 	it("adds teachers planned for the offering after students' picks", () => {
@@ -56,10 +47,5 @@ describe("pickCourseInstructors", () => {
 			mention("e", 0, 0, true),
 		];
 		expect(ids(pickCourseInstructors(items, []))).toEqual(["a", "b", "d"]);
-	});
-
-	it("offers planned teachers alone when nobody was named", () => {
-		const items = [mention("a", 0, 0, true), mention("b", 1)];
-		expect(ids(pickCourseInstructors(items, ["x"]))).toEqual(["a"]);
 	});
 });

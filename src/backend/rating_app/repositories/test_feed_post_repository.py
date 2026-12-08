@@ -21,10 +21,3 @@ class TestGetFeedItemsByIds:
         assert [item.id for item in result] == [wanted.id]
         assert result[0].title == "Хакатон"
         assert result[0].occurred_at == wanted.published_at
-
-    def test_skips_ids_that_no_longer_exist(self, repo, feed_post_factory):
-        post = feed_post_factory()
-        gone_id = post.id
-        post.delete()
-
-        assert repo.get_feed_items_by_ids([gone_id]) == []

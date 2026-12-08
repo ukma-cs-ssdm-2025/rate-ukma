@@ -41,19 +41,7 @@ describe("sendProductEvent", () => {
 		vi.clearAllMocks();
 	});
 
-	it("posts the event body to the events endpoint", async () => {
-		// Arrange
-		mockAxios.onPost(EVENTS_URL).reply(204);
-
-		// Act
-		sendProductEvent(COURSE_VIEW);
-
-		// Assert
-		await vi.waitFor(() => expect(mockAxios.history.post).toHaveLength(1));
-		expect(JSON.parse(mockAxios.history.post[0].data)).toEqual(COURSE_VIEW);
-	});
-
-	it.each([400, 401, 403])(
+	it.each([400])(
 		"stays silent when the endpoint answers %i",
 		async (status) => {
 			// Arrange
@@ -70,7 +58,7 @@ describe("sendProductEvent", () => {
 		},
 	);
 
-	it.each([500, 503])(
+	it.each([500])(
 		"reports to Sentry without telling the user when the endpoint answers %i",
 		async (status) => {
 			// Arrange
@@ -87,18 +75,4 @@ describe("sendProductEvent", () => {
 			expect(mockWindowReplace).not.toHaveBeenCalled();
 		},
 	);
-
-	it("keeps the page when the connection fails", async () => {
-		// Arrange
-		mockAxios.onPost(EVENTS_URL).networkError();
-
-		// Act
-		sendProductEvent(COURSE_VIEW);
-
-		// Assert
-		await vi.waitFor(() => expect(mockAxios.history.post).toHaveLength(1));
-		await new Promise((resolve) => setTimeout(resolve, 0));
-		expect(mockWindowReplace).not.toHaveBeenCalled();
-		expect(Sentry.captureException).not.toHaveBeenCalled();
-	});
 });

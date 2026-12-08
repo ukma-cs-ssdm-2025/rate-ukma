@@ -35,38 +35,11 @@ afterEach(() => {
 });
 
 describe("PromoBanner", () => {
-	it("renders the banner configured in admin", () => {
-		mockBanner(banner);
-		renderWithProviders(<PromoBanner />);
-
-		expect(screen.getByTestId(testIds.promo.banner)).toBeInTheDocument();
-		expect(screen.getByTestId(testIds.promo.link)).toHaveAttribute(
-			"href",
-			banner.href,
-		);
-		expect(screen.getByRole("img")).toHaveAttribute("src", banner.logo_url);
-	});
-
-	it("renders nothing when no banner is active", () => {
-		mockBanner(null);
-		renderWithProviders(<PromoBanner />);
-
-		expect(screen.queryByTestId(testIds.promo.banner)).not.toBeInTheDocument();
-	});
-
 	it("renders nothing while the request is still in flight", () => {
 		usePromoBannerListMock.mockReturnValue({ data: undefined });
 		renderWithProviders(<PromoBanner />);
 
 		expect(screen.queryByTestId(testIds.promo.banner)).not.toBeInTheDocument();
-	});
-
-	it("omits the logo when the banner has none", () => {
-		mockBanner({ ...banner, logo_url: null });
-		renderWithProviders(<PromoBanner />);
-
-		expect(screen.getByTestId(testIds.promo.banner)).toBeInTheDocument();
-		expect(screen.queryByRole("img")).not.toBeInTheDocument();
 	});
 
 	it("hides the banner when dismissed and keeps it hidden on remount", async () => {

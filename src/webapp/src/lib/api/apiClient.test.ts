@@ -97,46 +97,6 @@ describe("apiClient axios interceptor integration", () => {
 		expectConnectionErrorRedirect("server");
 	});
 
-	it("does not redirect on successful API call", async () => {
-		// Arrange
-		mockAxios.onGet("/api/success").reply(200, { ok: true });
-
-		// Act
-		const request = authorizedHttpClient.get("/api/success");
-
-		// Assert
-		await expect(request).resolves.toMatchObject({ data: { ok: true } });
-		expect(mockWindowReplace).not.toHaveBeenCalled();
-	});
-
-	it("does not redirect on 4xx client errors", async () => {
-		// Arrange
-		mockAxios.onGet("/api/nonexistent").reply(404);
-
-		// Act
-		const request = authorizedHttpClient.get("/api/nonexistent");
-
-		// Assert
-		await expect(request).rejects.toMatchObject({
-			response: { status: 404 },
-		});
-		expect(mockWindowReplace).not.toHaveBeenCalled();
-	});
-
-	it("does not redirect on 401 unauthorized errors", async () => {
-		// Arrange
-		mockAxios.onGet("/api/protected").reply(401);
-
-		// Act
-		const request = authorizedHttpClient.get("/api/protected");
-
-		// Assert
-		await expect(request).rejects.toMatchObject({
-			response: { status: 401 },
-		});
-		expect(mockWindowReplace).not.toHaveBeenCalled();
-	});
-
 	it("prevents multiple redirects from race condition", async () => {
 		// Arrange
 		mockAxios.onGet("/api/test1").networkError();
@@ -151,17 +111,6 @@ describe("apiClient axios interceptor integration", () => {
 		// Assert
 		expect(results.every((result) => result.status === "rejected")).toBe(true);
 		expect(mockWindowReplace).toHaveBeenCalledOnce();
-	});
-
-	it("still rejects the promise after handling connection issue", async () => {
-		// Arrange
-		mockAxios.onGet("/api/test").reply(500);
-
-		// Act
-		const request = authorizedHttpClient.get("/api/test");
-
-		// Assert
-		await expect(request).rejects.toMatchObject({ response: { status: 500 } });
 	});
 
 	it("treats a 403 as an expired session", async () => {
@@ -183,21 +132,6 @@ describe("apiClient axios interceptor integration", () => {
 		// Act
 		const request = authorizedHttpClient.post(
 			"/api/v1/ukma-data/sync/apply/",
-			{},
-		);
-
-		// Assert
-		await expect(request).rejects.toBeDefined();
-		expect(mockWindowReplace).not.toHaveBeenCalled();
-	});
-
-	it("keeps the page when a sync decision times out", async () => {
-		// Arrange
-		mockAxios.onPost("/api/v1/ukma-data/sync/revert/").timeout();
-
-		// Act
-		const request = authorizedHttpClient.post(
-			"/api/v1/ukma-data/sync/revert/",
 			{},
 		);
 

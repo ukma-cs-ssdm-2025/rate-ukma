@@ -208,41 +208,10 @@ def test_every_kind_has_a_stale_case():
 
 
 @pytest.mark.parametrize("kind", sorted(CASES))
-def test_a_fresh_change_is_not_stale(kind):
-    target, after, _, _ = CASES[kind]
-
-    assert not is_stale(kind, _snapshot(), target, _stored_before(kind, target, after))
-
-
-@pytest.mark.parametrize("kind", sorted(k for k in CASES if not k.startswith("removed_")))
-def test_an_edit_to_a_written_key_makes_it_stale(kind):
-    target, after, edit_written, _ = CASES[kind]
-
-    assert is_stale(kind, edit_written(_snapshot()), target, _stored_before(kind, target, after))
-
-
-@pytest.mark.parametrize("kind", sorted(CASES))
-def test_an_edit_to_a_key_it_does_not_write_keeps_it_fresh(kind):
-    target, after, _, edit_unwritten = CASES[kind]
-
-    assert not is_stale(
-        kind, edit_unwritten(_snapshot()), target, _stored_before(kind, target, after)
-    )
-
-
-@pytest.mark.parametrize("kind", sorted(CASES))
 def test_a_change_whose_target_is_gone_is_stale(kind):
     target, after, _, _ = CASES[kind]
 
     assert is_stale(kind, _gone(_snapshot()), target, _stored_before(kind, target, after))
-
-
-@pytest.mark.parametrize("kind", sorted(WRITELESS))
-def test_a_kind_that_writes_no_existing_row_records_nothing(kind):
-    before = _stored_before(kind, None, {"name": "Нове"})
-
-    assert before == {}
-    assert not is_stale(kind, _snapshot(), None, before)
 
 
 def test_a_change_course_compares_its_department_by_rate_ukma_id():

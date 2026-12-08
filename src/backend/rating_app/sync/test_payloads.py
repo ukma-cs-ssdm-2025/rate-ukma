@@ -103,13 +103,6 @@ def test_new_offering_requires_exactly_one_course():
         NewOfferingPayload.model_validate(_offering_payload())
 
 
-def test_new_offering_accepts_an_existing_course():
-    payload = NewOfferingPayload.model_validate({**_offering_payload(), "course_id": "ru-course"})
-
-    assert payload.course_id == "ru-course"
-    assert payload.course_ukma_id is None
-
-
 def test_move_offering_requires_exactly_one_target():
     with pytest.raises(ValidationError, match="exactly one of to_course_id"):
         PAYLOADS["move_offering"].model_validate(

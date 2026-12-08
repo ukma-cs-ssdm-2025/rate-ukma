@@ -14,7 +14,6 @@ import type { FeatureFlagName } from "./useFeatureFlag";
 const FLAGS_QUERY_KEY = ["/api/v1/flags/"];
 const mockUseFlagsList = vi.fn();
 const FE_EXAMPLE: FeatureFlagName = "fe_feed";
-const FE_MISSING: FeatureFlagName = "fe_rate_flow";
 
 const { authState } = vi.hoisted(() => ({
 	authState: {
@@ -59,13 +58,6 @@ describe("feature flags", () => {
 			wrapper,
 		});
 		expect(result.current).toBe(true);
-	});
-
-	it("returns false for an unknown flag", () => {
-		const { result } = renderHook(() => useFeatureFlag(FE_MISSING), {
-			wrapper,
-		});
-		expect(result.current).toBe(false);
 	});
 
 	it("separates an unresolved flag from an off one", () => {

@@ -69,8 +69,6 @@
 
 - [Test Plan](../docs/validation/test-plan.md) - Comprehensive testing strategy and scope
 - [Testing Strategy](../docs/testing/testing-strategy.md) - Testing approach and levels
-- [E2E Test Documentation](../docs/testing/e2e-tests.md) - End-to-end test cases and automation
-- [Test IDs & Mapping](../docs/testing/test-ids.md) - Test identifiers and traceability
 - [Reliability Report](../docs/reliability/reliability-report.md) - System reliability analysis and metrics
 - [Reliability Tests](../docs/reliability/tests.md) - Reliability test cases and procedures
 - [SonarCloud Report](../docs/refactor/sonarcloud-report.md) - Code quality analysis results

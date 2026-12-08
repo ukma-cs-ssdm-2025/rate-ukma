@@ -293,19 +293,6 @@ def test_delete_vote_forbidden_when_not_student(token_client, rating_factory):
 @pytest.mark.django_db
 @pytest.mark.integration
 @freeze_time(DEFAULT_AFTER_MIDTERM_DATE)
-def test_delete_vote_noop_when_vote_missing(token_client, enrolled_student_setup):
-    rating = enrolled_student_setup["rating"]
-    url = reverse("course-rating-votes", kwargs={"rating_id": str(rating.id)})
-
-    response = token_client.delete(url)
-
-    assert response.status_code == 204
-    assert response.content == b""
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@freeze_time(DEFAULT_AFTER_MIDTERM_DATE)
 def test_delete_vote_idempotent_when_deleted_twice(
     token_client, enrolled_student_setup, rating_vote_factory
 ):

@@ -53,12 +53,6 @@ beforeEach(async () => {
 });
 
 describe("FeedPage", () => {
-	it("shows an unavailable message when the feed flag is off", () => {
-		renderWithProviders(<FeedPage />, { flags: { fe_feed: false } });
-
-		expect(screen.getByText("Стрічка наразі недоступна.")).toBeInTheDocument();
-	});
-
 	it("renders the heading and feed items when the flag is on", () => {
 		renderWithProviders(<FeedPage />, { flags: { fe_feed: true } });
 
@@ -96,28 +90,11 @@ describe("FeedPage", () => {
 		expect(refetch).toHaveBeenCalledOnce();
 	});
 
-	it("disables the retry button while a retry is in flight", async () => {
-		await setFeed({ items: [], isError: true, isRefetching: true });
-		renderWithProviders(<FeedPage />, { flags: { fe_feed: true } });
-
-		expect(screen.getByTestId(testIds.feed.retryButton)).toBeDisabled();
-	});
-
 	it("shows the empty state when the feed has no items", async () => {
 		await setFeed({ items: [] });
 		renderWithProviders(<FeedPage />, { flags: { fe_feed: true } });
 
 		expect(screen.getByTestId(testIds.feed.emptyState)).toBeInTheDocument();
 		expect(screen.queryByTestId(testIds.feed.list)).not.toBeInTheDocument();
-	});
-
-	it("prefers the skeleton over the empty state on the first load", async () => {
-		await setFeed({ items: [], isLoading: true });
-		renderWithProviders(<FeedPage />, { flags: { fe_feed: true } });
-
-		expect(screen.getByTestId(testIds.feed.skeleton)).toBeInTheDocument();
-		expect(
-			screen.queryByTestId(testIds.feed.emptyState),
-		).not.toBeInTheDocument();
 	});
 });

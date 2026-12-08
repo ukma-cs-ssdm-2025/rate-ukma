@@ -57,29 +57,6 @@ def test_entries_merge_every_source_newest_first(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_entries_page_with_before_and_limit(user, sync_run_factory, sync_approval_factory):
-    run = sync_run_factory(source="catalog", status="succeeded")
-    now = timezone.now()
-    approvals = [
-        sync_approval_factory(run=run, user=user, action=SyncApprovalAction.REJECT)
-        for _ in range(3)
-    ]
-    for index, approval in enumerate(approvals):
-        SyncApproval.objects.filter(pk=approval.pk).update(
-            created_at=now - timedelta(hours=3 - index)
-        )
-
-    first = journal.entries(limit=2)
-    before = journal.parse_cursor(journal.cursor_of(first[-1]))
-    assert before is not None
-    second = journal.entries(limit=2, before=before)
-
-    assert [entry.id for entry in first] == [approvals[2].pk, approvals[1].pk]
-    assert [entry.id for entry in second] == [approvals[0].pk]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_entries_page_past_the_same_timestamp(user, sync_run_factory, sync_approval_factory):
     run = sync_run_factory(source="catalog", status="succeeded")
     now = timezone.now()

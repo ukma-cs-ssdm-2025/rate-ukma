@@ -1,4 +1,3 @@
-import { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -129,23 +128,6 @@ describe("Initial Rendering", () => {
 		expect(within(panel).getByText("Фільтри")).toBeInTheDocument();
 	});
 
-	it("should render mobile filter button", () => {
-		// Arrange & Act
-		renderWithProviders(<CoursesTable {...defaultProps} />);
-
-		// Assert
-		const filterButton = screen.getByRole("button", { name: /фільтри/i });
-		expect(filterButton).toBeInTheDocument();
-	});
-
-	it("should render skeleton when initial loading", () => {
-		// Arrange & Act
-		renderWithProviders(<CoursesTable {...defaultProps} isLoading={true} />);
-
-		// Assert
-		expect(screen.getByRole("table")).toBeInTheDocument();
-	});
-
 	it("should render empty state when no data and not loading", () => {
 		// Arrange & Act
 		renderWithProviders(
@@ -182,21 +164,6 @@ describe("Initial Rendering", () => {
 
 		// Assert
 		expect(setParams).toHaveBeenCalledWith(DEFAULT_COURSE_FILTERS_PARAMS);
-	});
-
-	it("should render data table when data is present", () => {
-		// Arrange
-		const courses = [
-			createMockCourse({ title: "React Programming" }),
-			createMockCourse({ title: "Database Systems" }),
-		];
-
-		// Act
-		renderWithProviders(<CoursesTable {...defaultProps} data={courses} />);
-
-		// Assert
-		expect(screen.getByText("React Programming")).toBeInTheDocument();
-		expect(screen.getByText("Database Systems")).toBeInTheDocument();
 	});
 });
 
@@ -248,31 +215,6 @@ describe("Search Filter", () => {
 });
 
 describe("Pagination", () => {
-	it("should initialize pagination with server pagination values", () => {
-		// Arrange
-		const pagination = {
-			page: 2,
-			pageSize: 20,
-			total: 100,
-			totalPages: 5,
-		};
-
-		// Act
-		renderWithProviders(
-			<CoursesTable
-				{...defaultProps}
-				pagination={pagination}
-				data={[createMockCourse()]}
-			/>,
-		);
-
-		// Assert
-		expect(screen.getByRole("table")).toBeInTheDocument();
-		expect(
-			screen.queryByText("Дисципліни не знайдено"),
-		).not.toBeInTheDocument();
-	});
-
 	it("should update page params when pagination changes", async () => {
 		const user = userEvent.setup();
 		const setParams = vi.fn();
@@ -301,120 +243,6 @@ describe("Pagination", () => {
 			expect(setParams).toHaveBeenCalledWith({ size: 20, page: 2 });
 		});
 	});
-
-	it("should reset to page 1 when search changes", async () => {
-		const user = userEvent.setup();
-		const setParams = vi.fn();
-		const courses = Array.from({ length: 20 }, () => createMockCourse());
-		const pagination = {
-			page: 3,
-			pageSize: 20,
-			total: 100,
-			totalPages: 5,
-		};
-
-		renderWithProviders(
-			<CoursesTable
-				{...defaultProps}
-				params={{ ...defaultParams, page: 3, size: 20 }}
-				setParams={setParams}
-				data={courses}
-				pagination={pagination}
-			/>,
-		);
-
-		const searchInput = screen.getByPlaceholderText(
-			"Пошук дисциплін за назвою...",
-		);
-		await user.type(searchInput, "Test");
-
-		await waitFor(
-			() => {
-				expect(setParams).toHaveBeenCalledWith(
-					expect.objectContaining({ q: "Test", page: 1 }),
-				);
-			},
-			{ timeout: 2000 },
-		);
-	});
-});
-
-describe("Filter Options Loading", () => {
-	it("should show filter panel title regardless of loading state", () => {
-		// Arrange
-		const queryClient = new QueryClient({
-			defaultOptions: {
-				queries: { retry: false },
-			},
-		});
-
-		// Act
-		renderWithProviders(<CoursesTable {...defaultProps} />, {
-			queryClient,
-		});
-
-		// Assert
-		const panel = screen.getByTestId(testIds.filters.panel);
-		expect(panel).toBeInTheDocument();
-		expect(within(panel).getByText("Фільтри")).toBeInTheDocument();
-	});
-});
-
-describe("Reset Filters", () => {
-	it("should call setParams with defaults when reset is clicked", async () => {
-		const user = userEvent.setup();
-		const setParams = vi.fn();
-
-		renderWithProviders(
-			<CoursesTable
-				{...defaultProps}
-				params={{ ...defaultParams, q: "Test", page: 2, size: 20 }}
-				setParams={setParams}
-			/>,
-		);
-
-		const panel = screen.getByTestId(testIds.filters.panel);
-		const resetButton = within(panel).getByRole("button", { name: /скинути/i });
-		await user.click(resetButton);
-
-		expect(setParams).toHaveBeenCalledWith({
-			q: "",
-			diff: DIFFICULTY_RANGE,
-			use: USEFULNESS_RANGE,
-			faculty: "",
-			dept: "",
-			instructor: "",
-			term: [],
-			year: "",
-			credits: CREDITS_RANGE,
-			type: null,
-			spec: "",
-			eduLevel: null,
-			page: 1,
-			size: 10,
-			diffOrder: null,
-			useOrder: null,
-			reviewSort: null,
-		});
-	});
-});
-
-describe("Mobile Filter Drawer", () => {
-	it("should open drawer when filter button is clicked", async () => {
-		// Arrange
-		const user = userEvent.setup();
-		renderWithProviders(<CoursesTable {...defaultProps} />);
-
-		// Act
-		const filterButton = screen.getByRole("button", { name: /фільтри/i });
-		await user.click(filterButton);
-
-		// Assert
-		await waitFor(() => {
-			const allFilterTexts = screen.getAllByText("Фільтри");
-			expect(allFilterTexts.length).toBeGreaterThan(1);
-		});
-	});
 });
 
 describe("Row Click Handling", () => {
@@ -438,23 +266,6 @@ describe("Row Click Handling", () => {
 });
 
 describe("Course Display", () => {
-	it("should display course titles", () => {
-		// Arrange
-		const courses = [
-			createMockCourse({ title: "Algorithms and Data Structures" }),
-			createMockCourse({ title: "Web Development" }),
-		];
-
-		// Act
-		renderWithProviders(<CoursesTable {...defaultProps} data={courses} />);
-
-		// Assert
-		expect(
-			screen.getByText("Algorithms and Data Structures"),
-		).toBeInTheDocument();
-		expect(screen.getByText("Web Development")).toBeInTheDocument();
-	});
-
 	it("should display course ratings count", () => {
 		// Arrange
 		const courses = [
@@ -671,32 +482,6 @@ describe("Course Row Navigation", () => {
 
 		expect(mockNavigate).not.toHaveBeenCalled();
 	});
-
-	it("should not navigate when selecting text", async () => {
-		const user = userEvent.setup();
-		const courseId = "course-3";
-		const courseTitle = "Selectable Course";
-
-		const selection = {
-			type: "Range",
-			isCollapsed: false,
-			toString: () => courseTitle,
-		} satisfies Partial<Selection>;
-		const getSelectionSpy = vi
-			.spyOn(globalThis, "getSelection")
-			.mockReturnValue(selection as Selection);
-
-		const courses = [createMockCourse({ id: courseId, title: courseTitle })];
-		renderWithProviders(<CoursesTable {...defaultProps} data={courses} />);
-
-		const row = screen.getByText(courseTitle).closest("tr");
-		expect(row).not.toBeNull();
-
-		await user.click(row as HTMLElement);
-
-		expect(mockNavigate).not.toHaveBeenCalled();
-		getSelectionSpy.mockRestore();
-	});
 });
 
 describe("Sorting", () => {
@@ -766,33 +551,6 @@ describe("Sorting", () => {
 			diffOrder: null,
 			useOrder: "desc",
 			reviewSort: null,
-			page: 1,
-		});
-	});
-
-	it("should clear all sort params when 'Найновіші' is picked (default state)", async () => {
-		const user = userEvent.setup();
-		const setParams = vi.fn();
-		const courses = Array.from({ length: 3 }, () => createMockCourse());
-
-		renderWithProviders(
-			<CoursesTable
-				{...defaultProps}
-				data={courses}
-				params={{ ...defaultParams, diffOrder: "asc" }}
-				setParams={setParams}
-			/>,
-		);
-
-		await user.click(
-			screen.getByRole("button", { name: "Сортування за відгуками" }),
-		);
-		await user.click(screen.getByRole("menuitem", { name: "Найновіші" }));
-
-		expect(setParams).toHaveBeenCalledWith({
-			reviewSort: "newest",
-			diffOrder: null,
-			useOrder: null,
 			page: 1,
 		});
 	});

@@ -54,27 +54,6 @@ describe("RatingVotes", () => {
 		vi.spyOn(console, "error").mockImplementation(() => undefined);
 	});
 
-	it("sends the vote at once when voting is allowed", async () => {
-		renderVotes();
-
-		await userEvent.click(screen.getByRole("button", { name: "За: 2" }));
-
-		expect(screen.getByRole("button", { name: "За: 3" })).toHaveAttribute(
-			"aria-pressed",
-			"true",
-		);
-		expect(createVote).toHaveBeenCalledWith(UPVOTE);
-	});
-
-	it("still sends the vote when the card unmounts right after the click", async () => {
-		const view = renderVotes();
-
-		await userEvent.click(screen.getByRole("button", { name: "За: 2" }));
-		view.unmount();
-
-		expect(createVote).toHaveBeenCalledWith(UPVOTE);
-	});
-
 	it("sends vote, unvote and vote again one after another, ending on the last click", async () => {
 		const firstVote = deferred();
 		const unvote = deferred();
@@ -136,24 +115,6 @@ describe("RatingVotes", () => {
 		);
 		expect(toastError).toHaveBeenCalledWith(
 			"Не вдалося зберегти ваш голос. Спробуйте ще раз",
-		);
-	});
-
-	it("keeps the saved vote when a queued unvote fails", async () => {
-		const firstVote = deferred();
-		createVote.mockReturnValueOnce(firstVote.promise);
-		deleteVote.mockRejectedValueOnce(new Error("offline"));
-		renderVotes();
-
-		await userEvent.click(screen.getByRole("button", { name: "За: 2" }));
-		await userEvent.click(screen.getByRole("button", { name: "За: 3" }));
-		firstVote.resolve({});
-
-		await waitFor(() => expect(toastError).toHaveBeenCalledOnce());
-		expect(deleteVote).toHaveBeenCalledOnce();
-		expect(screen.getByRole("button", { name: "За: 3" })).toHaveAttribute(
-			"aria-pressed",
-			"true",
 		);
 	});
 

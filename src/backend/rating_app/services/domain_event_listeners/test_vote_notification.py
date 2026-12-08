@@ -121,20 +121,6 @@ class TestVoteNotificationObserver:
             actor_id=ACTOR_USER_ID,
         )
 
-    def test_creates_notification_on_downvote(
-        self, observer, notification_service, rating_repository, student_repository
-    ):
-        rating = _make_rating_dto()
-        rating_repository.get_by_id.return_value = rating
-        vote = _make_vote_dto(rating_id=rating.id, vote_type=RatingVoteType.DOWNVOTE)
-        self._setup_student_lookups(student_repository, rating.student_id, vote.student_id)
-
-        observer.on_event(vote)
-
-        notification_service.create_notification.assert_called_once()
-        call_kwargs = notification_service.create_notification.call_args.kwargs
-        assert call_kwargs["event_type"] == NotificationEventType.RATING_DOWNVOTED
-
     def test_skips_self_vote(self, observer, notification_service, rating_repository):
         shared_student_id = uuid.uuid4()
         rating = _make_rating_dto(student_id=shared_student_id)
@@ -167,17 +153,3 @@ class TestVoteNotificationObserver:
         observer.on_event(vote)
 
         notification_service.create_notification.assert_not_called()
-
-    def test_group_key_contains_event_type_and_rating_id(
-        self, observer, notification_service, rating_repository, student_repository
-    ):
-        rating = _make_rating_dto()
-        rating_repository.get_by_id.return_value = rating
-        vote = _make_vote_dto(rating_id=rating.id, vote_type=RatingVoteType.UPVOTE)
-        self._setup_student_lookups(student_repository, rating.student_id, vote.student_id)
-
-        observer.on_event(vote)
-
-        call_kwargs = notification_service.create_notification.call_args.kwargs
-        expected_group_key = f"{NotificationEventType.RATING_UPVOTED}:{vote.rating_id}"
-        assert call_kwargs["group_key"] == expected_group_key

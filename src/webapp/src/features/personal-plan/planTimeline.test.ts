@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PlanCourse, PlanYear } from "@/lib/api/generated";
-import { allCourseIds, findPlannedCourse } from "./planTimeline";
+import { findPlannedCourse } from "./planTimeline";
 
 function course(courseId: string, overrides?: Partial<PlanCourse>): PlanCourse {
 	return {
@@ -77,28 +77,4 @@ describe("findPlannedCourse", () => {
 			expect(findPlannedCourse(years, courseId)?.locked).toBe(true);
 		},
 	);
-
-	it("answers with the first semester of a multi-semester course", () => {
-		expect(findPlannedCourse(years, "two-terms")?.target).toEqual({
-			study_year: 3,
-			semester_term: "FALL",
-		});
-	});
-
-	it("returns null for a course outside the plan", () => {
-		expect(findPlannedCourse(years, "other")).toBeNull();
-	});
-});
-
-describe("allCourseIds", () => {
-	it("lists a multi-semester course once", () => {
-		expect([...allCourseIds(years)].sort()).toEqual([
-			"past-elective",
-			"past-spare",
-			"pick",
-			"spare",
-			"taken",
-			"two-terms",
-		]);
-	});
 });

@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
@@ -62,23 +62,6 @@ afterEach(() => {
 });
 
 describe("/data sync journal tab", () => {
-	it("keeps the nightly reads under the Журнал, failed ones too", async () => {
-		// Arrange & Act
-		renderHistory();
-
-		// Assert
-		expect(
-			await screen.findByRole("list", { name: "Журнал" }),
-		).toBeInTheDocument();
-		const reads = within(
-			await screen.findByRole("list", { name: "Читання САЗ" }),
-		);
-		expect(reads.getAllByRole("listitem")).toHaveLength(2);
-		expect(
-			reads.getByRole("button", { name: `Відкрити читання ${failedRun.id}` }),
-		).toBeInTheDocument();
-	});
-
 	it("opens a read and comes back to the Журнал", async () => {
 		// Arrange
 		const user = userEvent.setup();

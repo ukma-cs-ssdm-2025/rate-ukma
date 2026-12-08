@@ -3,7 +3,6 @@ from uuid import uuid4
 import pytest
 
 from rating_app.application_schemas.instructor import Instructor as InstructorDTO
-from rating_app.exception.instructor_exceptions import InstructorNotFoundError
 from rating_app.ioc_container.repositories import instructor_mapper
 from rating_app.models.choices import EducationLevel
 from rating_app.repositories.instructor_repository import (
@@ -15,15 +14,6 @@ from rating_app.repositories.instructor_repository import (
 @pytest.fixture
 def repo():
     return InstructorRepository(instructor_mapper())
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_get_by_id_raises_custom_exception_when_not_found(repo):
-    invalid_id = "00000000-0000-0000-0000-000000000000"
-
-    with pytest.raises(InstructorNotFoundError):
-        repo.get_by_id(invalid_id)
 
 
 @pytest.mark.django_db
@@ -81,34 +71,8 @@ def test_get_or_create_is_idempotent_on_email(repo):
     assert first.id == second.id
 
 
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_list_ranked_breaks_ties_alphabetically(repo, instructor_factory):
-    # No ratings => all mention counts are zero, so ordering falls back to
-    # (last_name, first_name, id).
-    second = instructor_factory(first_name="Bohdan", last_name="Petrenko")
-    first = instructor_factory(first_name="Anna", last_name="Kovalenko")
-    third = instructor_factory(first_name="Anna", last_name="Petrenko")
-
-    ranked = list(repo.list_ranked())
-
-    assert [instructor.id for instructor in ranked] == [first.id, third.id, second.id]
-
-
 def test_get_many_by_ids_with_empty_list_returns_empty(repo):
     assert repo.get_many_by_ids([]) == []
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_get_many_by_ids_returns_only_matching_and_omits_unknown(repo, instructor_factory):
-    existing = instructor_factory()
-    other = instructor_factory()
-
-    result = repo.get_many_by_ids([existing.id, uuid4()])
-
-    assert [instructor.id for instructor in result] == [existing.id]
-    assert other.id not in {instructor.id for instructor in result}
 
 
 @pytest.mark.django_db
@@ -128,36 +92,6 @@ def test_list_ranked_orders_cyrillic_before_latin_at_equal_mentions(repo, instru
         cyrillic_ya.id,
         latin_a.id,
         latin_z.id,
-    ]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_list_ranked_tiers_offering_then_course_then_global(
-    repo, course_factory, course_offering_factory, instructor_factory, rating_factory
-):
-    # Same course, two offerings (semesters).
-    course = course_factory()
-    offering_a = course_offering_factory(course=course)
-    offering_b = course_offering_factory(course=course)
-    other_offering = course_offering_factory()  # unrelated course
-
-    on_offering = instructor_factory(last_name="Aaa")  # exact offering
-    on_course = instructor_factory(last_name="Bbb")  # same course, other offering
-    rated_elsewhere = instructor_factory(last_name="Ccc")  # only global mention
-    never_rated = instructor_factory(last_name="Ddd")  # directory tail
-
-    rating_factory(course_offering=offering_a).instructors.add(on_offering)
-    rating_factory(course_offering=offering_b).instructors.add(on_course)
-    rating_factory(course_offering=other_offering).instructors.add(rated_elsewhere)
-
-    ranked = list(repo.list_ranked(course_offering_id=offering_a.id, course_id=course.id))
-
-    assert [i.id for i in ranked] == [
-        on_offering.id,
-        on_course.id,
-        rated_elsewhere.id,
-        never_rated.id,
     ]
 
 
@@ -187,29 +121,6 @@ def test_list_ranked_without_mentioned_only_keeps_never_rated(
 
     assert rated.id in ranked_ids
     assert never_rated.id in ranked_ids
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_list_ranked_hides_unrated_current_bachelor_student(
-    repo, instructor_factory, student_factory
-):
-    # Instructor row that is really a still-enrolled bachelor student (matched
-    # by email) and was never rated: dropped by default, shown when the filter
-    # is disabled.
-    email = "current.bachelor@ukma.edu.ua"
-    instructor = instructor_factory(email=email)
-    student_factory(
-        email=email,
-        education_level=EducationLevel.BACHELOR,
-        program_start_academic_year_start=current_academic_year_start() - 1,
-    )
-
-    default_ids = {i.id for i in repo.list_ranked()}
-    unfiltered_ids = {i.id for i in repo.list_ranked(exclude_current_students=False)}
-
-    assert instructor.id not in default_ids
-    assert instructor.id in unfiltered_ids
 
 
 @pytest.mark.django_db

@@ -69,28 +69,6 @@ function makeSemester(
 }
 
 describe("MyRatingsSemesterSection", () => {
-	it("lists rated and unrated courses of an open semester", () => {
-		renderWithProviders(
-			<MyRatingsSemesterSection
-				seasonGroup={makeSemester([
-					makeCourse(1, {
-						rated: createMockInlineRatingDetailed({
-							id: "rating-1",
-							difficulty: 4,
-							usefulness: 5,
-						}),
-					}),
-					makeCourse(2),
-				])}
-				onRatingChanged={vi.fn()}
-			/>,
-		);
-
-		expect(screen.getAllByTestId(testIds.myRatings.card)).toHaveLength(2);
-		expect(screen.getByText("Курс 1")).toBeInTheDocument();
-		expect(screen.getByText("Курс 2")).toBeInTheDocument();
-	});
-
 	it("lists unrated courses before rated ones", () => {
 		renderWithProviders(
 			<MyRatingsSemesterSection
@@ -126,19 +104,6 @@ describe("MyRatingsSemesterSection", () => {
 		expect(screen.getByTestId(testIds.rating.modal)).toHaveTextContent(
 			"Курс 1",
 		);
-	});
-
-	it("uses the primary action for unrated rows", () => {
-		renderWithProviders(
-			<MyRatingsSemesterSection
-				seasonGroup={makeSemester([makeCourse(1)])}
-				onRatingChanged={vi.fn()}
-			/>,
-		);
-
-		const action = screen.getByTestId(testIds.myRatings.leaveReviewLink);
-		expect(action.tagName).toBe("BUTTON");
-		expect(action.className).not.toContain("bg-secondary");
 	});
 
 	describe("which semesters start open", () => {

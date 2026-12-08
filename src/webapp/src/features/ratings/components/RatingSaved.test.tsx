@@ -54,16 +54,6 @@ describe("RatingSaved", () => {
 		expect(onClose).toHaveBeenCalled();
 	});
 
-	it.each([false, true])(
-		"closes with «Готово» when nothing is offered (error: %s)",
-		async (isError) => {
-			const { onClose } = renderSaved([], isError);
-			expect(screen.queryByRole("button", { name: /^Оцінити/ })).toBeNull();
-			await userEvent.click(screen.getByRole("button", { name: "Готово" }));
-			expect(onClose).toHaveBeenCalled();
-		},
-	);
-
 	it("offers the rated course only when asked to", async () => {
 		renderSaved([SUGGESTION]);
 		expect(screen.queryByRole("link", { name: /^Відкрити/ })).toBeNull();

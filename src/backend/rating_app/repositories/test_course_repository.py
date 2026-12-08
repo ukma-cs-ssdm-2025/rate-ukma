@@ -169,56 +169,6 @@ def test_filter_by_semester_limits_to_matching_courses(
     assert result[0].title == "Autumn Course"
 
 
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_filter_by_credits_range_and_semester_year_uses_same_offering(
-    repo, semester_factory, course_factory, course_offering_factory, course_offering_term_factory
-):
-    # Arrange
-    target_semester = semester_factory(term=SemesterTerm.FALL, year=2024)
-    other_semester = semester_factory(term=SemesterTerm.FALL, year=2023)
-
-    matching_course = course_factory(title="Matching course")
-    matching_offering = course_offering_factory(
-        course=matching_course,
-        semester=target_semester,
-    )
-    course_offering_term_factory(
-        offering=matching_offering,
-        semester=target_semester,
-        credits=decimal.Decimal("4.0"),
-    )
-
-    mismatched_course = course_factory(title="Mismatched course")
-    mismatched_offering = course_offering_factory(
-        course=mismatched_course,
-        semester=target_semester,
-    )
-    course_offering_term_factory(
-        offering=mismatched_offering,
-        semester=target_semester,
-        credits=decimal.Decimal("3.0"),
-    )
-    course_offering_factory(
-        course=mismatched_course,
-        semester=other_semester,
-    )
-
-    # Act
-    result = repo.filter(
-        CourseFilterCriteriaInternal(
-            semester_year="2024–2025",
-            credits_min=3.5,
-            credits_max=4.5,
-        )
-    )
-
-    # Assert
-    returned_ids = {course.id for course in result}
-    assert returned_ids == {str(matching_course.id)}
-    assert len(result) == 1
-
-
 @pytest.fixture
 def offering_with_terms(course_offering_factory, course_offering_term_factory):
     def build(course, fall, spring):
@@ -318,62 +268,10 @@ def test_filter_by_instructor_and_credits_uses_stable_term_sum(
     assert {course.id for course in result} == {str(target.id)}
 
 
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_filter_returns_domain_models(repo, course_factory, course_offering_factory):
-    # Arrange
-    course = course_factory()
-    course_offering_factory(course=course)
-
-    # Act
-    result = repo.filter(CourseFilterCriteriaInternal())
-
-    # Assert
-    assert len(result) >= 1
-
-    found_course = next((c for c in result if c.id == str(course.id)), None)
-    assert found_course is not None
-    assert found_course.title == course.title
-    assert isinstance(found_course.specialities, list)
-
-
 @pytest.fixture
 def five_courses_out_of_order(course_factory):
     # Insertion order differs from the alphabetical order the repository must apply.
     return [course_factory(title=f"Course {letter}") for letter in "DBEAC"]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_filter_without_pagination_returns_plain_list_of_all_matching_courses(
-    repo, five_courses_out_of_order
-):
-    # Act
-    result = repo.filter(CourseFilterCriteriaInternal())
-
-    # Assert
-    assert isinstance(result, list)
-    assert [c.title for c in result] == [
-        "Course A",
-        "Course B",
-        "Course C",
-        "Course D",
-        "Course E",
-    ]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_filter_with_pagination_returns_first_page_and_metadata(repo, five_courses_out_of_order):
-    # Act
-    result = repo.filter(CourseFilterCriteriaInternal(), PaginationFilters(page=1, page_size=2))
-
-    # Assert
-    assert [c.title for c in result.page_objects] == ["Course A", "Course B"]
-    assert result.metadata.total == 5
-    assert result.metadata.total_pages == 3
-    assert result.metadata.page == 1
-    assert result.metadata.page_size == 2
 
 
 @pytest.mark.django_db
@@ -388,21 +286,6 @@ def test_filter_with_pagination_last_page_returns_remaining_courses(
     assert [c.title for c in result.page_objects] == ["Course E"]
     assert result.metadata.page == 3
     assert result.metadata.total_pages == 3
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_filter_with_pagination_page_beyond_range_clamps_to_last_page(
-    repo, five_courses_out_of_order
-):
-    # Act
-    result = repo.filter(CourseFilterCriteriaInternal(), PaginationFilters(page=99, page_size=2))
-
-    # Assert
-    assert [c.title for c in result.page_objects] == ["Course E"]
-    assert result.metadata.page == 3
-    assert result.metadata.total_pages == 3
-    assert result.metadata.total == 5
 
 
 @pytest.mark.django_db

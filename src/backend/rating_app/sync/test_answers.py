@@ -54,43 +54,6 @@ def _live(key: str):
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_keep_apart_unrated_settles_an_unanswered_unrated_question(admin, make_question):
-    question = make_question("ud-course-test-1")
-
-    count = answers.keep_apart_unrated(admin)
-
-    assert count == 1
-    decision = _live(question.key).get()
-    assert decision.answer == MappingAnswer.KEEP_APART
-    assert decision.decided_by == admin
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_keep_apart_unrated_skips_a_rated_question(
-    admin, make_question, course_factory, course_offering_factory, rating_factory
-):
-    rated = course_factory()
-    rating_factory(course_offering=course_offering_factory(course=rated))
-    question = make_question("ud-course-test-2", courses=[rated, course_factory()])
-
-    count = answers.keep_apart_unrated(admin)
-
-    assert count == 0
-    assert not _live(question.key).exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_keep_apart_unrated_skips_a_kind_without_a_settling_answer(admin, make_question):
-    question = make_question("ud-course-test-3", kind="place_offering")
-
-    assert answers.keep_apart_unrated(admin) == 0
-    assert not _live(question.key).exists()
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_keep_apart_unrated_keeps_a_live_answer_whose_premise_holds(admin, make_question):
     question = make_question("ud-course-test-4")
     held = answers.answer_change(

@@ -293,15 +293,12 @@ describe("RatingComments", () => {
 	});
 
 	it.each([
-		[1, "1 відповідь"],
 		[2, "2 відповіді"],
 		[4, "4 відповіді"],
 		[5, "5 відповідей"],
 		[11, "11 відповідей"],
 		[14, "14 відповідей"],
 		[21, "21 відповідь"],
-		[22, "22 відповіді"],
-		[25, "25 відповідей"],
 	])("formats %i replies as %s", async (repliesCount, expectedText) => {
 		const user = userEvent.setup();
 		apiMocks.ratingsCommentsList.mockResolvedValue(

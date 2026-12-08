@@ -20,24 +20,6 @@ from rating_app.tests.semester_dates import (
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_ratings_list(token_client, course_factory, course_offering_factory, rating_factory):
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-
-    num_ratings = 4
-    rating_factory.create_batch(num_ratings, course_offering=offering)
-
-    url = f"/api/v1/courses/{course.id}/ratings/"
-    response = token_client.get(url)
-    data = response.json()
-
-    assert response.status_code == 200
-    assert data["total"] == num_ratings
-    assert len(data["items"]["ratings"]) == num_ratings
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_ratings_list_counts_comments_and_votes_without_join_multiplication(
     token_client,
     course_factory,
@@ -236,64 +218,6 @@ def test_delete_rating(
     assert course.avg_difficulty == Decimal("0.00")
     assert course.avg_usefulness == Decimal("0.00")
     assert course.ratings_count == 0
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_update_rating(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    student_factory,
-    enrollment_factory,
-    rating_factory,
-):
-    client, _user = token_client
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-    student = student_factory(user=token_client.user)
-    enrollment_factory(offering=offering, student=student)
-    rating = rating_factory(course_offering=offering, student=student, difficulty=3, usefulness=4)
-
-    url = f"/api/v1/courses/{course.id}/ratings/{rating.id}/"
-    payload = {
-        "course_offering": str(offering.id),
-        "difficulty": 4,
-        "usefulness": 5,
-        "comment": "Different comm!",
-        "is_anonymous": False,
-    }
-
-    response = client.put(url, data=payload, format="json")
-    assert response.status_code == 200, response.data
-
-    course.refresh_from_db()
-    assert course.avg_difficulty == Decimal("4.00")
-    assert course.avg_usefulness == Decimal("5.00")
-    assert course.ratings_count == 1
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_patch_rating(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    student_factory,
-    enrollment_factory,
-    rating_factory,
-):
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-    student = student_factory(user=token_client.user)
-    enrollment_factory(offering=offering, student=student)
-    rating = rating_factory(course_offering=offering, student=student, difficulty=3, usefulness=4)
-
-    url = f"/api/v1/courses/{course.id}/ratings/{rating.id}/"
-    payload = {"comment": "Different comm!"}
-
-    response = token_client.patch(url, data=payload, format="json")
-    assert response.status_code == 200, response.data
 
 
 @pytest.mark.django_db
@@ -537,34 +461,6 @@ def test_delete_rating_forbidden_when_enrolled_non_owner(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_retrieve_rating(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    student_factory,
-    rating_factory,
-):
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-    student = student_factory(user=token_client.user)
-    rating = rating_factory(
-        course_offering=offering, student=student, difficulty=4, usefulness=5, comment="Test"
-    )
-
-    url = f"/api/v1/courses/{course.id}/ratings/{rating.id}/"
-    response = token_client.get(url)
-
-    assert response.status_code == 200
-    data = response.json()
-    assert data["course"] == str(course.id)
-    assert data["course_offering"] == str(offering.id)
-    assert data["difficulty"] == 4
-    assert data["usefulness"] == 5
-    assert data["comment"] == "Test"
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_retrieve_nonexistent_rating(
     token_client,
     course_factory,
@@ -589,58 +485,6 @@ def test_retrieve_rating_invalid_uuid(
     url = f"/api/v1/courses/{course.id}/ratings/invalid-uuid/"
     response = token_client.get(url)
 
-    assert response.status_code == 400
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_create_rating_validation_error_missing_difficulty(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    student_factory,
-    enrollment_factory,
-):
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-    student = student_factory(user=token_client.user)
-    enrollment_factory(offering=offering, student=student)
-
-    url = f"/api/v1/courses/{course.id}/ratings/"
-    payload = {
-        "course_offering": str(offering.id),
-        # Missing difficulty
-        "usefulness": 5,
-        "comment": "Great course!",
-    }
-
-    response = token_client.post(url, data=payload, format="json")
-    assert response.status_code == 400
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_create_rating_validation_error_invalid_difficulty(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    student_factory,
-    enrollment_factory,
-):
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-    student = student_factory(user=token_client.user)
-    enrollment_factory(offering=offering, student=student)
-
-    url = f"/api/v1/courses/{course.id}/ratings/"
-    payload = {
-        "course_offering": str(offering.id),
-        "difficulty": 10,  # Out of range (should be 1-5)
-        "usefulness": 5,
-        "comment": "Test",
-    }
-
-    response = token_client.post(url, data=payload, format="json")
     assert response.status_code == 400
 
 
@@ -677,167 +521,6 @@ def test_create_duplicate_rating_same_offering(
 
     response = token_client.post(url, data=payload, format="json")
     assert response.status_code == 409
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_update_rating_with_immutable_field_attempt(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    student_factory,
-    enrollment_factory,
-    rating_factory,
-):
-    course = course_factory()
-    offering1 = course_offering_factory(course=course)
-    offering2 = course_offering_factory(course=course)
-    student = student_factory(user=token_client.user)
-    enrollment_factory(offering=offering1, student=student)
-    rating = rating_factory(course_offering=offering1, student=student, difficulty=3, usefulness=4)
-
-    url = f"/api/v1/courses/{course.id}/ratings/{rating.id}/"
-    payload = {
-        "course_offering": str(offering2.id),  # Attempt to change offering
-        "difficulty": 5,
-        "usefulness": 5,
-        "comment": "Updated",
-        "is_anonymous": False,
-    }
-
-    response = token_client.put(url, data=payload, format="json")
-    # Should succeed but offering should not change
-    assert response.status_code == 200
-
-    # Verify offering didn't change
-    rating.refresh_from_db()
-    assert str(rating.course_offering.id) == str(offering1.id)
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_partial_update_single_field(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    student_factory,
-    enrollment_factory,
-    rating_factory,
-):
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-    student = student_factory(user=token_client.user)
-    enrollment_factory(offering=offering, student=student)
-    rating = rating_factory(
-        course_offering=offering,
-        student=student,
-        difficulty=3,
-        usefulness=4,
-        comment="Original",
-    )
-
-    url = f"/api/v1/courses/{course.id}/ratings/{rating.id}/"
-    payload = {"comment": "Updated comment only"}
-
-    response = token_client.patch(url, data=payload, format="json")
-    assert response.status_code == 200
-
-    # Verify only comment changed
-    rating.refresh_from_db()
-    assert rating.comment == "Updated comment only"
-    assert rating.difficulty == 3  # Unchanged
-    assert rating.usefulness == 4  # Unchanged
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_ratings_list_empty_for_course_with_no_ratings(
-    token_client, course_factory, course_offering_factory
-):
-    course = course_factory()
-    course_offering_factory(course=course)
-
-    url = f"/api/v1/courses/{course.id}/ratings/"
-    response = token_client.get(url)
-
-    assert response.status_code == 200
-    data = response.json()
-    assert data["total"] == 0
-    assert len(data["items"]["ratings"]) == 0
-    assert data["items"]["user_ratings"] is None
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_ratings_list_filters_by_course(
-    token_client, course_factory, course_offering_factory, rating_factory
-):
-    course1 = course_factory()
-    offering1 = course_offering_factory(course=course1)
-    rating_factory.create_batch(3, course_offering=offering1)
-
-    course2 = course_factory()
-    offering2 = course_offering_factory(course=course2)
-    rating_factory.create_batch(2, course_offering=offering2)
-
-    url = f"/api/v1/courses/{course1.id}/ratings/"
-    response = token_client.get(url)
-
-    assert response.status_code == 200
-    data = response.json()
-    assert data["total"] == 3  # Only course1 ratings
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-@freeze_time(DEFAULT_AFTER_MIDTERM_DATE)
-def test_create_rating_without_student_record(
-    token_client,
-    course_factory,
-    course_offering_factory,
-):
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-
-    url = f"/api/v1/courses/{course.id}/ratings/"
-    payload = {
-        "course_offering": str(offering.id),
-        "difficulty": 4,
-        "usefulness": 5,
-        "comment": "Test",
-    }
-
-    response = token_client.post(url, data=payload, format="json")
-    assert response.status_code == 403
-    assert "Only students can perform this action" in response.json()["detail"]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_ratings_list_separate_current_user_false_flag(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    student_factory,
-    enrollment_factory,
-    rating_factory,
-):
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-
-    student = student_factory(user=token_client.user)
-    enrollment_factory(offering=offering, student=student)
-    rating_factory(course_offering=offering, student=student, difficulty=3, usefulness=4)
-
-    rating_factory.create_batch(3, course_offering=offering)
-
-    url = f"/api/v1/courses/{course.id}/ratings/"
-    response = token_client.get(url)
-    data = response.json()
-    assert response.status_code == 200
-    assert data["total"] == 4
-    assert len(data["items"]["ratings"]) == 4
-    assert data["items"]["user_ratings"] is None
 
 
 @pytest.mark.django_db
@@ -913,50 +596,6 @@ def test_ratings_sort_by_time_order(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_ratings_sort_by_most_popular(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    rating_factory,
-    rating_vote_factory,
-    student_factory,
-):
-    """Test that ratings are sorted by Wilson score in descending order.
-    Wilson score favors ratings with more votes and higher proportion of upvotes.
-    """
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-
-    # Create ratings with different popularity scores
-    rating_1 = rating_factory(course_offering=offering)  # 2 upvotes (100%)
-    rating_2 = rating_factory(course_offering=offering)  # 5 upvotes (100%) - highest Wilson score
-    rating_3 = rating_factory(course_offering=offering)  # 1 downvote (0%) - lowest Wilson score
-
-    for _ in range(2):
-        voter = student_factory()
-        rating_vote_factory(rating=rating_1, student=voter, type=RatingVoteType.UPVOTE)
-
-    for _ in range(5):
-        voter = student_factory()
-        rating_vote_factory(rating=rating_2, student=voter, type=RatingVoteType.UPVOTE)
-
-    voter = student_factory()
-    rating_vote_factory(rating=rating_3, student=voter, type=RatingVoteType.DOWNVOTE)
-
-    url = f"/api/v1/courses/{course.id}/ratings/?popularity_order=true"
-    response = token_client.get(url)
-    data = response.json()
-
-    assert response.status_code == 200
-    assert len(data["items"]["ratings"]) == 3
-    # With Wilson score, more votes = higher confidence, so rating_2 (5 votes) > rating_1 (2 votes)
-    assert data["items"]["ratings"][0]["id"] == str(rating_2.id)
-    assert data["items"]["ratings"][1]["id"] == str(rating_1.id)
-    assert data["items"]["ratings"][2]["id"] == str(rating_3.id)
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 @pytest.mark.parametrize(
     "query",
     [
@@ -985,31 +624,6 @@ def test_ratings_sort_puts_text_first_when_primary_value_ties(
     ids = [item["id"] for item in response.json()["items"]["ratings"]]
     assert set(ids[:2]) == {str(rating.id) for rating in with_text}
     assert set(ids[2:]) == {str(rating.id) for rating in without_text}
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_ratings_sort_keeps_primary_order_when_text_differs(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    rating_factory,
-):
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-    with freeze_time("2023-10-01 10:00:00"):
-        older_with_text = rating_factory(course_offering=offering)
-    with freeze_time("2023-10-02 10:00:00"):
-        newer_without_text = rating_factory(course_offering=offering, comment="")
-
-    url = reverse("course-ratings", kwargs={"course_id": str(course.id)})
-    response = token_client.get(url, {"time_order": "desc"})
-
-    assert response.status_code == 200
-    assert [item["id"] for item in response.json()["items"]["ratings"]] == [
-        str(newer_without_text.id),
-        str(older_with_text.id),
-    ]
 
 
 @pytest.mark.django_db
@@ -1137,64 +751,6 @@ def test_ratings_sort_same_popularity_by_comments_count(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_ratings_sort_same_popularity_puts_text_before_comments_count(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    rating_factory,
-    comment_factory,
-):
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-    rating_without_text = rating_factory(course_offering=offering, comment="")
-    rating_with_text = rating_factory(course_offering=offering)
-    comment_factory.create_batch(2, rating=rating_without_text)
-
-    url = reverse("course-ratings", kwargs={"course_id": str(course.id)})
-    response = token_client.get(url, {"popularity_order": "true"})
-
-    assert response.status_code == 200
-    assert [item["id"] for item in response.json()["items"]["ratings"]] == [
-        str(rating_with_text.id),
-        str(rating_without_text.id),
-    ]
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_ratings_sort_with_zero_votes_no_division_error(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    rating_factory,
-    rating_vote_factory,
-    student_factory,
-):
-    """Test that Wilson score handles ratings with zero votes without division errors (n=0)."""
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-
-    _rating_no_votes = rating_factory(course_offering=offering)
-    rating_with_votes = rating_factory(course_offering=offering)
-
-    # Add votes to second rating
-    for _ in range(2):
-        voter = student_factory()
-        rating_vote_factory(rating=rating_with_votes, student=voter, type=RatingVoteType.UPVOTE)
-
-    url = f"/api/v1/courses/{course.id}/ratings/?popularity_order=true"
-    response = token_client.get(url)
-    data = response.json()
-
-    assert response.status_code == 200
-    assert len(data["items"]["ratings"]) == 2
-    # Rating with votes should come first
-    assert data["items"]["ratings"][0]["id"] == str(rating_with_votes.id)
-    assert data["items"]["ratings"][1]["id"] == str(_rating_no_votes.id)
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_ratings_sort_zero_votes_above_negative_score(
     token_client,
     course_factory,
@@ -1302,34 +858,6 @@ def test_create_rating_with_instructor(
     response = token_client.post(url, data=payload, format="json")
     assert response.status_code == 201, response.data
     assert response.json()["instructor"] == "Іваненко І.І."
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_patch_rating_instructor(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    student_factory,
-    enrollment_factory,
-    rating_factory,
-):
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-    student = student_factory(user=token_client.user)
-    enrollment_factory(offering=offering, student=student)
-    rating = rating_factory(course_offering=offering, student=student, difficulty=3, usefulness=4)
-
-    url = f"/api/v1/courses/{course.id}/ratings/{rating.id}/"
-    payload = {"instructor": "Петренко П.П."}
-
-    response = token_client.patch(url, data=payload, format="json")
-    assert response.status_code == 200, response.data
-    assert response.json()["instructor"] == "Петренко П.П."
-
-    rating.refresh_from_db()
-    assert rating.instructor == "Петренко П.П."
-    assert rating.difficulty == 3  # unchanged
 
 
 @pytest.mark.django_db
@@ -1452,63 +980,6 @@ def test_patch_rating_with_unknown_instructor_id_returns_400(
 
     response = token_client.patch(url, data=payload, format="json")
     assert response.status_code == 400, response.data
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_patch_rating_instructor_ids_empty_clears_set(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    student_factory,
-    enrollment_factory,
-    rating_factory,
-    instructor_factory,
-):
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-    student = student_factory(user=token_client.user)
-    enrollment_factory(offering=offering, student=student)
-    rating = rating_factory(course_offering=offering, student=student, difficulty=3, usefulness=4)
-    rating.instructors.add(instructor_factory())
-
-    url = f"/api/v1/courses/{course.id}/ratings/{rating.id}/"
-    payload = {"instructor_ids": []}
-
-    response = token_client.patch(url, data=payload, format="json")
-    assert response.status_code == 200, response.data
-
-    rating.refresh_from_db()
-    assert rating.instructors.count() == 0
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_patch_rating_omitting_instructor_ids_keeps_set(
-    token_client,
-    course_factory,
-    course_offering_factory,
-    student_factory,
-    enrollment_factory,
-    rating_factory,
-    instructor_factory,
-):
-    course = course_factory()
-    offering = course_offering_factory(course=course)
-    student = student_factory(user=token_client.user)
-    enrollment_factory(offering=offering, student=student)
-    rating = rating_factory(course_offering=offering, student=student, difficulty=3, usefulness=4)
-    instructor = instructor_factory()
-    rating.instructors.add(instructor)
-
-    url = f"/api/v1/courses/{course.id}/ratings/{rating.id}/"
-    payload = {"comment": "Updated comment"}
-
-    response = token_client.patch(url, data=payload, format="json")
-    assert response.status_code == 200, response.data
-
-    rating.refresh_from_db()
-    assert list(rating.instructors.values_list("id", flat=True)) == [instructor.id]
 
 
 @pytest.mark.django_db

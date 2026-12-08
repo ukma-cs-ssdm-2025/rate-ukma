@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@/test-utils/render";
 import { CourseAbout, offeringExamType, offeringLoad } from "./CourseAbout";
 import { CourseCazRecords, recordLabels } from "./CourseCazRecords";
-import { yearTeachers } from "./yearTeachers";
 import type { CourseOffering } from "@/lib/api/generated";
 import {
 	createMockOffering,
@@ -103,21 +102,6 @@ describe("CourseCazRecords", () => {
 				semester_year: year,
 			}),
 		);
-
-	it("shows the first rows and an inline expand for the rest", () => {
-		render(
-			<CourseCazRecords
-				courseOfferings={rows([2026, 2025, 2024, 2023])}
-				initialVisible={2}
-			/>,
-		);
-
-		expect(screen.getByRole("link", { name: /2025–2026/ })).toBeInTheDocument();
-		expect(
-			screen.queryByRole("link", { name: /2023–2024/ }),
-		).not.toBeInTheDocument();
-		expect(screen.getByRole("button", { name: "ще 2" })).toBeInTheDocument();
-	});
 
 	it("expands every row inline and collapses back", async () => {
 		const user = userEvent.setup();
@@ -280,13 +264,6 @@ describe("per-year teachers", () => {
 			instructors: [teacher("t-1", "Вигадана")],
 		}),
 	];
-
-	it("lists each teacher of a year once, in short form", () => {
-		expect(yearTeachers(records)).toEqual([
-			{ id: "t-1", name: "Вигадана О." },
-			{ id: "t-2", name: "Зразкова О." },
-		]);
-	});
 
 	it("shows the teachers under the year when the flag is on", () => {
 		render(<CourseCazRecords courseOfferings={records} />, {

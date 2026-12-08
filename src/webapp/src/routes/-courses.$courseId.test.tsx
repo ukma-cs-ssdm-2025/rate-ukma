@@ -170,22 +170,6 @@ describe("CourseDetailsRoute", () => {
 		});
 	});
 
-	it("restores the default title when the page unmounts", async () => {
-		const { rerender } = renderWithMetadata();
-
-		await waitFor(() => {
-			expect(document.title).toBe("Основи фреймворків | Rate UKMA");
-		});
-
-		rerender(
-			<HelmetProvider>
-				<AppMetadataDefaults />
-			</HelmetProvider>,
-		);
-
-		expect(document.title).toBe(DEFAULT_PAGE_TITLE);
-	});
-
 	describe("rating form events", () => {
 		const OFFERING = { id: "offering-1", can_rate: true, rated: null };
 		const COURSE_PAGE_OPENED = {

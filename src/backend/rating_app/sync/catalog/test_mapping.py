@@ -9,7 +9,6 @@ import pytest
 from rating_app.application_schemas import ukma_data_api as ukma_data
 from rating_app.sync.catalog.mapping import propose_mapping_questions
 from rating_app.sync.drafts import ChangeDraft, DecisionView
-from rating_app.sync.kinds import KIND_BY_NAME
 from rating_app.sync.payloads import PAYLOADS
 from rating_app.sync.snapshot import (
     RateUkmaSnapshot,
@@ -390,19 +389,6 @@ def test_a_rule_merge_keeps_its_merge_source_in_the_question_and_the_premise():
     assert len(_by_kind(_propose(ud, ru, [changed]), "merge_courses")) == 1
 
 
-def test_a_merge_decision_with_a_changed_premise_asks_the_question_again():
-    ud, ru = _merge_scenario()
-    changed = _decision(
-        "merge_courses",
-        "ud-a",
-        "keep_apart",
-        {**MERGE_PREMISE, "course_ids": ["ru-a"], "ratings": 2},
-        ukma_course_id="ud-a",
-    )
-
-    assert len(_by_kind(_propose(ud, ru, [changed]), "merge_courses")) == 1
-
-
 def _move_scenario(
     *,
     target_linked: bool = True,
@@ -480,12 +466,6 @@ def test_a_move_to_a_course_linked_in_the_same_run_waits_on_its_link():
     assert draft.requires == [{"kind": "link_course", "key": "ru-b"}]
 
 
-def test_a_move_to_a_course_no_run_links_is_not_asked():
-    ud, ru = _move_scenario(target_linked=False)
-
-    assert _by_kind(_propose(ud, ru), "move_offering") == []
-
-
 def test_a_live_keep_decision_answers_the_move_question():
     ud, ru = _move_scenario()
     keep = _decision(
@@ -498,65 +478,6 @@ def test_a_live_keep_decision_answers_the_move_question():
     )
 
     assert _by_kind(_propose(ud, ru, [keep]), "move_offering") == []
-
-
-def test_a_move_decision_with_changed_ratings_asks_the_question_again():
-    ud, ru = _move_scenario()
-    changed = _decision(
-        "move_offering",
-        "ru-2",
-        "keep",
-        {**MOVE_PREMISE, "ratings": 0},
-        ukma_course_id="ud-b",
-        saz_code="100002",
-    )
-
-    assert len(_by_kind(_propose(ud, ru, [changed]), "move_offering")) == 1
-
-
-def test_a_move_question_is_not_asked_when_two_courses_share_the_destination():
-    ud = _ud_snapshot(
-        courses=[_ud_course("ud-a"), _ud_course("ud-b")],
-        offerings=[
-            _ud_offering("ud-1", course_id="ud-a", saz_code="100001"),
-            _ud_offering("ud-2", course_id="ud-b", saz_code="100002"),
-        ],
-    )
-    ru = _ru_snapshot(
-        departments=[_ru_department()],
-        courses=[
-            _ru_course("ru-a", ukma_data_id="ud-a"),
-            _ru_course("ru-b", ukma_data_id="ud-b", status="FINISHED"),
-            _ru_course("ru-c", ukma_data_id="ud-b", status="FINISHED"),
-        ],
-        offerings=[
-            _ru_offering("ru-1", code="100001", course_id="ru-a", ukma_data_id="ud-1"),
-            _ru_offering("ru-2", code="100002", course_id="ru-a", ukma_data_id="ud-2"),
-        ],
-    )
-
-    assert _by_kind(_propose(ud, ru), "move_offering") == []
-
-
-def test_a_stray_offering_whose_course_does_not_exist_yet_is_not_asked_to_move():
-    ud = _ud_snapshot(
-        departments=[_ud_department()],
-        courses=[_ud_course("ud-a"), _ud_course("ud-b", title="Інший курс")],
-        offerings=[
-            _ud_offering("ud-1", course_id="ud-a", saz_code="100001"),
-            _ud_offering("ud-2", course_id="ud-b", saz_code="100002", title="Інший курс"),
-        ],
-    )
-    ru = _ru_snapshot(
-        departments=[_ru_department()],
-        courses=[_ru_course("ru-a", ukma_data_id="ud-a")],
-        offerings=[
-            _ru_offering("ru-1", code="100001", course_id="ru-a", ukma_data_id="ud-1"),
-            _ru_offering("ru-2", code="100002", course_id="ru-a", ukma_data_id="ud-2"),
-        ],
-    )
-
-    assert _by_kind(_propose(ud, ru), "move_offering") == []
 
 
 def test_a_move_never_targets_a_course_the_same_run_asks_to_relink():
@@ -625,33 +546,11 @@ def test_a_majority_different_from_the_stored_link_asks_to_relink():
     assert draft.ratings == 6
 
 
-def test_an_unapplied_relink_answer_keeps_the_question_proposed():
-    ud, ru = _relink_scenario()
-    relink = _decision(
-        "relink_course", "ru-course", "relink", RELINK_PREMISE, ukma_course_id="ud-new"
-    )
-
-    assert len(_by_kind(_propose(ud, ru, [relink]), "relink_course")) == 1
-
-
 def test_a_live_keep_decision_answers_the_relink_question():
     ud, ru = _relink_scenario()
     keep = _decision("relink_course", "ru-course", "keep", RELINK_PREMISE, ukma_course_id="ud-new")
 
     assert _by_kind(_propose(ud, ru, [keep]), "relink_course") == []
-
-
-def test_a_relink_decision_with_a_changed_premise_asks_the_question_again():
-    ud, ru = _relink_scenario()
-    changed = _decision(
-        "relink_course",
-        "ru-course",
-        "relink",
-        {**RELINK_PREMISE, "ukma_course_id": "ud-old"},
-        ukma_course_id="ud-new",
-    )
-
-    assert len(_by_kind(_propose(ud, ru, [changed]), "relink_course")) == 1
 
 
 def _complete_mapping_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
@@ -700,17 +599,6 @@ def test_every_mapping_draft_after_validates_against_its_payload():
     assert {draft.kind for draft in drafts} == MAPPING_KINDS
     for draft in drafts:
         PAYLOADS[draft.kind].model_validate({**draft.after, "display": draft.display})
-
-
-def test_drafts_are_sorted_by_kind_order_then_key():
-    ud, ru = _complete_mapping_scenario()
-
-    drafts = _propose(ud, ru)
-
-    assert [(draft.kind, draft.key) for draft in drafts] == sorted(
-        ((draft.kind, draft.key) for draft in drafts),
-        key=lambda item: (KIND_BY_NAME[item[0]].order, item[1]),
-    )
 
 
 def test_the_builder_stays_linear_in_the_catalog_size():

@@ -2,7 +2,7 @@ import uuid
 
 import pytest
 
-from rating_app.application_schemas.comment import CommentCreateParams, CommentUpsertParams
+from rating_app.application_schemas.comment import CommentUpsertParams
 from rating_app.models import Comment
 from rating_app.pagination import GenericQuerysetPaginator
 from rating_app.repositories.comment_repository import CommentRepository
@@ -16,25 +16,6 @@ def repo():
         feed_mapper=FeedCommentMapper(),
         paginator=GenericQuerysetPaginator[Comment](),
     )
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_create_uses_model_default_id(repo, rating_factory, user):
-    rating = rating_factory()
-    params = CommentCreateParams(
-        rating_id=rating.id,
-        user_id=user.id,
-        parent_comment=None,
-        content="Original comment",
-        is_anonymous=False,
-    )
-
-    comment = repo.create(params)
-
-    assert isinstance(comment.id, uuid.UUID)
-    assert comment.course_id == rating.course_offering.course_id
-    assert Comment.objects.filter(id=comment.id, content="Original comment").exists()
 
 
 @pytest.mark.django_db

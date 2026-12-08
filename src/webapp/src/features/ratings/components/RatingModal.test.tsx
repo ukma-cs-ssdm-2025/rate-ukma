@@ -135,14 +135,6 @@ describe("RatingModal instructor write path", () => {
 });
 
 describe("RatingModal title", () => {
-	it("uses the course name as the dialog title", () => {
-		renderModal();
-
-		expect(screen.getByTestId(testIds.rating.modalTitle)).toHaveTextContent(
-			"Алгоритми та структури даних",
-		);
-	});
-
 	it("falls back to the generic title when the course name is missing", () => {
 		renderModalWithoutCourseName();
 

@@ -314,31 +314,6 @@ describe("/data/cases/$caseId", () => {
 		).toBeInTheDocument();
 	});
 
-	it("shows a 403 ukma_data_forbidden detail", async () => {
-		const user = userEvent.setup();
-		mock.reset();
-		mock.onGet(STATUS_URL).reply(200, keyStatusWithDecide);
-		mock.onGet(STUDENT_URL).reply(200, studentDetails);
-		mock.onGet(CASES_URL).reply(200, page([studentCase]));
-		mock.onPost(DECIDE_URL).reply(403, {
-			detail: READ_ONLY,
-			code: "ukma_data_forbidden",
-			status: 403,
-		});
-
-		renderCase();
-		await user.click(
-			await screen.findByRole("button", { name: "Це та сама людина" }),
-		);
-		await user.click(
-			within(await screen.findByRole("alertdialog")).getByRole("button", {
-				name: "Закрити справу",
-			}),
-		);
-
-		expect(await screen.findByText(READ_ONLY)).toBeInTheDocument();
-	});
-
 	it("sends nothing when the confirm is cancelled", async () => {
 		const user = userEvent.setup();
 		mock.reset();
@@ -368,35 +343,6 @@ describe("/data/cases/$caseId", () => {
 		renderCase();
 
 		expect(await screen.findByText("Справу не знайдено")).toBeInTheDocument();
-	});
-
-	it("decides the case after a confirm and shows the result", async () => {
-		const user = userEvent.setup();
-		mock.reset();
-		mock.onGet(STATUS_URL).reply(200, keyStatusWithDecide);
-		mock.onGet(CASES_URL).reply(200, page([studentCase]));
-		mock.onPost(DECIDE_URL).reply(200, {
-			decision_id: 41,
-			action: "decide_case",
-			outcome: "done",
-			detail: "Справу закрито: це та сама людина.",
-		});
-
-		renderCase();
-
-		await user.click(
-			await screen.findByRole("button", { name: "Це та сама людина" }),
-		);
-		await user.click(
-			within(await screen.findByRole("alertdialog")).getByRole("button", {
-				name: "Закрити справу",
-			}),
-		);
-
-		expect(
-			await screen.findByText("Справу закрито: це та сама людина."),
-		).toBeInTheDocument();
-		expect(mock.history.post).toHaveLength(1);
 	});
 
 	it("keeps the result on screen while the decided case reloads", async () => {

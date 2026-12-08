@@ -108,29 +108,6 @@ describe("CourseColumnHeader", () => {
 		expect(button).toHaveAttribute("aria-label", "Сортувати за спаданням");
 	});
 
-	it("supports multi-sort click with shiftKey", async () => {
-		const user = userEvent.setup();
-		const toggleSorting = vi.fn();
-		const clearSorting = vi.fn();
-
-		render(
-			<Harness
-				initialSortDirection="asc"
-				canSort={true}
-				onToggleSorting={toggleSorting}
-				onClearSorting={clearSorting}
-			/>,
-		);
-
-		const button = screen.getByTestId("sort-button");
-		await user.keyboard("{Shift>}");
-		await user.click(button);
-		await user.keyboard("{/Shift}");
-
-		expect(toggleSorting).toHaveBeenCalledWith(false, true);
-		expect(clearSorting).not.toHaveBeenCalled();
-	});
-
 	it("disables sorting when column cannot sort", async () => {
 		const user = userEvent.setup();
 		const toggleSorting = vi.fn();

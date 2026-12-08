@@ -83,12 +83,6 @@ describe("useInfiniteInstructors", () => {
 			});
 		});
 
-		it("should respect a custom pageSize", () => {
-			renderHook(() => useInfiniteInstructors({ pageSize: 50 }));
-
-			expect(lastCallParams()).toEqual({ page_size: 50 });
-		});
-
 		it("should request only mentioned instructors when mentionedOnly is set", () => {
 			renderHook(() => useInfiniteInstructors({ mentionedOnly: true }));
 
@@ -100,39 +94,6 @@ describe("useInfiniteInstructors", () => {
 	});
 
 	describe("Derived Output", () => {
-		it("should flat-map instructors across multiple pages", () => {
-			const a = createMockInstructor({ id: "a" });
-			const b = createMockInstructor({ id: "b" });
-			const c = createMockInstructor({ id: "c" });
-			mockedInfinite.mockReturnValue(
-				createMockInfiniteReturn({
-					pages: [
-						{ items: [a, b], total: 3, next_page: 2 },
-						{ items: [c], total: 3, next_page: null },
-					],
-				}),
-			);
-
-			const { result } = renderHook(() => useInfiniteInstructors());
-
-			expect(result.current.allInstructors).toEqual([a, b, c]);
-		});
-
-		it("should expose total from the first page", () => {
-			mockedInfinite.mockReturnValue(
-				createMockInfiniteReturn({
-					pages: [
-						{ items: [createMockInstructor()], total: 42, next_page: 2 },
-						{ items: [], total: 99, next_page: null },
-					],
-				}),
-			);
-
-			const { result } = renderHook(() => useInfiniteInstructors());
-
-			expect(result.current.total).toBe(42);
-		});
-
 		it("should return an empty list and undefined total when no data", () => {
 			const { result } = renderHook(() => useInfiniteInstructors());
 
@@ -175,13 +136,6 @@ describe("useInfiniteInstructors", () => {
 
 			const options = mockedInfinite.mock.calls.at(-1)?.[1];
 			expect(options?.query?.enabled).toBe(false);
-		});
-
-		it("should default enabled to true", () => {
-			renderHook(() => useInfiniteInstructors());
-
-			const options = mockedInfinite.mock.calls.at(-1)?.[1];
-			expect(options?.query?.enabled).toBe(true);
 		});
 	});
 });

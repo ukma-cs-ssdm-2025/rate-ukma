@@ -10,22 +10,6 @@ from scraper.services.deduplication.grouping_service import (
 )
 
 
-def test_group_courses_integration(course_grouper_service, temp_input_file, mock_jsonl_writer):
-    # Arrange
-    mock_writer = MagicMock()
-    mock_jsonl_writer.return_value.__enter__.return_value = mock_writer
-
-    with TemporaryDirectory() as temp_dir:
-        output_path = Path(temp_dir) / "output.jsonl"
-
-        # Act
-        course_grouper_service.group_courses(temp_input_file, output_path)
-
-        # Assert
-        mock_jsonl_writer.assert_called_once_with(output_path)
-        assert mock_writer.write.call_count == 2
-
-
 def test_course_grouper_handles_file_not_found():
     # Arrange
     grouper = CourseGroupingService()

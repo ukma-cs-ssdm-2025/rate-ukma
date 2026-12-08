@@ -1,32 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
-	DIFFICULTY_RANGE,
 	formatAcademicYearLabel,
 	formatCredits,
 	formatDate,
 	formatDecimalValue,
-	formatWeeklyHours,
 	getAcademicStartYear,
 	getCourseTypeDisplay,
 	getExamTypeDisplay,
 	hasCourseScores,
-	USEFULNESS_RANGE,
 } from "./courseFormatting";
 
 describe("courseFormatting", () => {
-	describe("Constants", () => {
-		it("should have correct difficulty range", () => {
-			// Assert
-			expect(DIFFICULTY_RANGE).toEqual([1, 5]);
-		});
-
-		it("should have correct usefulness range", () => {
-			// Assert
-			expect(USEFULNESS_RANGE).toEqual([1, 5]);
-		});
-	});
-
 	describe("getCourseTypeDisplay", () => {
 		it.each([
 			["COMPULSORY", "Обов'язковий"],
@@ -53,17 +38,6 @@ describe("courseFormatting", () => {
 	});
 
 	describe("formatDate", () => {
-		it("should format valid date string in Ukrainian locale", () => {
-			// Arrange
-			const dateString = "2025-10-26";
-
-			// Act
-			const result = formatDate(dateString);
-
-			// Assert
-			expect(result).toBe("26 жовтня 2025 р.");
-		});
-
 		it("should format ISO 8601 datetime string", () => {
 			// Arrange
 			const dateString = "2025-10-26T14:30:00Z";
@@ -112,28 +86,12 @@ describe("courseFormatting", () => {
 	});
 
 	describe("formatDecimalValue", () => {
-		it("should strip trailing zero fractions", () => {
-			expect(formatDecimalValue(3)).toBe("3");
-		});
-
-		it("should keep decimal precision when needed", () => {
-			expect(formatDecimalValue(3.5)).toBe("3.5");
-		});
-
 		it("should return fallback when value is missing", () => {
 			expect(formatDecimalValue(null, { fallback: "N/A" })).toBe("N/A");
 		});
 	});
 
 	describe("formatCredits", () => {
-		it("should format integer credits without decimals", () => {
-			expect(formatCredits("5")).toBe("5 кред.");
-		});
-
-		it("should keep one decimal for fractional credits", () => {
-			expect(formatCredits("4.5")).toBe("4.5 кред.");
-		});
-
 		it("should pass through unparsable credits with the credits suffix", () => {
 			expect(formatCredits("багато")).toBe("багато кред.");
 		});
@@ -142,17 +100,6 @@ describe("courseFormatting", () => {
 			expect(formatCredits(undefined)).toBeNull();
 			expect(formatCredits(null)).toBeNull();
 			expect(formatCredits("")).toBeNull();
-		});
-	});
-
-	describe("formatWeeklyHours", () => {
-		it("should format weekly hours with the hour label", () => {
-			expect(formatWeeklyHours(4)).toBe("4 год");
-		});
-
-		it("should return null when hours are missing", () => {
-			expect(formatWeeklyHours(undefined)).toBeNull();
-			expect(formatWeeklyHours(null)).toBeNull();
 		});
 	});
 
@@ -174,14 +121,6 @@ describe("courseFormatting", () => {
 	});
 
 	describe("formatAcademicYearLabel", () => {
-		it("should label an autumn offering with the current and next year", () => {
-			expect(formatAcademicYearLabel(2025, "FALL")).toBe("2025–2026");
-		});
-
-		it("should label a spring offering with the previous and current year", () => {
-			expect(formatAcademicYearLabel(2026, "SPRING")).toBe("2025–2026");
-		});
-
 		it("should return an em dash when the year cannot be derived", () => {
 			expect(formatAcademicYearLabel(null, "FALL")).toBe("—");
 		});

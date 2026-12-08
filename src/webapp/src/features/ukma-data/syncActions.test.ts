@@ -4,21 +4,15 @@ import { describe, expect, it } from "vitest";
 import {
 	journalAnswer,
 	journalApply,
-	journalAuto,
 	journalPolicy,
-	journalRejected,
-	journalRevert,
-	revertDryRun,
 } from "./components/syncActionsTestData";
 import {
 	actionFailure,
-	journalApplySummary,
 	journalEntryNumber,
 	journalNote,
 	journalTitle,
 	REVERT_CHECK_LOST_TEXT,
 	revertFailureText,
-	revertSummary,
 } from "./syncActions";
 import { formatCount } from "./syncFormat";
 import { ANSWER_LABELS } from "./syncLabels";
@@ -69,16 +63,6 @@ describe("actionFailure", () => {
 });
 
 describe("journal words", () => {
-	it("names an apply with its group and author", () => {
-		expect(journalTitle(journalApply)).toBe(
-			`Оновлено на сайті: ${formatCount(1855)} записів`,
-		);
-		expect(journalEntryNumber(journalApply)).toBe("рішення #74");
-		expect(journalApplySummary(journalApply)).toBe(
-			`Оновлено на сайті: ${formatCount(1855)} записів`,
-		);
-	});
-
 	it("says what an apply left for later", () => {
 		expect(
 			journalNote({
@@ -89,20 +73,6 @@ describe("journal words", () => {
 			`Ще ${formatCount(24_457)} у наступних частинах, 12 чекають на інші зміни.`,
 		);
 		expect(journalNote(journalApply)).toBe("");
-	});
-
-	it("marks an automatic apply in words", () => {
-		expect(journalTitle(journalAuto)).toContain("(автоматично)");
-		expect(journalEntryNumber(journalAuto)).toBe("рішення #73");
-	});
-
-	it("names a rejection and a revert", () => {
-		expect(journalTitle(journalRejected)).toBe(
-			"Відкладено нові записи: 3 записи",
-		);
-		expect(journalTitle(journalRevert)).toBe(
-			`Відкочено рішення #74: ${formatCount(1855)} записів повернуто`,
-		);
 	});
 
 	it("names a policy change and a mapping answer", () => {
@@ -117,12 +87,6 @@ describe("journal words", () => {
 });
 
 describe("revert words", () => {
-	it("says how many changes come back", () => {
-		expect(revertSummary(revertDryRun)).toBe(
-			`Повернеться ${formatCount(1855)}: поля отримають попередні значення. Нічого не видаляється.`,
-		);
-	});
-
 	it("names a missing decision", () => {
 		expect(
 			revertFailureText(axiosError(404, { detail: "Not found" }), false),

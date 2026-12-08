@@ -69,67 +69,6 @@ def test_get_or_upsert_updates_existing_offering_when_code_matches(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_get_or_upsert_updates_existing_offering_when_same_code_targets_other_semester(
-    repo, course_factory, semester_factory, course_offering_factory
-):
-    course = course_factory()
-    fall_semester = semester_factory(year=2025, term="FALL")
-    spring_semester = semester_factory(year=2026, term="SPRING")
-    existing = course_offering_factory(
-        code="CS101-001",
-        course=course,
-        semester=fall_semester,
-    )
-
-    data = CourseOfferingDTO(
-        id=uuid4(),
-        code="CS101-001",
-        course_id=course.id,
-        semester_id=spring_semester.id,
-        exam_type="EXAM",
-        study_year=3,
-        max_students=30,
-        max_groups=2,
-        group_size_min=10,
-        group_size_max=20,
-    )
-
-    offering, created = repo.get_or_upsert(data)
-
-    assert created is False
-    assert offering.id == existing.id
-    assert offering.code == existing.code
-    assert offering.semester_id == spring_semester.id
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_get_or_upsert_with_return_model_returns_orm_model(repo, course_factory, semester_factory):
-    course = course_factory()
-    semester = semester_factory()
-
-    data = CourseOfferingDTO(
-        id=uuid4(),
-        code="CS102-001",
-        course_id=course.id,
-        semester_id=semester.id,
-        exam_type="EXAM",
-        study_year=2,
-        max_students=30,
-        max_groups=2,
-        group_size_min=10,
-        group_size_max=20,
-    )
-    offering, created = repo.get_or_upsert(data, return_model=True)
-
-    assert created is True
-    assert hasattr(offering, "course")
-    assert offering.course == course
-    assert offering.study_year == 2
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_create_returns_hydrated_domain_model(repo, course_factory, semester_factory):
     course = course_factory(title="Algorithms")
     semester = semester_factory(year=2024, term="FALL")

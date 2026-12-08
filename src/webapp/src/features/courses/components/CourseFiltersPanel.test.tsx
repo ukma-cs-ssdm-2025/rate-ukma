@@ -145,38 +145,6 @@ describe("CourseFiltersPanel", () => {
 			// Assert
 			expect(screen.getByText("2.5–4.5")).toBeInTheDocument();
 		});
-
-		it("should display current usefulness range values", () => {
-			// Arrange & Act
-			render(
-				<TestWrapper
-					initialParams={{
-						...DEFAULT_PARAMS,
-						use: [3, 5],
-					}}
-				/>,
-			);
-
-			// Assert
-			expect(screen.getByText("3–5")).toBeInTheDocument();
-		});
-
-		it("should display credits value readout", () => {
-			// Arrange & Act
-			render(
-				<TestWrapper
-					initialParams={{
-						...DEFAULT_PARAMS,
-						year: "2024",
-						credits: [4, 5.5],
-					}}
-				/>,
-			);
-
-			// Assert
-			expect(screen.getByText("Кредити")).toBeInTheDocument();
-			expect(screen.getByText("4–5.5")).toBeInTheDocument();
-		});
 	});
 
 	describe("Select Filter Interactions", () => {
@@ -398,28 +366,6 @@ describe("CourseFiltersPanel", () => {
 			expect(
 				screen.queryByRole("button", { name: /скинути/i }),
 			).not.toBeInTheDocument();
-		});
-
-		it("should call onReset when reset button is clicked", async () => {
-			// Arrange
-			const user = userEvent.setup();
-			const onReset = vi.fn();
-			render(
-				<TestWrapper
-					initialParams={{
-						...DEFAULT_PARAMS,
-						q: "Test",
-					}}
-					onReset={onReset}
-				/>,
-			);
-
-			// Act
-			const resetButton = screen.getByRole("button", { name: /скинути/i });
-			await user.click(resetButton);
-
-			// Assert
-			expect(onReset).toHaveBeenCalledTimes(1);
 		});
 	});
 

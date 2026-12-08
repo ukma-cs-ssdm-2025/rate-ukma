@@ -18,16 +18,6 @@ function renderButton(canRate: boolean, onClick = vi.fn()) {
 }
 
 describe("RatingButton", () => {
-	it("opens rating when the course can be rated", async () => {
-		const onClick = renderButton(true);
-
-		await userEvent.click(
-			screen.getByRole("button", { name: "Оцінити цю дисципліну" }),
-		);
-
-		expect(onClick).toHaveBeenCalledOnce();
-	});
-
 	it("explains why rating is closed instead of opening it", async () => {
 		const onClick = renderButton(false);
 

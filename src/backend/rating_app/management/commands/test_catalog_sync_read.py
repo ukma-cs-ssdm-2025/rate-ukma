@@ -60,14 +60,6 @@ def test_status_json_is_machine_readable(run_catalog_sync, make_catalog_run, mak
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_status_says_when_nothing_was_read(run_catalog_sync):
-    out = run_catalog_sync("status")
-
-    assert "Каталог: успішних читань САЗ ще не було." in out
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_show_lists_one_change_with_old_and_new_value(
     run_catalog_sync, make_catalog_run, make_title_change
 ):

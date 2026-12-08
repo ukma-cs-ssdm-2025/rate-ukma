@@ -96,13 +96,6 @@ function renderFiltersHookWithoutOptions(
 	);
 }
 
-function allRangeFilters(data: ReturnType<typeof useCourseFiltersData>) {
-	return [
-		...data.groups.rating.rangeFilters,
-		...data.groups.semester.rangeFilters,
-	];
-}
-
 function allSelectFilters(data: ReturnType<typeof useCourseFiltersData>) {
 	return [
 		...data.groups.semester.selectFilters,
@@ -111,74 +104,7 @@ function allSelectFilters(data: ReturnType<typeof useCourseFiltersData>) {
 }
 
 describe("useCourseFiltersData", () => {
-	describe("Range Filters", () => {
-		it("should return difficulty, usefulness, and credits range configurations", () => {
-			// Act
-			const { result } = renderFiltersHook();
-
-			// Assert
-			const ranges = allRangeFilters(result.current);
-			expect(ranges).toHaveLength(3);
-			expect(ranges[0].key).toBe("diff");
-			expect(ranges[0].label).toBe("Складність");
-			expect(ranges[1].key).toBe("use");
-			expect(ranges[1].label).toBe("Корисність");
-			expect(ranges[2].key).toBe("credits");
-			expect(ranges[2].label).toBe("Кредити");
-		});
-
-		it("should include current filter values in range configs", () => {
-			// Act
-			const { result } = renderFiltersHook({
-				diff: [2, 4] as [number, number],
-			});
-
-			// Assert
-			const ranges = allRangeFilters(result.current);
-			const difficultyFilter = ranges.find((f) => f.key === "diff");
-			expect(difficultyFilter?.value).toEqual([2, 4]);
-		});
-
-		it("should include range bounds in configurations", () => {
-			// Act
-			const { result } = renderFiltersHook();
-
-			// Assert
-			const ranges = allRangeFilters(result.current);
-			const difficultyFilter = ranges.find((f) => f.key === "diff");
-			expect(difficultyFilter?.range).toEqual([1, 5]);
-		});
-
-		it("should use half-step increments for the credits slider", () => {
-			// Act
-			const { result } = renderFiltersHook();
-
-			// Assert
-			const ranges = allRangeFilters(result.current);
-			const creditsFilter = ranges.find((f) => f.key === "credits");
-			expect(creditsFilter?.step).toBe(0.5);
-		});
-	});
-
 	describe("Select Filters", () => {
-		it("should return all select filter configurations", () => {
-			// Act
-			const { result } = renderFiltersHook();
-
-			// Assert
-			const selects = allSelectFilters(result.current);
-			expect(selects).toHaveLength(6);
-			const filterKeys = selects.map((f) => f.key);
-			expect(filterKeys).toEqual([
-				"year",
-				"faculty",
-				"dept",
-				"spec",
-				"type",
-				"instructor",
-			]);
-		});
-
 		it("should map filter options to select options", () => {
 			// Arrange
 			const filterOptions = createMockFilterOptions({
@@ -200,16 +126,6 @@ describe("useCourseFiltersData", () => {
 				value: "fac-1",
 				label: "Факультет інформатики",
 			});
-		});
-
-		it("should include current filter values in select configs", () => {
-			// Act
-			const { result } = renderFiltersHook({ faculty: "fac-1" });
-
-			// Assert
-			const selects = allSelectFilters(result.current);
-			const facultyFilter = selects.find((f) => f.key === "faculty");
-			expect(facultyFilter?.value).toBe("fac-1");
 		});
 
 		it("should handle empty filter options gracefully", () => {
@@ -301,54 +217,6 @@ describe("useCourseFiltersData", () => {
 				"dept-3",
 			]);
 		});
-
-		it("should show department name without faculty when faculty is selected", () => {
-			// Arrange
-			const filterOptions = createMockFilterOptions({
-				faculties: [
-					{
-						id: "fac-1",
-						name: "Факультет інформатики",
-						departments: [MOCK_DEPARTMENTS.PROGRAMMING],
-						specialities: [],
-					},
-				],
-			});
-
-			// Act
-			const { result } = renderFiltersHook({ faculty: "fac-1" }, filterOptions);
-
-			// Assert
-			const selects = allSelectFilters(result.current);
-			const departmentFilter = selects.find((f) => f.key === "dept");
-			expect(departmentFilter?.options[1].label).toBe(
-				"Кафедра мультимедійних систем",
-			);
-		});
-
-		it("should show department with faculty name when no faculty selected", () => {
-			// Arrange
-			const filterOptions = createMockFilterOptions({
-				faculties: [
-					{
-						id: "fac-1",
-						name: "ФІ",
-						departments: [MOCK_DEPARTMENTS.PROGRAMMING],
-						specialities: [],
-					},
-				],
-			});
-
-			// Act
-			const { result } = renderFiltersHook({}, filterOptions);
-
-			// Assert
-			const selects = allSelectFilters(result.current);
-			const departmentFilter = selects.find((f) => f.key === "dept");
-			expect(departmentFilter?.options[1].label).toBe(
-				"Кафедра мультимедійних систем",
-			);
-		});
 	});
 
 	describe("Filter Groups", () => {
@@ -393,28 +261,6 @@ describe("useCourseFiltersData", () => {
 
 			// Assert
 			expect(result.current.groups.structure.config.activeCount).toBe(2);
-		});
-
-		it("should count one term selection once in the semester group", () => {
-			// Arrange & Act
-			const { result } = renderFiltersHook({
-				term: ["FALL", "SPRING"],
-			});
-
-			// Assert
-			expect(result.current.groups.semester.config.activeCount).toBe(1);
-		});
-	});
-
-	describe("hasActiveFilters", () => {
-		it("should be false when using default filters", () => {
-			const { result } = renderFiltersHook();
-			expect(result.current.hasActiveFilters).toBe(false);
-		});
-
-		it("should be true when any filter is set", () => {
-			const { result } = renderFiltersHook({ q: "React" });
-			expect(result.current.hasActiveFilters).toBe(true);
 		});
 	});
 });

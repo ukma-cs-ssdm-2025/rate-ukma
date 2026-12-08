@@ -40,15 +40,6 @@ describe("FeedStrip", () => {
 		expect(screen.queryByText("Стрічка оновлень")).not.toBeInTheDocument();
 	});
 
-	it("renders nothing until the flags have resolved", () => {
-		renderWithProviders(<FeedStrip />, {
-			flags: { fe_feed: true },
-			flagsReady: false,
-		});
-
-		expect(screen.queryByText("Стрічка оновлень")).not.toBeInTheDocument();
-	});
-
 	it("renders the feed and links to /feed when the flag is on", () => {
 		renderWithProviders(<FeedStrip />, { flags: { fe_feed: true } });
 

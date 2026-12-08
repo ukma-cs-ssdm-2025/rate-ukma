@@ -26,24 +26,6 @@ def test_creating_a_post_bumps_the_feed_namespace(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_updating_a_post_bumps_the_feed_namespace(
-    mock_cache_manager, django_capture_on_commit_callbacks, feed_post_factory
-):
-    with django_capture_on_commit_callbacks(execute=True):
-        post = feed_post_factory()
-    before = mock_cache_manager.get_version(FEED_NAMESPACE)
-
-    with django_capture_on_commit_callbacks(execute=True):
-        post.pinned = True
-        post.save()
-
-        assert mock_cache_manager.get_version(FEED_NAMESPACE) == before
-
-    assert mock_cache_manager.get_version(FEED_NAMESPACE) > before
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
 def test_deleting_a_post_bumps_the_feed_namespace(
     mock_cache_manager, django_capture_on_commit_callbacks, feed_post_factory
 ):

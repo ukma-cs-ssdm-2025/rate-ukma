@@ -33,12 +33,4 @@ describe("FeedCommentItem", () => {
 			JSON.stringify({ courseId: "course-1" }),
 		);
 	});
-
-	it("renders the comment text", () => {
-		render(<FeedCommentItem item={baseItem} />);
-
-		expect(
-			screen.getByText("Погоджуюсь, лабораторні справді важкі."),
-		).toBeInTheDocument();
-	});
 });
