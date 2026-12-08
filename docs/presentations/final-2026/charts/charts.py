@@ -10,17 +10,17 @@ import random
 from pathlib import Path
 
 HERE = Path(__file__).parent
-DATA = json.loads((HERE / "data.json").read_text())
+DATA = json.loads((HERE / "data.json").read_text(encoding="utf-8"))
 
 
 def write(name: str, svg: str) -> None:
-    (HERE / f"{name}.svg.html").write_text(svg.strip() + "\n")
+    (HERE / f"{name}.svg.html").write_text(svg.strip() + "\n", encoding="utf-8", newline="\n")
 
 
 def course_grid(lit: int, label: str) -> str:
     """3 008 dots, one per course offered this academic year; `lit` of them glow."""
     cov = DATA["coverage"]
-    total, cols = cov["courses_available"], 94
+    total, cols = cov["courses_available"], 56
     rows = -(-total // cols)
     step, r = 10.6, 3.3
     rng = random.Random(7)
@@ -30,9 +30,9 @@ def course_grid(lit: int, label: str) -> str:
         x, y = 6 + (i % cols) * step, 6 + (i // cols) * step
         cls = "ch-dot on" if i in on else "ch-dot"
         dots.append(f'<circle class="{cls}" cx="{x:.1f}" cy="{y:.1f}" r="{r}"/>')
-    h = 6 + rows * step
+    w, h = 12 + (cols - 1) * step, 6 + rows * step
     return (
-        f'<svg class="ch grid" viewBox="0 0 1000 {h:.0f}" role="img" aria-label="{label}">'
+        f'<svg class="ch grid" viewBox="0 0 {w:.0f} {h:.0f}" role="img" aria-label="{label}">'
         + "".join(dots)
         + "</svg>"
     )
