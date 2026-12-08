@@ -46,11 +46,14 @@ writeFileSync(join(here, "slides.md"), front + body + "\n");
 if (args.includes("--md")) process.exit(0);
 
 const themeSet = ["themes/final-base.css", "themes/studio.css"];
+// Node refuses to spawn npx.cmd without a shell (EINVAL), so on Windows run npm's npx-cli.js with node.
+const npx =
+  process.platform === "win32"
+    ? [process.execPath, [join(dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js")]]
+    : ["npx", []];
 const marp = (argv) => {
   const bin = process.env.MARP_BIN;
-  const [cmd, rest] = bin
-    ? [bin, argv]
-    : [process.platform === "win32" ? "npx.cmd" : "npx", ["-y", "@marp-team/marp-cli@4", ...argv]];
+  const [cmd, rest] = bin ? [bin, argv] : [npx[0], [...npx[1], "-y", "@marp-team/marp-cli@4", ...argv]];
   const run = spawnSync(cmd, rest, { cwd: here, stdio: "inherit" });
   if (run.status !== 0) process.exit(run.status ?? 1);
 };

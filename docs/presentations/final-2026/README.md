@@ -29,10 +29,10 @@ and frame them in a white `.figpanel`. Both of her slides are in the talk.
 ## Build
 
 ```sh
+python3 docs/presentations/final-2026/charts/charts.py # first, after changing charts/data.json
 node docs/presentations/final-2026/build.mjs           # slides.md, slides.html, slides.pdf
 node docs/presentations/final-2026/build.mjs --md      # only the generated slides.md
 node docs/presentations/final-2026/build.mjs --png out # one PNG per slide
-python3 docs/presentations/final-2026/charts/charts.py # after changing charts/data.json
 # spoken time: words in the notes before [[d]], at 125 a minute (rehearsal.md has the clock)
 ```
 
