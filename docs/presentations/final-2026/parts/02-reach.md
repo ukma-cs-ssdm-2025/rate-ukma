@@ -30,16 +30,16 @@ _ Говорить Мілана · на екрані ті самі 3 008 точ�
 ## Хто вже користується
 
 <div class="stats">
-<div class="stat"><div class="n">1 334</div><div class="k">студенти з акаунтом, 22% студентів університету</div></div>
-<div class="stat"><div class="n">1 997</div><div class="k">оцінок курсів, 949 з текстовим відгуком</div></div>
-<div class="stat"><div class="n">537</div><div class="k">з 3 008 дисциплін цього року мають відгук, 18%</div></div>
+<div class="stat"><div class="n">1 334</div><div class="k">студенти з акаунтом цього навчального року, 22% студентів університету</div></div>
+<div class="stat"><div class="n">—</div><div class="k">з них залишили хоча б одну оцінку</div></div>
+<div class="stat"><div class="n">—</div><div class="k">оцінок від них, — з текстовим відгуком</div></div>
 </div>
 
 <div class="reach">
 <!-- chart:reach-by-faculty -->
 </div>
 
-<p class="legend"><i></i>частка студентів факультету з акаунтом<i class="avg"></i>університет загалом, 22%</p>
+<p class="cap">Частка студентів факультету з акаунтом.</p>
 
 <!--
 _ Говорить Мілана · на екрані три числа і частка студентів з акаунтом по факультетах

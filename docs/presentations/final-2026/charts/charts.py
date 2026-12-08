@@ -74,8 +74,6 @@ def reach_by_faculty() -> str:
         parts.append(f'<rect class="ch-track" x="{labw}" y="{y + 6}" width="{w - labw - 90}" height="26" rx="6"/>')
         parts.append(f'<rect class="{cls}" x="{labw}" y="{y + 6}" width="{bw:.1f}" height="26" rx="6"/>')
         parts.append(f'<text class="ch-val big" x="{labw + bw + 10:.1f}" y="{y + 26}">{round(share * 100)}%</text>')
-    avg_x = labw + (w - labw - 90) * DATA["reach_all"]["share"] / 0.6
-    parts.append(f'<line class="ch-avg" x1="{avg_x:.1f}" x2="{avg_x:.1f}" y1="0" y2="{h}"/>')
     return f'<svg class="ch" viewBox="0 0 {w} {h}" role="img" aria-label="Студенти з акаунтом за факультетами">{"".join(parts)}</svg>'
 
 
