@@ -1,7 +1,6 @@
 /* @theme final-base */
 
-/* Layout shared by the three visual directions of the final deck.
-   A direction (studio.css, night.css, paper.css) imports this and only sets the tokens. */
+/* Layout of the final deck. studio.css imports this and only sets the tokens. */
 
 @import "default";
 

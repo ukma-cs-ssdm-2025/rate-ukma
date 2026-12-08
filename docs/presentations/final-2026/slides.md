@@ -5,7 +5,7 @@ paginate: true
 title: Rate UKMA, фінальна презентація
 lang: uk
 size: 16:9
-# Generated from parts/*.md by build.mjs. Edit the parts, not this file. Direction: Студія.
+# Generated from parts/*.md by build.mjs. Edit the parts, not this file.
 ---
 <!-- _class: lead -->
 <!-- _paginate: false -->

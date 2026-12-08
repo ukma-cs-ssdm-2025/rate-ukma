@@ -24,23 +24,22 @@ Total 8:49 of 10:00, team cap 9:15 (rehearsal.md has the clock). Speaker notes a
 and answers for questions.
 
 Anastasiia's diagrams stay in `../fall-2026/final-demo/parser-infra-demo/assets/` (PR #994); the parts reference them by path
-and frame them in a white `.figpanel` so they read on every look. Both of her slides are in the talk.
+and frame them in a white `.figpanel`. Both of her slides are in the talk.
 
 ## Build
 
 ```sh
-node docs/presentations/final-2026/build.mjs           # all three looks: slides*.md, .html, .pdf
-node docs/presentations/final-2026/build.mjs studio    # one look
-node docs/presentations/final-2026/build.mjs --md      # only the generated slides*.md
+node docs/presentations/final-2026/build.mjs           # slides.md, slides.html, slides.pdf
+node docs/presentations/final-2026/build.mjs --md      # only the generated slides.md
+node docs/presentations/final-2026/build.mjs --png out # one PNG per slide
 python3 docs/presentations/final-2026/charts/charts.py # after changing charts/data.json
 # spoken time: words in the notes before [[d]], at 125 a minute (rehearsal.md has the clock)
 ```
 
-## Three visual directions
+## Theme
 
-Same content, three themes in `themes/`: `studio` (the product's own light look, `slides.html`),
-`night` (cinematic dark, app shots in dark mode, `slides.night.html`), `paper` (editorial, serif,
-terracotta, `slides.paper.html`). Pick one, then delete the other two outputs.
+One light theme, `themes/studio.css` on top of `themes/final-base.css`: the product's own look, white
+with the app's blue. Image paths in `parts/` are relative to `parts/`; `build.mjs` rebases them for `slides.md`.
 
 ## Where the numbers come from
 
