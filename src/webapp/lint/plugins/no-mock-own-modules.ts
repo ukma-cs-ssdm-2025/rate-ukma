@@ -1,12 +1,33 @@
+import { posix } from "node:path";
+
 const OWN_MODULE = /^(@\/|\.{1,2}\/)/;
-const HTTP_EDGE = /(^|\/)(lib\/)?api\/(apiClient|generated)(\/|$)|^@\/env$/;
+const RELATIVE = /^\.{1,2}\//;
+const HTTP_EDGE = /^@\/(lib\/api\/(apiClient|generated)(\/|$)|env$)/;
 const MOCK_CALLS = new Set(["mock", "doMock"]);
 
 const NOT_ALLOWED =
 	"Feed data at the HTTP edge (authorizedFetcher in lib/api/apiClient or a generated query hook), not by mocking our own module. A child that does network or animation the test can't run: `oxlint-disable-next-line rate-ukma-tests/no-mock-own-modules -- <why>`.";
 
-export function mockTargetProblem(specifier: string): string | undefined {
-	if (!OWN_MODULE.test(specifier) || HTTP_EDGE.test(specifier)) {
+function asAlias(specifier: string, filename: string): string {
+	if (!RELATIVE.test(specifier)) {
+		return specifier;
+	}
+	const resolved = posix.join(
+		posix.dirname(filename.replaceAll("\\", "/")),
+		specifier,
+	);
+	const src = resolved.lastIndexOf("/src/");
+	return src === -1 ? specifier : `@/${resolved.slice(src + "/src/".length)}`;
+}
+
+export function mockTargetProblem(
+	specifier: string,
+	filename = "",
+): string | undefined {
+	if (
+		!OWN_MODULE.test(specifier) ||
+		HTTP_EDGE.test(asAlias(specifier, filename))
+	) {
 		return undefined;
 	}
 	return NOT_ALLOWED;
@@ -22,7 +43,10 @@ export type Node = {
 	arguments?: Node[];
 	source?: Node;
 };
-type Context = { report(descriptor: { node: Node; message: string }): void };
+type Context = {
+	filename: string;
+	report(descriptor: { node: Node; message: string }): void;
+};
 
 function isViMock(callee: Node | undefined): boolean {
 	return (
@@ -52,7 +76,7 @@ export default {
 						if (!isViMock(node.callee) || typeof target?.value !== "string") {
 							return;
 						}
-						const message = mockTargetProblem(target.value);
+						const message = mockTargetProblem(target.value, context.filename);
 						if (message !== undefined) {
 							context.report({ node: target, message });
 						}
