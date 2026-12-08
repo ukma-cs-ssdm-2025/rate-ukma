@@ -12,7 +12,7 @@ export function mockTargetProblem(specifier: string): string | undefined {
 	return NOT_ALLOWED;
 }
 
-type Node = {
+export type Node = {
 	type: string;
 	callee?: Node;
 	object?: Node;

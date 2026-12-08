@@ -1,3 +1,5 @@
+from django.urls import reverse
+
 import pytest
 
 
@@ -11,7 +13,7 @@ def test_course_offering_list_filters_by_course(
     course_offering_factory.create_batch(2, course=course_one)
     course_offering_factory.create_batch(1, course=course_two)
 
-    url = f"/api/v1/courses/{course_one.id}/offerings/"
+    url = reverse("course-offerings", kwargs={"course_id": course_one.id})
     response = token_client.get(url)
 
     assert response.status_code == 200
@@ -28,7 +30,7 @@ def test_course_offering_detail_returns_offering(
     course = course_factory()
     offering = course_offering_factory(course=course)
 
-    url = f"/api/v1/course-offerings/{offering.id}/"
+    url = reverse("course-offering-detail", kwargs={"course_offering_id": offering.id})
     response = token_client.get(url)
 
     assert response.status_code == 200

@@ -59,6 +59,6 @@ cd src/webapp && pnpm test:e2e                   # see below
 
 E2E runs against `BASE_URL` (default `http://localhost:3000`) and signs in with Microsoft: set `CORPORATE_EMAIL` and `CORPORATE_PASSWORD` in `src/.env`, which `pnpm test:e2e` loads. The `login` project stores the session in `playwright/.auth/microsoft.json` for the `chromium-auth` project. Pick a spec with `pnpm test:e2e -- tests/e2e/courses/search.spec.ts`, the smoke subset with `-- --grep @smoke`, a visible browser with `-- --headed`.
 
-CI enforces the mechanical rules: ruff `PT` (with `match=` on broad exceptions), `src/backend/scripts/check_test_conventions.py` (no hardcoded `/api/v…` paths, no status-code sets) and the webapp lint rule `rate-ukma-tests/no-mock-own-modules`. Files that broke a rule before it existed are listed in the script's `HARDCODED_PATH_ALLOWLIST` and in `src/webapp/lint/allowlist.ts`; fix one and remove it, and CI fails on an entry that no longer breaks the rule.
+CI enforces what a linter can: ruff `PT` on the backend (including `match=` on broad exceptions) and the webapp rule `rate-ukma-tests/no-mock-own-modules`. `reverse()` and single status codes are left to review: ruff has no custom rules, and a separate script for two rules wasn't worth its upkeep.
 
 Coverage is reported in CI, not gated. A drop on a critical path (auth, ratings, the plan) is a review objection.
