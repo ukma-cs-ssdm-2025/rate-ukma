@@ -12,7 +12,7 @@ One file per speaker, so five people edit without merge conflicts:
 | File | Part | Who | Budget |
 |---|---|---|---|
 | `parts/01-intro.md` | Title, the problem, what the site does | Андрій Валеня | 0:44 |
-| `parts/02-reach.md` | Who already uses it: 537 courses lit, reach by faculty | Мілана Горалевич | 0:32 |
+| `parts/02-reach.md` | Who already uses it: 537 courses lit, reach by faculty | Мілана Горалевич | 0:35 |
 | `parts/03-mvp.md` | MVP of this semester and what comes next | Анастасія Двойленко | 0:23 |
 | `parts/04-demo.md` | Live demo, ІНП from search to the database | Катерина Братюк або Анастасія Двойленко (not decided), drives and narrates | 4:00 (3:40 of it in the browser) |
 | `parts/05-data.md` | Parser: daily data from САЗ and smart.ukma | Андрій Валеня | 0:24 |
@@ -20,7 +20,7 @@ One file per speaker, so five people edit without merge conflicts:
 | `parts/06-analytics.md` | Product analytics: events, views, Grafana Cloud, first funnel | Мілана Горалевич | 0:31 |
 | `parts/07-ai.md` | AI: how we work, one win, one miss; conclusions and call to action | Анастасія Двойленко | 1:20 |
 
-The order is Мілана Горалевич's plan from the team chat. Total 8:47 of 10:00, team cap 9:15 (rehearsal.md has the clock). Speaker notes are the HTML comments under each slide. Text after `[[d]]` is not spoken: sources
+The order is Мілана Горалевич's plan from the team chat. Total 8:50 of 10:00, team cap 9:15 (rehearsal.md has the clock). Speaker notes are the HTML comments under each slide. Text after `[[d]]` is not spoken: sources
 and answers for questions.
 
 Анастасія Алексєєнко's diagrams stay in `../fall-2026/final-demo/parser-infra-demo/assets/` (PR #994); the parts reference them by path

@@ -1,7 +1,7 @@
 # Rehearsal
 
-Talk limit 10:00 (DistEdu), team cap 9:15. Spoken notes 4:56 at 125 words a minute (617 words, the demo slide's 0:09 included), plus 3:51 in the browser (3:40 of script, 0:11 to switch), total 8:47, 0:28 under 9:15.
-So the demo slot can stretch from 4:00 to 4:28 and the talk still ends by 9:15.
+Talk limit 10:00 (DistEdu), team cap 9:15. Spoken notes 4:59 at 125 words a minute (624 words, the demo slide's 0:09 included), plus 3:51 in the browser (3:40 of script, 0:11 to switch), total 8:50, 0:25 under 9:15.
+So the demo slot can stretch from 4:00 to 4:25 and the talk still ends by 9:15.
 Recount after every notes edit: `node build.mjs --md`, then `notes.py` from Andrii's slides skill (words in the HTML comments before `[[d]]`, 125 a minute). Then recheck the table «Time per person» below.
 
 ## Time per person
@@ -14,7 +14,7 @@ Speaker order is Мілана Горалевич's plan from the team chat: intr
 | Катерина Братюк або Анастасія Двойленко (not decided; drives and narrates) | Live demo of the ІНП, UI → server → database | 7 + browser | 4:00 |
 | Анастасія Двойленко | MVP of this semester; AI: how we work, one win, one miss; closing call to action | 6, 12, 13, 14 | 1:43 |
 | Андрій Валеня | Intro: problem, what the site does; parser: daily data from САЗ and smart.ukma | 1, 2, 3, 8 | 1:08 |
-| Мілана Горалевич | Who already uses it (537 courses lit, reach by faculty); product analytics she built (events, views, Grafana, first funnel) | 4, 5, 11 | 1:03 |
+| Мілана Горалевич | Who already uses it (537 courses lit, reach by faculty); product analytics she built (events, views, Grafana, first funnel) | 4, 5, 11 | 1:06 |
 | Анастасія Алексєєнко | Parser infrastructure and monitoring, her titles and notes | 9, 10 | 0:53 |
 
 ## Order and clock
@@ -25,19 +25,21 @@ Speaker order is Мілана Горалевич's plan from the team chat: intr
 | 0:11 | 2 3 008 дисциплін | Андрій Валеня | 0:15 | «результати бачать викладачі, не студенти» |
 | 0:26 | 3 screenshots, no title: map, course, review, rating form | Андрій Валеня | 0:18 | «праворуч корисніші, вище складніші», «оцінюєш його сам» |
 | 0:44 | 4 537: the same dots, lit | Мілана Горалевич | 0:09 | «ті самі три тисячі… кольорові вже мають відгук» |
-| 0:53 | 5 Хто вже користується | Мілана Горалевич | 0:23 | «кожен п'ятий», «на інформатиці більше ніж у половини» |
-| 1:16 | 6 MVP цього семестру | Анастасія Двойленко | 0:23 | «одинадцять готові… покажемо наживо» |
-| 1:39 | 7 Живе демо | Катерина Братюк або Анастасія Двойленко | 4:00 | slide 0:09, then the browser; back on slides by 5:39 |
-| 5:39 | 8 Парсер: дані університету щодня | Андрій Валеня | 0:24 | «за 30 днів жодного збою… розкаже Анастасія» |
-| 6:03 | 9 Парсер: інфраструктура | Анастасія Алексєєнко | 0:27 | «злиття в main збирає образ» |
-| 6:30 | 10 Парсер: моніторинг | Анастасія Алексєєнко | 0:26 | «двадцять вісім правил» |
-| 6:56 | 11 Аналітика продукту | Мілана Горалевич | 0:31 | «зі ста тридцяти сесій до форми дійшли вісімнадцять» |
-| 7:27 | 12 Як ми працюємо з ШІ | Анастасія Двойленко | 0:24 | «що дорожча помилка, то більше вирішує людина» |
-| 7:51 | 13 ШІ: виграш і помилка | Анастасія Двойленко | 0:42 | «п'ять неперевірених випадків», «помітила людина» |
-| 8:33 | 14 rateukma.com | Анастасія Двойленко | 0:14 | «почитайте відгуки… Дякуємо» |
-| 8:47 | end, questions | all | 8:00 | different people answer |
+| 0:53 | 5 Хто вже користується | Мілана Горалевич | 0:26 | «кожен п'ятий», «двісті шістнадцять… тисячу сімсот сорок», «на інформатиці більше ніж у половини» |
+| 1:19 | 6 MVP цього семестру | Анастасія Двойленко | 0:23 | «одинадцять готові… покажемо наживо» |
+| 1:42 | 7 Живе демо | Катерина Братюк або Анастасія Двойленко | 4:00 | slide 0:09, then the browser; back on slides by 5:42 |
+| 5:42 | 8 Парсер: дані університету щодня | Андрій Валеня | 0:24 | «за 30 днів жодного збою… розкаже Анастасія» |
+| 6:06 | 9 Парсер: інфраструктура | Анастасія Алексєєнко | 0:27 | «злиття в main збирає образ» |
+| 6:33 | 10 Парсер: моніторинг | Анастасія Алексєєнко | 0:26 | «двадцять вісім правил» |
+| 6:59 | 11 Аналітика продукту | Мілана Горалевич | 0:31 | «зі ста тридцяти сесій до форми дійшли вісімнадцять» |
+| 7:30 | 12 Як ми працюємо з ШІ | Анастасія Двойленко | 0:24 | «що дорожча помилка, то більше вирішує людина» |
+| 7:54 | 13 ШІ: виграш і помилка | Анастасія Двойленко | 0:42 | «п'ять неперевірених випадків», «помітила людина» |
+| 8:36 | 14 rateukma.com | Анастасія Двойленко | 0:14 | «почитайте відгуки… Дякуємо» |
+| 8:50 | end, questions | all | 8:00 | different people answer |
 
-Per grading part: context, reach and MVP, slides 1–6, 1:39 (criterion 1); demo 4:00 (criterion 2); parser and analytics, slides 8–11, 1:48; AI and conclusions, slides 12–14, 1:20 (criterion 3).
+Per grading part: context, reach and MVP, slides 1–6, 1:42 (criterion 1); demo 4:00 (criterion 2); parser and analytics, slides 8–11, 1:48; AI and conclusions, slides 12–14, 1:20 (criterion 3).
+
+Changed on 08.12 (round 8, merged with Milana's layout from #999): slides 2, 4, 5 and 11 take her layout (2 and 4 put the 3 008 dots right of the text, 5 drops the 537 card for 1 334 accounts, 216 who rated and their 1 740 ratings, 11 drops the minus on the 112-session drop); chart data from `charts/data.json` `ratings_this_year`. Slide 5's notes now say the new card numbers, +3 s for Milana, total 8:50.
 
 Changed on 08.12 (round 7, Milana's correction): her analytics slide goes back to its #996 place, slide 11, as her second appearance after the parser; the whole AI part and the conclusions are Анастасія Двойленко's (`parts/07-ai.md`, slides 12–14). Parts are renumbered to the order. Same 14 talk slides as #996. The demo speaker is not decided yet: Катерина Братюк or Анастасія Двойленко. If Анастасія Двойленко takes it, she speaks 5:43 in total, so the team may move the MVP slide to someone else.
 
@@ -53,7 +55,7 @@ If the live site fails: switch to the local stack (`./scripts/demo.sh --app-only
 ## Five numbers to know without the slide
 
 1. 1 334 students with an account, about one in five (roster 6 177 is an estimate).
-2. 1 997 ratings, 949 with text.
+2. 216 of them rated, 1 740 ratings, 833 with text.
 3. 537 of 3 008 courses this year have a review, 18%.
 4. 553 merged PRs, about 2 360 tests, 408 releases.
 5. 104 successful parser runs in total (not a daily streak), 0 failed in the last 30 days (07.12; recheck before the defense).

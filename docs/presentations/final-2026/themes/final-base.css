@@ -366,3 +366,9 @@ section.bento-slide .bento { flex: 1 1 auto; min-height: 0; height: 100%; }
 
 /* Who speaks: set per part with `<!-- footer: ... -->`. */
 section > footer { position: absolute; left: 80px; bottom: 12px; color: var(--muted); font-size: 14px; }
+/* text left, the course dots right */
+section.dots { display: grid; grid-template-columns: 1fr 1.1fr; column-gap: 48px; align-items: center; }
+section.dots .hero-sub { max-width: 440px; }
+section.dots .cap { margin-top: 28px; max-width: 420px; }
+section.dots .dots-chart { width: 100%; }
+section.dots .dots-chart .ch { width: 100%; height: auto; }

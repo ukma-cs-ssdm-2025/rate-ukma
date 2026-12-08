@@ -10,17 +10,17 @@ import random
 from pathlib import Path
 
 HERE = Path(__file__).parent
-DATA = json.loads((HERE / "data.json").read_text())
+DATA = json.loads((HERE / "data.json").read_text(encoding="utf-8"))
 
 
 def write(name: str, svg: str) -> None:
-    (HERE / f"{name}.svg.html").write_text(svg.strip() + "\n")
+    (HERE / f"{name}.svg.html").write_text(svg.strip() + "\n", encoding="utf-8", newline="\n")
 
 
 def course_grid(lit: int, label: str) -> str:
     """3 008 dots, one per course offered this academic year; `lit` of them glow."""
     cov = DATA["coverage"]
-    total, cols = cov["courses_available"], 94
+    total, cols = cov["courses_available"], 56
     rows = -(-total // cols)
     step, r = 10.6, 3.3
     rng = random.Random(7)
@@ -30,9 +30,9 @@ def course_grid(lit: int, label: str) -> str:
         x, y = 6 + (i % cols) * step, 6 + (i // cols) * step
         cls = "ch-dot on" if i in on else "ch-dot"
         dots.append(f'<circle class="{cls}" cx="{x:.1f}" cy="{y:.1f}" r="{r}"/>')
-    h = 6 + rows * step
+    w, h = 12 + (cols - 1) * step, 6 + rows * step
     return (
-        f'<svg class="ch grid" viewBox="0 0 1000 {h:.0f}" role="img" aria-label="{label}">'
+        f'<svg class="ch grid" viewBox="0 0 {w:.0f} {h:.0f}" role="img" aria-label="{label}">'
         + "".join(dots)
         + "</svg>"
     )
@@ -74,8 +74,6 @@ def reach_by_faculty() -> str:
         parts.append(f'<rect class="ch-track" x="{labw}" y="{y + 6}" width="{w - labw - 90}" height="26" rx="6"/>')
         parts.append(f'<rect class="{cls}" x="{labw}" y="{y + 6}" width="{bw:.1f}" height="26" rx="6"/>')
         parts.append(f'<text class="ch-val big" x="{labw + bw + 10:.1f}" y="{y + 26}">{round(share * 100)}%</text>')
-    avg_x = labw + (w - labw - 90) * DATA["reach_all"]["share"] / 0.6
-    parts.append(f'<line class="ch-avg" x1="{avg_x:.1f}" x2="{avg_x:.1f}" y1="0" y2="{h}"/>')
     return f'<svg class="ch" viewBox="0 0 {w} {h}" role="img" aria-label="Студенти з акаунтом за факультетами">{"".join(parts)}</svg>'
 
 
