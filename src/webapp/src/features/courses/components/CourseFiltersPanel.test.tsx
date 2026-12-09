@@ -13,15 +13,6 @@ import {
 	USEFULNESS_RANGE,
 } from "../courseFormatting";
 
-const auth = vi.hoisted(() => ({
-	speciality: null as { id: string; name: string } | null,
-}));
-
-vi.mock("@/lib/auth/useAuth", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/auth/useAuth")>()),
-	useAuth: () => ({ speciality: auth.speciality }),
-}));
-
 const DEFAULT_PARAMS: CourseFiltersParamsState = {
 	q: "",
 	diff: DIFFICULTY_RANGE,
@@ -266,13 +257,16 @@ describe("CourseFiltersPanel", () => {
 		});
 
 		it("offers the student's own speciality in one click and hides it once chosen", async () => {
-			auth.speciality = {
-				id: "spec-1",
-				name: "Інженерія програмного забезпечення",
-			};
 			const user = userEvent.setup();
 			const setParams = vi.fn();
-			const { rerender } = render(<TestWrapper setParams={setParams} />);
+			const { rerender } = render(<TestWrapper setParams={setParams} />, {
+				auth: {
+					speciality: {
+						id: "spec-1",
+						name: "Інженерія програмного забезпечення",
+					},
+				},
+			});
 
 			await user.click(
 				screen.getByRole("button", {
@@ -294,14 +288,14 @@ describe("CourseFiltersPanel", () => {
 			expect(
 				screen.queryByRole("button", { name: /^Обрати мою/ }),
 			).not.toBeInTheDocument();
-			auth.speciality = null;
 		});
 
 		it("applies a course type to the student's own speciality when none is picked", async () => {
-			auth.speciality = { id: "spec-2", name: "Економіка" };
 			const user = userEvent.setup();
 			const setParams = vi.fn();
-			render(<TestWrapper setParams={setParams} />);
+			render(<TestWrapper setParams={setParams} />, {
+				auth: { speciality: { id: "spec-2", name: "Економіка" } },
+			});
 
 			await user.click(screen.getByRole("radio", { name: "Вільного вибору" }));
 
@@ -310,7 +304,6 @@ describe("CourseFiltersPanel", () => {
 				type: "ELECTIVE",
 				page: 1,
 			});
-			auth.speciality = null;
 		});
 
 		it("keeps the chosen speciality when the faculty changes", async () => {

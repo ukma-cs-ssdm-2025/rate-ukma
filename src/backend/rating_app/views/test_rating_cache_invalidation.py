@@ -6,6 +6,8 @@ on subsequent reads. They catch bugs where the invalidator fails to bump the
 correct namespace (e.g., anonymous ratings with privacy-nulled student_id).
 """
 
+from django.urls import reverse
+
 import pytest
 from freezegun import freeze_time
 
@@ -57,13 +59,13 @@ def test_create_anonymous_rating_invalidates_student_courses_cache(
     student, course, offering = setup_enrolled_student()
 
     # Warm the cache — no rating yet
-    resp = token_client.get("/api/v1/students/me/courses/")
+    resp = token_client.get(reverse("student-courses-stats"))
     assert resp.status_code == 200
     assert resp.json()[0]["offerings"][0]["rated"] is None
 
     # Create anonymous rating via API
     token_client.post(
-        f"/api/v1/courses/{course.id}/ratings/",
+        reverse("course-ratings", kwargs={"course_id": course.id}),
         data={
             "course_offering": str(offering.id),
             "difficulty": 3,
@@ -75,7 +77,7 @@ def test_create_anonymous_rating_invalidates_student_courses_cache(
     )
 
     # Cache must be invalidated — fresh data should show the rating
-    resp = token_client.get("/api/v1/students/me/courses/")
+    resp = token_client.get(reverse("student-courses-stats"))
     assert resp.status_code == 200
     rated = resp.json()[0]["offerings"][0]["rated"]
     assert rated is not None
@@ -92,11 +94,11 @@ def test_create_identified_rating_invalidates_student_courses_cache(
     """Same flow for a non-anonymous rating — baseline sanity check."""
     student, course, offering = setup_enrolled_student()
 
-    resp = token_client.get("/api/v1/students/me/courses/")
+    resp = token_client.get(reverse("student-courses-stats"))
     assert resp.json()[0]["offerings"][0]["rated"] is None
 
     token_client.post(
-        f"/api/v1/courses/{course.id}/ratings/",
+        reverse("course-ratings", kwargs={"course_id": course.id}),
         data={
             "course_offering": str(offering.id),
             "difficulty": 5,
@@ -107,7 +109,7 @@ def test_create_identified_rating_invalidates_student_courses_cache(
         format="json",
     )
 
-    resp = token_client.get("/api/v1/students/me/courses/")
+    resp = token_client.get(reverse("student-courses-stats"))
     rated = resp.json()[0]["offerings"][0]["rated"]
     assert rated is not None
     assert rated["comment"] == "public review"
@@ -137,15 +139,17 @@ def test_delete_anonymous_rating_invalidates_student_courses_cache(
     )
 
     # Warm the cache — rating exists
-    resp = token_client.get("/api/v1/students/me/courses/")
+    resp = token_client.get(reverse("student-courses-stats"))
     assert resp.json()[0]["offerings"][0]["rated"] is not None
 
     # Delete via API
-    del_resp = token_client.delete(f"/api/v1/courses/{course.id}/ratings/{rating.id}/")
+    del_resp = token_client.delete(
+        reverse("course-rating-detail", kwargs={"course_id": course.id, "rating_id": rating.id})
+    )
     assert del_resp.status_code == 204
 
     # Cache must be invalidated
-    resp = token_client.get("/api/v1/students/me/courses/")
+    resp = token_client.get(reverse("student-courses-stats"))
     assert resp.json()[0]["offerings"][0]["rated"] is None
 
 
@@ -165,13 +169,15 @@ def test_delete_identified_rating_invalidates_student_courses_cache(
         is_anonymous=False,
     )
 
-    resp = token_client.get("/api/v1/students/me/courses/")
+    resp = token_client.get(reverse("student-courses-stats"))
     assert resp.json()[0]["offerings"][0]["rated"] is not None
 
-    del_resp = token_client.delete(f"/api/v1/courses/{course.id}/ratings/{rating.id}/")
+    del_resp = token_client.delete(
+        reverse("course-rating-detail", kwargs={"course_id": course.id, "rating_id": rating.id})
+    )
     assert del_resp.status_code == 204
 
-    resp = token_client.get("/api/v1/students/me/courses/")
+    resp = token_client.get(reverse("student-courses-stats"))
     assert resp.json()[0]["offerings"][0]["rated"] is None
 
 
@@ -198,18 +204,18 @@ def test_update_anonymous_rating_invalidates_student_courses_cache(
     )
 
     # Warm the cache
-    resp = token_client.get("/api/v1/students/me/courses/")
+    resp = token_client.get(reverse("student-courses-stats"))
     assert resp.json()[0]["offerings"][0]["rated"]["comment"] == "original"
 
     # Patch via API
     token_client.patch(
-        f"/api/v1/courses/{course.id}/ratings/{rating.id}/",
+        reverse("course-rating-detail", kwargs={"course_id": course.id, "rating_id": rating.id}),
         data={"comment": "updated"},
         format="json",
     )
 
     # Cache must be invalidated
-    resp = token_client.get("/api/v1/students/me/courses/")
+    resp = token_client.get(reverse("student-courses-stats"))
     assert resp.json()[0]["offerings"][0]["rated"]["comment"] == "updated"
 
 
@@ -230,16 +236,16 @@ def test_update_identified_rating_invalidates_student_courses_cache(
         is_anonymous=False,
     )
 
-    resp = token_client.get("/api/v1/students/me/courses/")
+    resp = token_client.get(reverse("student-courses-stats"))
     assert resp.json()[0]["offerings"][0]["rated"]["comment"] == "original"
 
     token_client.patch(
-        f"/api/v1/courses/{course.id}/ratings/{rating.id}/",
+        reverse("course-rating-detail", kwargs={"course_id": course.id, "rating_id": rating.id}),
         data={"comment": "updated"},
         format="json",
     )
 
-    resp = token_client.get("/api/v1/students/me/courses/")
+    resp = token_client.get(reverse("student-courses-stats"))
     assert resp.json()[0]["offerings"][0]["rated"]["comment"] == "updated"
 
 
@@ -266,16 +272,18 @@ def test_delete_anonymous_rating_invalidates_grades_cache(
     )
 
     # Warm the grades cache
-    resp = token_client.get("/api/v1/students/me/grades/")
+    resp = token_client.get(reverse("student-courses-grades"))
     assert resp.status_code == 200
     assert resp.json()[0]["rated"] is not None
 
     # Delete
-    del_resp = token_client.delete(f"/api/v1/courses/{course.id}/ratings/{rating.id}/")
+    del_resp = token_client.delete(
+        reverse("course-rating-detail", kwargs={"course_id": course.id, "rating_id": rating.id})
+    )
     assert del_resp.status_code == 204
 
     # Cache must be invalidated
-    resp = token_client.get("/api/v1/students/me/grades/")
+    resp = token_client.get(reverse("student-courses-grades"))
     assert resp.json()[0]["rated"] is None
 
 
@@ -296,16 +304,16 @@ def test_update_anonymous_rating_invalidates_grades_cache(
         is_anonymous=True,
     )
 
-    resp = token_client.get("/api/v1/students/me/grades/")
+    resp = token_client.get(reverse("student-courses-grades"))
     assert resp.json()[0]["rated"]["comment"] == "before"
 
     token_client.patch(
-        f"/api/v1/courses/{course.id}/ratings/{rating.id}/",
+        reverse("course-rating-detail", kwargs={"course_id": course.id, "rating_id": rating.id}),
         data={"comment": "after"},
         format="json",
     )
 
-    resp = token_client.get("/api/v1/students/me/grades/")
+    resp = token_client.get(reverse("student-courses-grades"))
     assert resp.json()[0]["rated"]["comment"] == "after"
 
 
@@ -331,15 +339,17 @@ def test_delete_anonymous_rating_invalidates_course_ratings_cache(
     )
 
     # Warm the course ratings cache
-    resp = token_client.get(f"/api/v1/courses/{course.id}/ratings/")
+    resp = token_client.get(reverse("course-ratings", kwargs={"course_id": course.id}))
     assert resp.json()["total"] == 1
 
     # Delete
-    del_resp = token_client.delete(f"/api/v1/courses/{course.id}/ratings/{rating.id}/")
+    del_resp = token_client.delete(
+        reverse("course-rating-detail", kwargs={"course_id": course.id, "rating_id": rating.id})
+    )
     assert del_resp.status_code == 204
 
     # Cache must be invalidated
-    resp = token_client.get(f"/api/v1/courses/{course.id}/ratings/")
+    resp = token_client.get(reverse("course-ratings", kwargs={"course_id": course.id}))
     assert resp.json()["total"] == 0
 
 
@@ -352,12 +362,12 @@ def test_create_anonymous_rating_invalidates_course_ratings_cache(
     student, course, offering = setup_enrolled_student()
 
     # Warm the cache — empty
-    resp = token_client.get(f"/api/v1/courses/{course.id}/ratings/")
+    resp = token_client.get(reverse("course-ratings", kwargs={"course_id": course.id}))
     assert resp.json()["total"] == 0
 
     # Create anonymous rating
     token_client.post(
-        f"/api/v1/courses/{course.id}/ratings/",
+        reverse("course-ratings", kwargs={"course_id": course.id}),
         data={
             "course_offering": str(offering.id),
             "difficulty": 3,
@@ -368,7 +378,7 @@ def test_create_anonymous_rating_invalidates_course_ratings_cache(
         format="json",
     )
 
-    resp = token_client.get(f"/api/v1/courses/{course.id}/ratings/")
+    resp = token_client.get(reverse("course-ratings", kwargs={"course_id": course.id}))
     assert resp.json()["total"] == 1
 
 
@@ -384,7 +394,7 @@ def test_anonymous_rating_hides_identity_in_create_response(token_client, setup_
     _student, course, offering = setup_enrolled_student()
 
     resp = token_client.post(
-        f"/api/v1/courses/{course.id}/ratings/",
+        reverse("course-ratings", kwargs={"course_id": course.id}),
         data={
             "course_offering": str(offering.id),
             "difficulty": 3,
@@ -419,7 +429,7 @@ def test_anonymous_rating_hides_identity_in_list_response(
         is_anonymous=True,
     )
 
-    resp = token_client.get(f"/api/v1/courses/{course.id}/ratings/")
+    resp = token_client.get(reverse("course-ratings", kwargs={"course_id": course.id}))
     rating_data = resp.json()["items"]["ratings"][0]
     assert rating_data["is_anonymous"] is True
     assert rating_data["student_id"] is None
@@ -444,7 +454,9 @@ def test_anonymous_rating_hides_identity_in_retrieve_response(
         is_anonymous=True,
     )
 
-    resp = token_client.get(f"/api/v1/courses/{course.id}/ratings/{rating.id}/")
+    resp = token_client.get(
+        reverse("course-rating-detail", kwargs={"course_id": course.id, "rating_id": rating.id})
+    )
     assert resp.status_code == 200
     data = resp.json()
     assert data["is_anonymous"] is True
@@ -466,7 +478,7 @@ def test_identified_rating_exposes_identity(token_client, rating_factory, setup_
         is_anonymous=False,
     )
 
-    resp = token_client.get(f"/api/v1/courses/{course.id}/ratings/")
+    resp = token_client.get(reverse("course-ratings", kwargs={"course_id": course.id}))
     rating_data = resp.json()["items"]["ratings"][0]
     assert rating_data["is_anonymous"] is False
     assert rating_data["student_id"] is not None

@@ -20,7 +20,7 @@ def test_comments_list_returns_top_level_comments_only(
     top_level = comment_factory.create_batch(3, rating=rating)
     comment_factory(rating=rating, parent_comment=top_level[0])
 
-    response = token_client.get(f"/api/v1/ratings/{rating.id}/comments/")
+    response = token_client.get(reverse("comment-get", kwargs={"rating_id": rating.id}))
     data = response.json()
 
     assert response.status_code == 200
@@ -40,13 +40,13 @@ def test_comments_list_response_is_cached_between_calls(
     rating = rating_factory()
     comment = comment_factory(rating=rating)
 
-    response = token_client.get(f"/api/v1/ratings/{rating.id}/comments/")
+    response = token_client.get(reverse("comment-get", kwargs={"rating_id": rating.id}))
     assert response.status_code == 200
     assert response.json()["items"][0]["id"] == str(comment.id)
 
     Comment.objects.filter(id=comment.id).delete()
 
-    response = token_client.get(f"/api/v1/ratings/{rating.id}/comments/")
+    response = token_client.get(reverse("comment-get", kwargs={"rating_id": rating.id}))
     assert response.status_code == 200
     assert response.json()["items"][0]["id"] == str(comment.id)
 
@@ -62,11 +62,11 @@ def test_nested_reply_create_invalidates_parent_replies_cache(
     parent = comment_factory(rating=rating)
     reply = comment_factory(rating=rating, parent_comment=parent)
 
-    response = token_client.get(f"/api/v1/comments/{parent.id}/replies/")
+    response = token_client.get(reverse("comment-replies", kwargs={"comment_id": parent.id}))
     assert response.status_code == 200
     assert response.json()["items"][0]["replies_count"] == 0
 
-    response = token_client.get(f"/api/v1/comments/{reply.id}/replies/")
+    response = token_client.get(reverse("comment-replies", kwargs={"comment_id": reply.id}))
     assert response.status_code == 200
     assert response.json()["total"] == 0
 
@@ -75,14 +75,16 @@ def test_nested_reply_create_invalidates_parent_replies_cache(
         "parent_comment": str(reply.id),
         "is_anonymous": False,
     }
-    response = token_client.post(f"/api/v1/ratings/{rating.id}/comments/", payload, format="json")
+    response = token_client.post(
+        reverse("comment-get", kwargs={"rating_id": rating.id}), payload, format="json"
+    )
     assert response.status_code == 201
 
-    response = token_client.get(f"/api/v1/comments/{parent.id}/replies/")
+    response = token_client.get(reverse("comment-replies", kwargs={"comment_id": parent.id}))
     assert response.status_code == 200
     assert response.json()["items"][0]["replies_count"] == 1
 
-    response = token_client.get(f"/api/v1/comments/{reply.id}/replies/")
+    response = token_client.get(reverse("comment-replies", kwargs={"comment_id": reply.id}))
     data = response.json()
     assert response.status_code == 200
     assert data["total"] == 1
@@ -106,7 +108,7 @@ def test_comment_reply_parent_must_belong_to_rating(
         "is_anonymous": False,
     }
     response = token_client.post(
-        f"/api/v1/ratings/{target_rating.id}/comments/",
+        reverse("comment-get", kwargs={"rating_id": target_rating.id}),
         payload,
         format="json",
     )
@@ -128,18 +130,18 @@ def test_comments_list_cache_invalidated_after_comment_update(
     rating = rating_factory()
     comment = comment_factory(rating=rating, user=token_client.user, content="Old content")
 
-    response = token_client.get(f"/api/v1/ratings/{rating.id}/comments/")
+    response = token_client.get(reverse("comment-get", kwargs={"rating_id": rating.id}))
     assert response.status_code == 200
     assert response.json()["items"][0]["content"] == "Old content"
 
     response = token_client.patch(
-        f"/api/v1/comments/{comment.id}/",
+        reverse("comment-detail", kwargs={"comment_id": comment.id}),
         {"content": "Updated content"},
         format="json",
     )
     assert response.status_code == 200
 
-    response = token_client.get(f"/api/v1/ratings/{rating.id}/comments/")
+    response = token_client.get(reverse("comment-get", kwargs={"rating_id": rating.id}))
     assert response.status_code == 200
     assert response.json()["items"][0]["content"] == "Updated content"
 
@@ -155,22 +157,22 @@ def test_comment_reply_caches_invalidated_after_reply_delete(
     parent = comment_factory(rating=rating)
     reply = comment_factory(rating=rating, parent_comment=parent, user=token_client.user)
 
-    response = token_client.get(f"/api/v1/ratings/{rating.id}/comments/")
+    response = token_client.get(reverse("comment-get", kwargs={"rating_id": rating.id}))
     assert response.status_code == 200
     assert response.json()["items"][0]["replies_count"] == 1
 
-    response = token_client.get(f"/api/v1/comments/{parent.id}/replies/")
+    response = token_client.get(reverse("comment-replies", kwargs={"comment_id": parent.id}))
     assert response.status_code == 200
     assert response.json()["total"] == 1
 
-    response = token_client.delete(f"/api/v1/comments/{reply.id}/")
+    response = token_client.delete(reverse("comment-detail", kwargs={"comment_id": reply.id}))
     assert response.status_code == 204
 
-    response = token_client.get(f"/api/v1/ratings/{rating.id}/comments/")
+    response = token_client.get(reverse("comment-get", kwargs={"rating_id": rating.id}))
     assert response.status_code == 200
     assert response.json()["items"][0]["replies_count"] == 0
 
-    response = token_client.get(f"/api/v1/comments/{parent.id}/replies/")
+    response = token_client.get(reverse("comment-replies", kwargs={"comment_id": parent.id}))
     assert response.status_code == 200
     assert response.json()["total"] == 0
 
@@ -185,7 +187,9 @@ def test_comment_update_by_owner(token_client, rating_factory, comment_factory):
         "is_anonymous": True,
     }
 
-    response = token_client.put(f"/api/v1/comments/{comment.id}/", payload, format="json")
+    response = token_client.put(
+        reverse("comment-detail", kwargs={"comment_id": comment.id}), payload, format="json"
+    )
     data = response.json()
 
     assert response.status_code == 200
@@ -204,7 +208,7 @@ def test_comment_update_forbidden_for_non_owner(token_client, rating_factory, co
     comment = comment_factory(rating=rating_factory(), content="Owned by another user")
 
     response = token_client.patch(
-        f"/api/v1/comments/{comment.id}/",
+        reverse("comment-detail", kwargs={"comment_id": comment.id}),
         {"content": "Should not update"},
         format="json",
     )
@@ -219,7 +223,7 @@ def test_comment_update_forbidden_for_non_owner(token_client, rating_factory, co
 def test_comment_delete_forbidden_for_non_owner(token_client, rating_factory, comment_factory):
     comment = comment_factory(rating=rating_factory())
 
-    response = token_client.delete(f"/api/v1/comments/{comment.id}/")
+    response = token_client.delete(reverse("comment-detail", kwargs={"comment_id": comment.id}))
 
     assert response.status_code == 403
     assert Comment.objects.filter(id=comment.id).exists()

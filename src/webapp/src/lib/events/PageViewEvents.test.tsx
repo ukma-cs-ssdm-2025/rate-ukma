@@ -12,11 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthContextValue, AuthStatus } from "@/lib/auth/AuthContext";
 import { AuthContext } from "@/lib/auth/AuthContext";
 import { PageViewEvents } from "./PageViewEvents";
-import { sendProductEvent } from "./sendProductEvent";
-
-vi.mock("./sendProductEvent", () => ({
-	sendProductEvent: vi.fn(),
-}));
+import { eventsCreate } from "@/lib/api/generated";
 
 const authAs = (status: AuthStatus): AuthContextValue => ({
 	status,
@@ -69,9 +65,14 @@ const renderAt = async (path: string, status: AuthStatus = "authenticated") => {
 	return { router, view };
 };
 
+vi.mock("@/lib/api/generated", async () => ({
+	...(await vi.importActual("@/lib/api/generated")),
+	eventsCreate: vi.fn().mockResolvedValue(undefined),
+}));
+
 describe("PageViewEvents", () => {
 	beforeEach(() => {
-		vi.mocked(sendProductEvent).mockClear();
+		vi.mocked(eventsCreate).mockClear();
 	});
 
 	it("sends the course page pattern with the course id", async () => {
@@ -79,8 +80,8 @@ describe("PageViewEvents", () => {
 		await renderAt("/courses/course-1");
 
 		// Assert
-		expect(sendProductEvent).toHaveBeenCalledOnce();
-		expect(sendProductEvent).toHaveBeenCalledWith({
+		expect(eventsCreate).toHaveBeenCalledOnce();
+		expect(eventsCreate).toHaveBeenCalledWith({
 			name: "page_view",
 			page: "/courses/$courseId",
 			course: "course-1",
@@ -90,14 +91,14 @@ describe("PageViewEvents", () => {
 	it("waits for sign-in before sending", async () => {
 		// Arrange
 		const { router, view } = await renderAt("/explore", "loading");
-		expect(sendProductEvent).not.toHaveBeenCalled();
+		expect(eventsCreate).not.toHaveBeenCalled();
 
 		// Act
 		view.rerender(app(router, "authenticated"));
 
 		// Assert
-		expect(sendProductEvent).toHaveBeenCalledOnce();
-		expect(sendProductEvent).toHaveBeenCalledWith({
+		expect(eventsCreate).toHaveBeenCalledOnce();
+		expect(eventsCreate).toHaveBeenCalledWith({
 			name: "page_view",
 			page: "/explore",
 			course: undefined,
@@ -113,7 +114,7 @@ describe("PageViewEvents", () => {
 		view.rerender(app(router, "authenticated"));
 
 		// Assert
-		expect(sendProductEvent).toHaveBeenCalledOnce();
+		expect(eventsCreate).toHaveBeenCalledOnce();
 	});
 
 	it("sends nothing for an unknown path", async () => {
@@ -121,7 +122,7 @@ describe("PageViewEvents", () => {
 		await renderAt("/no-such-page");
 
 		// Assert
-		expect(sendProductEvent).not.toHaveBeenCalled();
+		expect(eventsCreate).not.toHaveBeenCalled();
 	});
 
 	it("sends nothing for a signed-out visitor", async () => {
@@ -129,6 +130,6 @@ describe("PageViewEvents", () => {
 		await renderAt("/explore", "unauthenticated");
 
 		// Assert
-		expect(sendProductEvent).not.toHaveBeenCalled();
+		expect(eventsCreate).not.toHaveBeenCalled();
 	});
 });

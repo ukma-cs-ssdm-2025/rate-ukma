@@ -16,7 +16,7 @@ def test_filter_by_department_and_faculty(token_client, course_factory):
     course = course_factory()
     department_id = course.department.id
     faculty_id = course.department.faculty.id
-    url = f"/api/v1/courses/?department={department_id}&faculty={faculty_id}"
+    url = reverse("course-list") + f"?department={department_id}&faculty={faculty_id}"
 
     # Act
     response = token_client.get(url)
@@ -46,7 +46,7 @@ def test_filter_by_instructor(
     other_course = course_factory()
     course_offering_factory(course=other_course)
 
-    url = f"/api/v1/courses/?instructor={instructor.id}"
+    url = reverse("course-list") + f"?instructor={instructor.id}"
 
     response = token_client.get(url)
 
@@ -61,7 +61,7 @@ def test_filter_by_name(token_client, course_factory):
     # Arrange
     unique_title = "UniqueCourseTitle123"
     course_factory(title=unique_title)
-    url = f"/api/v1/courses/?name={unique_title}"
+    url = reverse("course-list") + f"?name={unique_title}"
 
     # Act
     response = token_client.get(url)
@@ -78,7 +78,7 @@ def test_filter_by_saz_code(token_client, course_factory, course_offering_factor
     # Arrange
     course = course_factory()
     course_offering_factory(course=course, code="123456")
-    url = "/api/v1/courses/?name=123456"
+    url = reverse("course-list") + "?name=123456"
 
     # Act
     response = token_client.get(url)
@@ -94,7 +94,7 @@ def test_filter_by_saz_code(token_client, course_factory, course_offering_factor
 def test_filter_by_credits_range_requires_semester_year(token_client, course_factory):
     # Arrange
     course_factory()
-    url = "/api/v1/courses/?credits_min=3.0&credits_max=4.0"
+    url = reverse("course-list") + "?credits_min=3.0&credits_max=4.0"
 
     # Act
     response = token_client.get(url)
@@ -147,7 +147,7 @@ def test_filter_by_credits_range_with_semester_year(
         credits=Decimal("4.0"),
     )
 
-    url = "/api/v1/courses/?semester_year=2024–2025&credits_min=3.5&credits_max=4.5"
+    url = reverse("course-list") + "?semester_year=2024–2025&credits_min=3.5&credits_max=4.5"
 
     # Act
     response = token_client.get(url)
@@ -173,7 +173,7 @@ def test_filter_by_speciality_and_typekind(
     offering = course_offering_factory(course=course)
     cos = course_offering_speciality_factory(offering=offering, type_kind="COMPULSORY")
     speciality_id = cos.speciality.id
-    url = f"/api/v1/courses/?speciality={speciality_id}&typeKind=COMPULSORY"
+    url = reverse("course-list") + f"?speciality={speciality_id}&typeKind=COMPULSORY"
 
     # Act
     response = token_client.get(url)
@@ -208,7 +208,8 @@ def test_type_kind_reads_the_offering_in_the_filtered_semester(
         offering=new_offering, speciality=speciality, type_kind="ELECTIVE"
     )
     base = (
-        f"/api/v1/courses/?speciality={speciality.id}&semester_year=2025–2026&semester_terms=FALL"
+        reverse("course-list")
+        + f"?speciality={speciality.id}&semester_year=2025–2026&semester_terms=FALL"
     )
 
     # Act
@@ -242,7 +243,7 @@ def test_type_kind_matches_a_spring_offering_in_the_filtered_year(
         offering=offering, speciality=speciality, type_kind="PROF_ORIENTED"
     )
     url = (
-        f"/api/v1/courses/?speciality={speciality.id}&type_kind=PROF_ORIENTED"
+        reverse("course-list") + f"?speciality={speciality.id}&type_kind=PROF_ORIENTED"
         "&semester_year=2025–2026&semester_terms=SPRING"
     )
 
@@ -260,7 +261,7 @@ def test_non_existent_course_retrieve(course_factory, token_client):
     # Arrange
     course_factory.create_batch(10)
     rand_id = uuid.uuid4()
-    url = f"/api/v1/courses/{rand_id}/"
+    url = reverse("course-detail", kwargs={"course_id": rand_id})
 
     # Act
     response = token_client.get(url)
@@ -282,7 +283,7 @@ def test_filter_by_multiple_parameters(
     department_id = course.department.id
 
     url = (
-        f"/api/v1/courses/?department={department_id}&faculty={faculty_id}"
+        reverse("course-list") + f"?department={department_id}&faculty={faculty_id}"
         f"&semester_year=2024–2025&semester_terms=FALL"
     )
 
@@ -300,7 +301,7 @@ def test_course_list_with_avg_filters(token_client, course_factory):
     course_factory(avg_difficulty=1.0, ratings_count=2)
     matching_course = course_factory(avg_difficulty=3.0, ratings_count=5)
     course_factory(avg_difficulty=5.0, ratings_count=7)
-    url = "/api/v1/courses/?avg_difficulty_min=2&avg_difficulty_max=4"
+    url = reverse("course-list") + "?avg_difficulty_min=2&avg_difficulty_max=4"
 
     # Act
     response = token_client.get(url)
@@ -321,7 +322,7 @@ def test_course_retrieve_with_ratings(
     offering = course_offering_factory(course=course)
     rating_factory.create_batch(3, course_offering=offering, difficulty=4, usefulness=5)
 
-    url = f"/api/v1/courses/{course.id}/"
+    url = reverse("course-detail", kwargs={"course_id": course.id})
 
     # Act
     response = token_client.get(url)
@@ -353,7 +354,7 @@ def test_course_is_elective_for_speciality_if_no_explicit_type_assigned(
         type_kind="COMPULSORY",
     )
 
-    url = f"/api/v1/courses/?type_kind=ELECTIVE&speciality={speciality_2.id}"
+    url = reverse("course-list") + f"?type_kind=ELECTIVE&speciality={speciality_2.id}"
 
     # Act
     response = token_client.get(url)
@@ -386,7 +387,7 @@ def test_type_kind_without_speciality_fails(
         type_kind="ELECTIVE",
     )
 
-    url = "/api/v1/courses/?type_kind=COMPULSORY"
+    url = reverse("course-list") + "?type_kind=COMPULSORY"
 
     # Act
     response = token_client.get(url)
@@ -422,7 +423,7 @@ def test_speciality_without_type_kind(
         type_kind="COMPULSORY",
     )
 
-    url = f"/api/v1/courses/?speciality={speciality.id}"
+    url = reverse("course-list") + f"?speciality={speciality.id}"
 
     # Act
     response = token_client.get(url)
@@ -438,7 +439,7 @@ def test_speciality_without_type_kind(
 @pytest.mark.integration
 def test_course_retrieve_invalid_uuid_format(token_client):
     # Arrange
-    url = "/api/v1/courses/not-a-valid-uuid/"
+    url = reverse("course-detail", kwargs={"course_id": "not-a-valid-uuid"})
 
     # Act
     response = token_client.get(url)
@@ -478,7 +479,7 @@ def test_sorting_preserves_order_with_various_ratings(token_client, course_facto
     course_no_ratings.ratings_count = 0
     course_no_ratings.save()
 
-    url_diff_asc = "/api/v1/courses/?avg_difficulty_order=asc&page_size=10"
+    url_diff_asc = reverse("course-list") + "?avg_difficulty_order=asc&page_size=10"
     response_diff_asc = token_client.get(url_diff_asc)
     assert response_diff_asc.status_code == 200
     items_diff_asc = response_diff_asc.json()["items"]
@@ -491,7 +492,7 @@ def test_sorting_preserves_order_with_various_ratings(token_client, course_facto
     ]
     assert items_diff_asc[3]["ratings_count"] == 0
 
-    url_diff_desc = "/api/v1/courses/?avg_difficulty_order=desc&page_size=10"
+    url_diff_desc = reverse("course-list") + "?avg_difficulty_order=desc&page_size=10"
     response_diff_desc = token_client.get(url_diff_desc)
     assert response_diff_desc.status_code == 200
     items_diff_desc = response_diff_desc.json()["items"]
@@ -504,7 +505,7 @@ def test_sorting_preserves_order_with_various_ratings(token_client, course_facto
     ]
     assert items_diff_desc[3]["ratings_count"] == 0
 
-    url_use_asc = "/api/v1/courses/?avg_usefulness_order=asc&page_size=10"
+    url_use_asc = reverse("course-list") + "?avg_usefulness_order=asc&page_size=10"
     response_use_asc = token_client.get(url_use_asc)
     assert response_use_asc.status_code == 200
     items_use_asc = response_use_asc.json()["items"]
@@ -517,7 +518,7 @@ def test_sorting_preserves_order_with_various_ratings(token_client, course_facto
     ]
     assert items_use_asc[3]["ratings_count"] == 0
 
-    url_use_desc = "/api/v1/courses/?avg_usefulness_order=desc&page_size=10"
+    url_use_desc = reverse("course-list") + "?avg_usefulness_order=desc&page_size=10"
     response_use_desc = token_client.get(url_use_desc)
     assert response_use_desc.status_code == 200
     items_use_desc = response_use_desc.json()["items"]
@@ -563,7 +564,9 @@ def test_sorting_by_last_review(
         course.ratings_count = 1
         course.save()
 
-    response_desc = token_client.get("/api/v1/courses/?last_review_order=desc&page_size=10")
+    response_desc = token_client.get(
+        reverse("course-list") + "?last_review_order=desc&page_size=10"
+    )
     assert response_desc.status_code == 200
     items_desc = response_desc.json()["items"]
     assert [item["id"] for item in items_desc[:4]] == [
@@ -573,7 +576,7 @@ def test_sorting_by_last_review(
         str(course_no_reviews.id),
     ]
 
-    response_asc = token_client.get("/api/v1/courses/?last_review_order=asc&page_size=10")
+    response_asc = token_client.get(reverse("course-list") + "?last_review_order=asc&page_size=10")
     assert response_asc.status_code == 200
     items_asc = response_asc.json()["items"]
     assert [item["id"] for item in items_asc[:4]] == [
@@ -606,7 +609,7 @@ def test_sorting_by_last_review_breaks_ties_by_title(
     course_b.ratings_count = 1
     course_b.save()
 
-    response = token_client.get("/api/v1/courses/?last_review_order=desc&page_size=10")
+    response = token_client.get(reverse("course-list") + "?last_review_order=desc&page_size=10")
     assert response.status_code == 200
     items = response.json()["items"]
     assert [item["id"] for item in items[:2]] == [

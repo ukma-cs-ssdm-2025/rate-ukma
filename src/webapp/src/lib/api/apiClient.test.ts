@@ -1,14 +1,10 @@
 import MockAdapter from "axios-mock-adapter";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { notifySessionExpired } from "@/lib/auth/sessionExpiry";
+import { setSessionExpiryListener } from "@/lib/auth/sessionExpiry";
 import { authorizedHttpClient } from "./apiClient";
 import { stubBrowserLocation } from "./browserMocks.test-support";
 import { CONNECTION_ERROR_PATH, resetRedirectFlag } from "./networkError";
-
-vi.mock("@/lib/auth/sessionExpiry", () => ({
-	notifySessionExpired: vi.fn(),
-}));
 
 const DEFAULT_WINDOW_LOCATION = {
 	pathname: "/courses",
@@ -16,6 +12,17 @@ const DEFAULT_WINDOW_LOCATION = {
 	hash: "#top",
 } as const;
 const DEFAULT_REDIRECT_SOURCE = `${DEFAULT_WINDOW_LOCATION.pathname}${DEFAULT_WINDOW_LOCATION.search}${DEFAULT_WINDOW_LOCATION.hash}`;
+
+const onSessionExpired = vi.fn();
+
+beforeEach(() => {
+	onSessionExpired.mockClear();
+	setSessionExpiryListener(onSessionExpired);
+});
+
+afterEach(() => {
+	setSessionExpiryListener(null);
+});
 
 describe("apiClient axios interceptor integration", () => {
 	let mockWindowReplace: ReturnType<typeof vi.fn>;
@@ -122,7 +129,7 @@ describe("apiClient axios interceptor integration", () => {
 
 		// Assert
 		await expect(request).rejects.toMatchObject({ response: { status: 403 } });
-		expect(notifySessionExpired).toHaveBeenCalledOnce();
+		expect(onSessionExpired).toHaveBeenCalledOnce();
 	});
 
 	it("keeps the page when a sync decision loses its connection", async () => {
@@ -161,6 +168,6 @@ describe("apiClient axios interceptor integration", () => {
 
 		// Assert
 		await expect(request).rejects.toMatchObject({ response: { status: 403 } });
-		expect(notifySessionExpired).not.toHaveBeenCalled();
+		expect(onSessionExpired).not.toHaveBeenCalled();
 	});
 });

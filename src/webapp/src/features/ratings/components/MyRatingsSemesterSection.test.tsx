@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { StudentRatingsDetailed } from "@/lib/api/generated";
 import { testIds } from "@/lib/test-ids";
+import { fakeApi } from "@/test-utils/api";
 import { renderWithProviders } from "@/test-utils/render";
 import type { SemesterGroup } from "../groupRatings";
 import { MyRatingsSemesterSection } from "./MyRatingsSemesterSection";
@@ -22,18 +23,14 @@ vi.mock("@tanstack/react-router", async () => {
 	};
 });
 
-vi.mock("./RatingModal", () => ({
-	RatingModal: ({
-		isOpen,
-		courseName,
-	}: {
-		isOpen: boolean;
-		courseName?: string;
-	}) =>
-		isOpen ? (
-			<div data-testid={testIds.rating.modal}>modal for {courseName}</div>
-		) : null,
+const { fetcherMock } = vi.hoisted(() => ({ fetcherMock: vi.fn() }));
+
+vi.mock("@/lib/api/apiClient", async () => ({
+	...(await vi.importActual("@/lib/api/apiClient")),
+	authorizedFetcher: fetcherMock,
 }));
+
+fetcherMock.mockImplementation(fakeApi({}));
 
 function makeCourse(
 	index: number,
@@ -101,9 +98,9 @@ describe("MyRatingsSemesterSection", () => {
 		);
 
 		await user.click(screen.getByTestId(testIds.myRatings.leaveReviewLink));
-		expect(screen.getByTestId(testIds.rating.modal)).toHaveTextContent(
-			"Курс 1",
-		);
+		expect(
+			await screen.findByTestId(testIds.rating.modalTitle),
+		).toHaveTextContent("Курс 1");
 	});
 
 	describe("which semesters start open", () => {

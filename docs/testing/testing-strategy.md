@@ -11,7 +11,7 @@ A test earns its place when it fails on a bug a user or a caller would notice, a
 - **One test per behaviour, not per layer.** When the endpoint test pins a rule, a repository or service test of the same rule is a duplicate. Keep the one closest to the user.
 - **Mock only what leaves the process:** HTTP to other systems, the clock, redis, Microsoft sign-in. Never mock our own modules to assert they were called: that test pins the implementation and passes when the result is wrong.
 - **Assert what a consumer sees:** response JSON and status, rows in the database, rendered text and roles, the URL. Not call counts of our own code, CSS classes, internal state, `hasattr`, `len(x) > 0` or `is not None` alone.
-- **Exact values.** One status code, not `in (401, 403)`. `pytest.raises(..., match=)` with a piece of the real message.
+- **Exact values.** One status code, not `in (401, 403)`. A broad exception (a built-in, `IntegrityError`, `CommandError`) gets `pytest.raises(..., match=)` with a piece of the real message; our own exception classes are specific enough alone.
 - **Parametrize one rule with many inputs** instead of copying the test. Different rules get different tests.
 - **Invented data only.** No real students, teachers, emails or course codes, even trimmed.
 
@@ -30,7 +30,7 @@ Not worth a test: a framework or library doing its job (DRF field types, Django 
 ## Webapp unit and component (Vitest, `src/webapp/src`)
 
 - Pure logic lives in plain `.ts` modules and is tested without React.
-- Components: render with the real providers and drive them with `userEvent`, querying by role, label or text. Feed data at the HTTP edge: mock `authorizedFetcher` (`lib/api/apiClient.ts`) so the generated client stays under test, or stub the generated query hook for a page that only displays data.
+- Components: render with the real providers and drive them with `userEvent`, querying by role, label or text. Feed data at the HTTP edge: mock `authorizedFetcher` (`lib/api/apiClient.ts`) with `fakeApi` from `test-utils/api.ts` so the generated client stays under test, or stub the generated query hook for a page that only displays data. Sign a user in with `render(ui, { auth: { isStudent: true } })`, not by mocking `useAuth`.
 - Don't `vi.mock` our own components or feature hooks to assert they were called. Stub a child only when it does network or animation the test can't run.
 - No snapshot tests, no class-name assertions unless the class is the behaviour (a tone that encodes meaning).
 
@@ -58,5 +58,7 @@ cd src/webapp && pnpm test:e2e                   # see below
 ```
 
 E2E runs against `BASE_URL` (default `http://localhost:3000`) and signs in with Microsoft: set `CORPORATE_EMAIL` and `CORPORATE_PASSWORD` in `src/.env`, which `pnpm test:e2e` loads. The `login` project stores the session in `playwright/.auth/microsoft.json` for the `chromium-auth` project. Pick a spec with `pnpm test:e2e -- tests/e2e/courses/search.spec.ts`, the smoke subset with `-- --grep @smoke`, a visible browser with `-- --headed`.
+
+CI enforces what a linter can: ruff `PT` on the backend (including `match=` on broad exceptions) and the webapp rule `rate-ukma-tests/no-mock-own-modules`. `reverse()` and single status codes are left to review: ruff has no custom rules, and a separate script for two rules wasn't worth its upkeep.
 
 Coverage is reported in CI, not gated. A drop on a critical path (auth, ratings, the plan) is a review objection.

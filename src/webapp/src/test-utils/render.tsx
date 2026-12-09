@@ -4,8 +4,36 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, renderHook } from "@testing-library/react";
 import type { RenderOptions } from "@testing-library/react";
 
-import { AuthProvider } from "@/lib/auth/AuthContext";
+import { AuthContext, AuthProvider } from "@/lib/auth/AuthContext";
+import type { AuthContextValue } from "@/lib/auth/AuthContext";
 import { FeatureFlagsContext } from "@/lib/feature-flags/FeatureFlagsContext";
+
+export const signedInStudent: AuthContextValue = {
+	status: "authenticated",
+	user: { id: 1, firstName: "Тарас", lastName: "Коваль" },
+	sessionExpired: false,
+	isStudent: true,
+	isSuperuser: false,
+	speciality: null,
+	loginWithMicrosoft: () => undefined,
+	loginWithDjango: async () => undefined,
+	logout: async () => undefined,
+	checkAuth: () => undefined,
+};
+
+function Auth({
+	value,
+	children,
+}: Readonly<{ value?: Partial<AuthContextValue>; children: ReactNode }>) {
+	if (value === undefined) {
+		return <AuthProvider>{children}</AuthProvider>;
+	}
+	return (
+		<AuthContext.Provider value={{ ...signedInStudent, ...value }}>
+			{children}
+		</AuthContext.Provider>
+	);
+}
 
 export function renderWithProviders(
 	ui: ReactElement,
@@ -14,6 +42,7 @@ export function renderWithProviders(
 			queryClient?: QueryClient;
 			flags?: Record<string, boolean>;
 			flagsReady?: boolean;
+			auth?: Partial<AuthContextValue>;
 		}
 	>,
 ) {
@@ -30,7 +59,7 @@ export function renderWithProviders(
 	function Wrapper({ children }: Readonly<{ children: ReactNode }>) {
 		return (
 			<QueryClientProvider client={queryClient}>
-				<AuthProvider>
+				<Auth value={options?.auth}>
 					<FeatureFlagsContext.Provider
 						value={{
 							flags: options?.flags ?? {},
@@ -39,7 +68,7 @@ export function renderWithProviders(
 					>
 						{children}
 					</FeatureFlagsContext.Provider>
-				</AuthProvider>
+				</Auth>
 			</QueryClientProvider>
 		);
 	}

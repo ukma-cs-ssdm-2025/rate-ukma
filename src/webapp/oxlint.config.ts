@@ -11,6 +11,10 @@ export default defineConfig({
 	jsPlugins: [
 		...(cloudflare.jsPlugins ?? []),
 		{ name: "rate-ukma", specifier: "./lint/plugins/no-comments.ts" },
+		{
+			name: "rate-ukma-tests",
+			specifier: "./lint/plugins/no-mock-own-modules.ts",
+		},
 	],
 	ignorePatterns: [
 		...(cloudflare.ignorePatterns ?? []),
@@ -102,10 +106,14 @@ export default defineConfig({
 			files: ["src/**"],
 			rules: { "rate-ukma/no-comments": "error" },
 		},
+		{
+			files: ["src/**/*.test.{ts,tsx}"],
+			rules: { "rate-ukma-tests/no-mock-own-modules": "error" },
+		},
 		...LAYER_OVERRIDES,
 		...(allowlistOff
 			? []
-			: Object.entries(LINT_ALLOWLIST)
+			: Object.entries<string[]>(LINT_ALLOWLIST)
 					.filter(([, files]) => files.length > 0)
 					.map(([rule, files]) => ({
 						files,
