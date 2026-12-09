@@ -45,7 +45,7 @@ ssh rate-ukma-live 'mkdir -p ~/dumps && sudo docker exec rate_ukma_postgres pg_d
 ```
 
 Side effects on live: one more student account in the analytics numbers (1 334 becomes 1 335 if recounted), and the demo's page views and the rating made in the demo land in `rating_app_productevent` and the ratings.
-After the defense, delete the account: in `/admin` delete the user `demo-student` (its student, enrolments and ratings go with it), then remove its avatar file, `avatars/demo-student-*` under the media root, since deleting the row leaves the file:
+After the defense, delete the account in this order, because `Student.user` is `SET_NULL` and deleting only the user would leave the student behind: in `/admin` delete the Student whose email is `demo-student@example.invalid` first (its enrolments, ratings and plan go with it), then the user `demo-student`, then remove its avatar file, `avatars/demo-student-*` under the media root, since deleting the row leaves the file:
 
 ```bash
 ssh rate-ukma-live 'sudo docker exec rate_ukma_django_backend_release sh -c "ls \$MEDIA_ROOT/avatars/demo-student-* && rm \$MEDIA_ROOT/avatars/demo-student-*"'

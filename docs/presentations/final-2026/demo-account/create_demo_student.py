@@ -75,69 +75,78 @@ if flag.everyone is False:
         "Everyone = Unknown; the waffle_flag command cannot clear it), then run this again."
     )
 
-with transaction.atomic():
-    user, created = User.objects.get_or_create(
-        username=USERNAME,
-        defaults={"email": EMAIL},
-    )
-    if user.email != EMAIL:
-        raise SystemExit(f"{USERNAME} exists with another email, not touching it")
-    user.is_staff = staff
-    user.is_superuser = False
-    user.is_active = True
-    user.first_name, user.last_name = first_name, last_name
-    user.set_password(password)
-    user.save()
+new_avatar = None
+try:
+    with transaction.atomic():
+        user, created = User.objects.get_or_create(
+            username=USERNAME,
+            defaults={"email": EMAIL},
+        )
+        if user.email != EMAIL:
+            raise SystemExit(f"{USERNAME} exists with another email, not touching it")
+        user.is_staff = staff
+        user.is_superuser = False
+        user.is_active = True
+        user.first_name, user.last_name = first_name, last_name
+        user.set_password(password)
+        user.save()
 
-    student, _ = Student.objects.update_or_create(
-        user=user,
-        defaults={
-            "first_name": first_name,
-            "last_name": last_name,
-            "patronymic": "",
-            "email": EMAIL,
-            "education_level": EducationLevel.BACHELOR,
-            "speciality": speciality,
-            "program_start_academic_year_start": START_YEAR,
-        },
-    )
-    if student.ratings.exists():
-        raise SystemExit("the demo student already has ratings: delete them in /admin first")
-    PlannedCourse.objects.filter(student=student).delete()
-    old_avatar = student.avatar.name if student.avatar else None
-    if avatar_bytes is not None:
-        student.avatar.save(f"demo-student-{uuid.uuid4().hex[:8]}{avatar_ext}", ContentFile(avatar_bytes))
-    else:
-        student.avatar = None
-        student.save(update_fields=["avatar"])
-    if old_avatar and old_avatar != student.avatar.name:
-        student.avatar.storage.delete(old_avatar)
+        student, _ = Student.objects.update_or_create(
+            user=user,
+            defaults={
+                "first_name": first_name,
+                "last_name": last_name,
+                "patronymic": "",
+                "email": EMAIL,
+                "education_level": EducationLevel.BACHELOR,
+                "speciality": speciality,
+                "program_start_academic_year_start": START_YEAR,
+            },
+        )
+        if student.ratings.exists():
+            raise SystemExit("the demo student already has ratings: delete them in /admin first")
+        PlannedCourse.objects.filter(student=student).delete()
+        old_avatar = student.avatar.name if student.avatar else None
+        if avatar_bytes is not None:
+            student.avatar.save(f"demo-student-{uuid.uuid4().hex[:8]}{avatar_ext}", ContentFile(avatar_bytes))
+            new_avatar = student.avatar.name
+        else:
+            student.avatar = None
+            student.save(update_fields=["avatar"])
+        if old_avatar and old_avatar != student.avatar.name:
+            # Files live outside the transaction: drop the old one only once the new row is committed.
+            transaction.on_commit(lambda: student.avatar.storage.delete(old_avatar))
 
-    picked = []
-    for year, term in SEMESTERS:
-        rows = (
-            Enrollment.objects.filter(
-                student__in=cohort,
-                offering__semester__year=year,
-                offering__semester__term=term,
-                status__in=(EnrollmentStatus.ENROLLED, EnrollmentStatus.FORCED),
+        picked = []
+        for year, term in SEMESTERS:
+            rows = (
+                Enrollment.objects.filter(
+                    student__in=cohort,
+                    offering__semester__year=year,
+                    offering__semester__term=term,
+                    status__in=(EnrollmentStatus.ENROLLED, EnrollmentStatus.FORCED),
+                )
+                .values("offering")
+                .annotate(n=Count("student", distinct=True))
+                .filter(n__gte=cohort_size * MIN_SHARE)
+                .order_by("-n", "offering__code")[:MAX_PER_SEMESTER]
             )
-            .values("offering")
-            .annotate(n=Count("student", distinct=True))
-            .filter(n__gte=cohort_size * MIN_SHARE)
-            .order_by("-n", "offering__code")[:MAX_PER_SEMESTER]
-        )
-        picked += [r["offering"] for r in rows]
+            picked += [r["offering"] for r in rows]
 
-    Enrollment.objects.filter(student=student).exclude(offering_id__in=picked).delete()
-    for offering_id in picked:
-        Enrollment.objects.get_or_create(
-            student=student,
-            offering_id=offering_id,
-            defaults={"status": EnrollmentStatus.ENROLLED},
-        )
+        Enrollment.objects.filter(student=student).exclude(offering_id__in=picked).delete()
+        for offering_id in picked:
+            Enrollment.objects.get_or_create(
+                student=student,
+                offering_id=offering_id,
+                defaults={"status": EnrollmentStatus.ENROLLED},
+            )
 
-    flag.users.add(user)
+        flag.users.add(user)
+except BaseException:
+    # Rolled back: the row keeps the old avatar, so the new file would be an orphan.
+    if new_avatar:
+        student.avatar.storage.delete(new_avatar)
+    raise
 
 print(
     f"{'created' if created else 'refreshed'} {USERNAME}: staff={staff}, cohort {cohort_size}, "
