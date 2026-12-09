@@ -6,7 +6,6 @@ Numbers and their sources: data.json next to this file.
 """
 
 import json
-import random
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -23,8 +22,7 @@ def course_grid(lit: int, label: str) -> str:
     total, cols = cov["courses_available"], 56
     rows = -(-total // cols)
     step, r = 10.6, 3.3
-    rng = random.Random(7)
-    on = set(rng.sample(range(total), lit)) if lit else set()
+    on = set(range(lit))
     dots = []
     for i in range(total):
         x, y = 6 + (i % cols) * step, 6 + (i // cols) * step
