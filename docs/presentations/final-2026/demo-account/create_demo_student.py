@@ -46,6 +46,15 @@ cohort = Student.objects.filter(
 cohort_size = cohort.count()
 if cohort_size < 10:
     raise SystemExit(f"cohort too small ({cohort_size}), check SPECIALITY and START_YEAR")
+# everyone=False switches the flag off for all, whatever its user list says (docs/feature-flags.md).
+# Stop before any write: the account would sign in without the plan. Never switch it on for all here.
+flag = Flag.objects.get(name="fe_personal_plan")
+if flag.everyone is False:
+    raise SystemExit(
+        "fe_personal_plan is off for everyone (everyone=False), so a per-user grant does nothing. "
+        "Set it back to per-user mode first (in /admin, Waffle > Flags > fe_personal_plan, "
+        "Everyone = Unknown; the waffle_flag command cannot clear it), then run this again."
+    )
 
 with transaction.atomic():
     user, created = User.objects.get_or_create(
@@ -100,7 +109,6 @@ with transaction.atomic():
             defaults={"status": EnrollmentStatus.ENROLLED},
         )
 
-    flag = Flag.objects.get(name="fe_personal_plan")
     flag.users.add(user)
 
 print(f"{'created' if created else 'refreshed'} {USERNAME}: staff={staff}, cohort {cohort_size}")
