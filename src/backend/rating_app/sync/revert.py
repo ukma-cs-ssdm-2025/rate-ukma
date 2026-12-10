@@ -582,16 +582,22 @@ def _restore_enrollments(offering_id: uuid.UUID, change: SyncChange) -> None:
     """Give each enrollment the apply dropped its old status back.
 
     The changed-field blocker already refused when the offering's attended count
-    moved off the 0 the apply left, so every listed row is still DROPPED.
+    moved off the 0 the apply left. A listed row deleted or edited since then
+    still fails the whole revert, so a change is never marked reverted half done.
     """
+    dropped = as_list(as_dict(change.after).get("dropped"))
     by_status: dict[str, list[str]] = {}
-    for row in as_list(as_dict(change.after).get("dropped")):
+    for row in dropped:
         entry = as_dict(row)
         by_status.setdefault(str(entry["status"]), []).append(str(entry["id"]))
-    for status, ids in by_status.items():
+    restored = sum(
         Enrollment.objects.filter(
             offering_id=offering_id, id__in=ids, status=EnrollmentStatus.DROPPED
         ).update(status=status)
+        for status, ids in by_status.items()
+    )
+    if restored != len(dropped):
+        raise ValueError(f"revert_enrollments_changed:{change.pk}")
 
 
 def _mark_reverted(changes: list[SyncChange], now: datetime) -> None:

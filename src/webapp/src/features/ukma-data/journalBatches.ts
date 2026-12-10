@@ -19,7 +19,7 @@ function continues(newer: SyncJournalEntry, older: SyncJournalEntry): boolean {
 
 const sum = (
 	parts: readonly SyncJournalEntry[],
-	key: "applied" | "skipped",
+	key: "applied" | "skipped" | "enrollments_dropped",
 ): number => parts.reduce((total, part) => total + (part.counts[key] ?? 0), 0);
 
 function batchHead(parts: readonly SyncJournalEntry[]): SyncJournalEntry {
@@ -33,6 +33,7 @@ function batchHead(parts: readonly SyncJournalEntry[]): SyncJournalEntry {
 			...last.counts,
 			applied: sum(parts, "applied"),
 			skipped: sum(parts, "skipped"),
+			enrollments_dropped: sum(parts, "enrollments_dropped"),
 		},
 		revertible: false,
 		revert_reason: "",

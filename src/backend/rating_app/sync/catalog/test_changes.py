@@ -802,6 +802,7 @@ def test_an_attended_offering_saz_marks_not_held_this_year_or_later_is_cancelled
         "title": "Курс",
         "status": "not_held",
         "attended": 0,
+        "semester": {"year": 2025, "term": "FALL"},
     }
     PAYLOADS["cancelled_offering"].model_validate({**first.after, "display": first.display})
 

@@ -515,6 +515,7 @@ def _cancelled_offerings(
             "title": ud_offering.title,
             "status": ukma_data.Status5.not_held.value,
             "attended": 0,
+            "semester": {"year": offering.semester_year, "term": str(offering.semester_term)},
         }
         drafts.append(
             make_draft(

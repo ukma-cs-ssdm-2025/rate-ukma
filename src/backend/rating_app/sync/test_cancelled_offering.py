@@ -79,6 +79,10 @@ def cancelled(sync_run_factory, sync_change_factory, offering):
                 "title": "Курс",
                 "status": "not_held",
                 "attended": 0,
+                "semester": {
+                    "year": offering.semester.year,
+                    "term": str(offering.semester.term),
+                },
             },
             waiting_on=[],
         )
@@ -158,6 +162,22 @@ def test_revert_is_blocked_when_a_student_enrolled_again_after_the_apply(
     dry = decisions.revert(result.approval_id, admin, dry_run=True)
 
     assert [blocker.reason for blocker in dry.blockers] == ["changed"]
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_revert_fails_whole_when_a_dropped_enrollment_was_deleted(admin, enrollments, cancelled):
+    change = cancelled(attended=3)
+    result = _apply(change, admin)
+    assert result.approval_id is not None
+    enrollments[0].delete()
+
+    reverted = decisions.revert(result.approval_id, admin, dry_run=False)
+
+    assert reverted.outcome == SyncApprovalOutcome.FAILED
+    assert set(_statuses(enrollments[1:3]).values()) == {DROPPED}
+    change.refresh_from_db()
+    assert change.state == SyncChangeState.APPLIED
 
 
 @pytest.mark.django_db

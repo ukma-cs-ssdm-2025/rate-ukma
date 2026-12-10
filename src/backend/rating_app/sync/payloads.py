@@ -207,6 +207,7 @@ class CancelledOfferingPayload(Payload):
     title: str
     status: str
     attended: int
+    semester: SemesterPayload
     dropped: list[DroppedEnrollment] = Field(default_factory=list)
 
 
