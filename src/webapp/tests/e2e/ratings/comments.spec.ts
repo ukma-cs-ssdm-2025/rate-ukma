@@ -132,7 +132,7 @@ async function seedRating(
 	const coursePage = new CourseDetailsPage(page);
 
 	await myRatingsPage.goto();
-	await myRatingsPage.openFirstCourseToRate(testInfo.workerIndex);
+	await myRatingsPage.openFirstCourseToRate(testInfo.parallelIndex);
 	await expect(page.getByTestId(testIds.courseDetails.title)).toBeVisible();
 
 	const ratingComment = uniqueText(testInfo, "rating");
