@@ -12,6 +12,7 @@ import { CourseDetailsPage } from "../courses/course-details.page";
 import { test as base, expect } from "../framework/fixtures";
 import { createTestRatingData } from "../framework/test-config";
 import { CommentsSection } from "../shared/comments-section.component";
+import { setFeatureFlagOverride } from "../shared/feature-flags";
 import { RatingModal } from "../shared/rating-modal.component";
 
 const ANONYMOUS_COMMENT_NAME = "Анонімний коментар";
@@ -46,6 +47,9 @@ interface CommentPayload {
 
 const test = base.extend<{ seeded: SeededRatingContext }>({
 	seeded: async ({ page }, use, testInfo) => {
+		// fe_rate_flow opens a thank-you dialog after a save; it hides the page
+		// from role queries, and these tests are about comments.
+		await setFeatureFlagOverride(page, "fe_rate_flow", false);
 		const context = await seedRating(page, testInfo);
 		await use(context);
 		await cleanupSeededRating(context);
