@@ -15,42 +15,37 @@ export async function deleteRatingViaApi(
 	courseId: string,
 	ratingId: string,
 ): Promise<void> {
-	const response = await page.request.delete(
-		`${apiOrigin}/api/v1/courses/${courseId}/ratings/${ratingId}/`,
-		{ headers: await getUnsafeRequestHeaders(page, apiOrigin) },
+	if (!page.url().startsWith("http")) {
+		await page.goto("/");
+	}
+	const status = await page.evaluate(
+		async ({ origin, url }) => {
+			const readToken = () =>
+				document.cookie
+					.split("; ")
+					.find((entry) => entry.startsWith("csrftoken="))
+					?.slice("csrftoken=".length);
+			if (!readToken()) {
+				await fetch(`${origin}/api/v1/auth/csrf/`, { credentials: "include" });
+			}
+			const token = readToken();
+			const response = await fetch(url, {
+				method: "DELETE",
+				credentials: "include",
+				headers: {
+					"X-Requested-With": "XMLHttpRequest",
+					...(token ? { "X-CSRFToken": decodeURIComponent(token) } : {}),
+				},
+			});
+			return response.status;
+		},
+		{
+			origin: apiOrigin,
+			url: `${apiOrigin}/api/v1/courses/${courseId}/ratings/${ratingId}/`,
+		},
 	);
 
-	if (!response.ok() && response.status() !== 404) {
-		throw new Error(`Rating cleanup failed with HTTP ${response.status()}`);
+	if (status >= 300 && status !== 404) {
+		throw new Error(`Rating cleanup failed with HTTP ${status}`);
 	}
-}
-
-async function getUnsafeRequestHeaders(
-	page: Page,
-	apiOrigin: string,
-): Promise<Record<string, string>> {
-	let csrfToken = await getCsrfToken(page, apiOrigin);
-
-	if (!csrfToken) {
-		const response = await page.request.get(`${apiOrigin}/api/v1/auth/csrf/`);
-		if (!response.ok()) {
-			throw new Error(
-				`CSRF token request failed with HTTP ${response.status()}`,
-			);
-		}
-		csrfToken = await getCsrfToken(page, apiOrigin);
-	}
-
-	return {
-		"X-Requested-With": "XMLHttpRequest",
-		...(csrfToken ? { "X-CSRFToken": decodeURIComponent(csrfToken) } : {}),
-	};
-}
-
-async function getCsrfToken(
-	page: Page,
-	apiOrigin: string,
-): Promise<string | undefined> {
-	const cookies = await page.context().cookies(apiOrigin);
-	return cookies.find((cookie) => cookie.name === "csrftoken")?.value;
 }
