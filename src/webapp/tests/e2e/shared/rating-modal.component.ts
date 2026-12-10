@@ -218,8 +218,13 @@ export class RatingModal {
 	}
 
 	async expectSaved(): Promise<void> {
-		await this.waitForHidden();
+		if (this.rateFlow === "off") {
+			await expect(this.page.getByText("Оцінку успішно додано")).toBeVisible();
+			await this.waitForHidden();
+			return;
+		}
 		if (this.rateFlow === "on") {
+			await this.waitForHidden();
 			const thanks = this.page.getByTestId("rating-saved-modal");
 			await expect(thanks).toBeVisible();
 			await expect(
@@ -227,10 +232,6 @@ export class RatingModal {
 			).toBeVisible();
 			await thanks.getByRole("button", { name: /^(Не зараз|Готово)$/ }).click();
 			await expect(thanks).toBeHidden();
-			return;
-		}
-		if (this.rateFlow === "off") {
-			await expect(this.page.getByText("Оцінку успішно додано")).toBeVisible();
 			return;
 		}
 		throw new Error(

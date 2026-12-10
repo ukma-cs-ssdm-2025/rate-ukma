@@ -1,5 +1,7 @@
 import type { Page, Response as PlaywrightResponse } from "@playwright/test";
 
+import type { StudentRatingsDetailed } from "@/lib/api/generated";
+
 export function isRatingCreateResponse(response: PlaywrightResponse): boolean {
 	if (response.request().method() !== "POST") {
 		return false;
@@ -47,5 +49,19 @@ export async function deleteRatingViaApi(
 
 	if (status >= 300 && status !== 404) {
 		throw new Error(`Rating cleanup failed with HTTP ${status}`);
+	}
+}
+
+export async function deleteLeftoverE2eRatings(page: Page): Promise<void> {
+	const response = await page.request.get("/api/v1/students/me/grades/");
+	if (!response.ok()) {
+		throw new Error(`Grades request failed with HTTP ${response.status()}`);
+	}
+	const origin = new URL(response.url()).origin;
+	const grades = (await response.json()) as StudentRatingsDetailed[];
+	for (const grade of grades) {
+		if (grade.rated?.comment?.startsWith("e2e:")) {
+			await deleteRatingViaApi(page, origin, grade.course_id, grade.rated.id);
+		}
 	}
 }
