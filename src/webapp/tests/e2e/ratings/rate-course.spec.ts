@@ -1,44 +1,56 @@
 import { testIds } from "@/lib/test-ids";
 import { expect, test } from "../framework/fixtures";
 import { createTestRatingData } from "../framework/test-config";
+import { RATE_FLOWS } from "../shared/rating-modal.component";
 
 test.describe("Rating modal functionality", () => {
-	test.beforeEach(async ({ page, myRatingsPage }) => {
-		await myRatingsPage.goto();
-		await myRatingsPage.openFirstCourseToRate();
+	test.describe.configure({ mode: "serial" });
 
-		await expect(page.getByTestId(testIds.courseDetails.title)).toBeVisible();
-	});
+	for (const rateFlow of RATE_FLOWS) {
+		test.describe(`fe_rate_flow ${rateFlow}`, () => {
+			test.use({ rateFlow });
 
-	test("rating modal submission and deletion afterwards @smoke", async ({
-		page,
-		coursePage,
-		ratingModal,
-		ratingCleanup,
-	}) => {
-		await coursePage.clickRateButton();
-		await expect(page.getByTestId(testIds.rating.modal)).toBeVisible();
-		await expect(page.getByTestId(testIds.rating.modalTitle)).toBeVisible();
+			test.beforeEach(async ({ page, myRatingsPage }) => {
+				await myRatingsPage.goto();
+				await myRatingsPage.openFirstCourseToRate();
 
-		const comment = `e2e:${test.info().title}:${String(Date.now())}`;
-		const testData = createTestRatingData({ comment });
+				await expect(
+					page.getByTestId(testIds.courseDetails.title),
+				).toBeVisible();
+			});
 
-		const initialDifficulty = await ratingModal.getCurrentDifficultyValue();
-		const initialUsefulness = await ratingModal.getCurrentUsefulnessValue();
+			test("rating modal submission and deletion afterwards @smoke", async ({
+				page,
+				coursePage,
+				ratingModal,
+				ratingCleanup,
+			}) => {
+				await coursePage.clickRateButton();
+				await expect(page.getByTestId(testIds.rating.modal)).toBeVisible();
+				await expect(page.getByTestId(testIds.rating.modalTitle)).toBeVisible();
 
-		const targetDifficulty = Math.min(initialDifficulty + 1, 5);
-		const targetUsefulness = Math.min(initialUsefulness + 1, 5);
+				const comment = `e2e:${test.info().title}:${String(Date.now())}`;
+				const testData = createTestRatingData({ comment });
 
-		await ratingModal.setDifficultyRating(targetDifficulty);
-		await ratingModal.setUsefulnessRating(targetUsefulness);
+				const initialDifficulty = await ratingModal.getCurrentDifficultyValue();
+				const initialUsefulness = await ratingModal.getCurrentUsefulnessValue();
 
-		await ratingModal.setComment(testData.comment);
+				const targetDifficulty = Math.min(initialDifficulty + 1, 5);
+				const targetUsefulness = Math.min(initialUsefulness + 1, 5);
 
-		await ratingModal.submitRating();
-		await ratingModal.waitForHidden();
-		ratingCleanup.markCreated();
+				await ratingModal.setDifficultyRating(targetDifficulty);
+				await ratingModal.setUsefulnessRating(targetUsefulness);
 
-		const reviewCard = await coursePage.findReviewCardByText(testData.comment);
-		await expect(reviewCard).toBeVisible();
-	});
+				await ratingModal.setComment(testData.comment);
+
+				await ratingModal.saveNewRating();
+				ratingCleanup.markCreated();
+
+				const reviewCard = await coursePage.findReviewCardByText(
+					testData.comment,
+				);
+				await expect(reviewCard).toBeVisible();
+			});
+		});
+	}
 });
