@@ -2,6 +2,7 @@ import { test as base, expect } from "@playwright/test";
 import type { APIRequestContext, Page } from "@playwright/test";
 
 import type {
+	StudentRatingsDetailed,
 	CourseList,
 	CourseListResponse,
 	PersonalPlan,
@@ -48,6 +49,7 @@ export const test = base.extend<Fixtures & Options>({
 	],
 	createdRatingsSweep: [
 		async ({ page }, use) => {
+			await deleteLeftoverE2eRatings(page);
 			const created: Promise<void>[] = [];
 			const sweep: (() => Promise<void>)[] = [];
 			page.on("response", (response) => {
@@ -184,4 +186,18 @@ async function closeRatingModal(page: Page): Promise<void> {
 		await page.keyboard.press("Escape");
 	}
 	await modal.waitFor({ state: "hidden" });
+}
+
+async function deleteLeftoverE2eRatings(page: Page): Promise<void> {
+	const response = await page.request.get("/api/v1/students/me/grades/");
+	if (!response.ok()) {
+		throw new Error(`Grades request failed with HTTP ${response.status()}`);
+	}
+	const origin = new URL(response.url()).origin;
+	const grades = (await response.json()) as StudentRatingsDetailed[];
+	for (const grade of grades) {
+		if (grade.rated?.comment?.startsWith("e2e:")) {
+			await deleteRatingViaApi(page, origin, grade.course_id, grade.rated.id);
+		}
+	}
 }
