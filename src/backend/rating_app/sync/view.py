@@ -50,6 +50,7 @@ VISIBLE_FIELDS: dict[str, str] = {
     "max_groups": "Максимум груп",
     "status": "Стан",
     "description": "Опис",
+    "attended": "Записані студенти",
 }
 
 NEW_OFFERING_FIELDS = ("credits", "exam_type")
@@ -176,6 +177,11 @@ def _new_offering_fields(after: Mapping[str, Any]) -> list[FieldView]:
     return rows
 
 
+def _cancelled_fields(before: Mapping[str, Any], after: Mapping[str, Any]) -> list[FieldView]:
+    old, new = str(before.get("attended", "")), str(after.get("attended", 0))
+    return [FieldView("attended", VISIBLE_FIELDS["attended"], old, new)]
+
+
 def _link_fields(change: SyncChange, after: Mapping[str, Any]) -> list[FieldView]:
     if change.kind != "link_course" or link_course_is_exact(dict(after)):
         return []
@@ -199,6 +205,8 @@ def _note(change: SyncChange, after: Mapping[str, Any]) -> str | None:
         if after.get("course_id"):
             return "Новий семестр наявної дисципліни"
         return "Семестр нової дисципліни"
+    if change.kind == "cancelled_offering":
+        return "У САЗ: «Курс не відбувся». Застосування знімає записи студентів з ІНП"
     return NEW_NOTES.get(change.kind)
 
 
@@ -210,6 +218,8 @@ def change_view(change: SyncChange) -> ChangeView:
         rows = _link_fields(change, after)
     elif change.kind == "new_offering":
         rows = _new_offering_fields(after)
+    elif change.kind == "cancelled_offering":
+        rows = _cancelled_fields(before, after)
     elif change.group == "change":
         rows = _changed_fields(change)
     else:

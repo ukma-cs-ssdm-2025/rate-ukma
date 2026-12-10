@@ -32,6 +32,7 @@ from rating_app.models import (
     CourseOfferingSpeciality,
     CourseOfferingTerm,
     Department,
+    Enrollment,
     Faculty,
     Semester,
     Speciality,
@@ -43,6 +44,7 @@ from rating_app.models import (
     SyncChangeState,
     SyncPolicyMode,
 )
+from rating_app.models.choices import EnrollmentStatus
 from rating_app.scheduler.lock import advisory_lock
 from rating_app.sync import drafts
 from rating_app.sync.apply import LOCK_KEYS, clear_cache_on_commit
@@ -58,7 +60,7 @@ logger = structlog.get_logger(__name__)
 
 REVERTIBLE_KINDS: frozenset[str] = frozenset(
     kind for kind in KIND_BY_NAME if kind.startswith(("link_", "change_"))
-) | frozenset({"relink_course", "move_offering"})
+) | frozenset({"relink_course", "move_offering", "cancelled_offering"})
 
 _WHOLE_CATALOG_KINDS = frozenset(
     {"link_faculty", "change_faculty", "link_department", "change_department"}
@@ -491,6 +493,8 @@ def _write_back(changes: list[SyncChange]) -> None:
             _restore_specialities(change, pk)
         elif change.kind == "move_offering":
             _restore_move(pk, change)
+        elif change.kind == "cancelled_offering":
+            _restore_enrollments(pk, change)
         else:
             raise ValueError(f"revert_kind_unhandled:{change.kind}")
 
@@ -572,6 +576,22 @@ def _restore_move(pk: uuid.UUID, change: SyncChange) -> None:
     for course_id in (source_id, left_id):
         if course_id is not None and Course.objects.filter(pk=course_id).exists():
             recompute_aggregates(course_id)
+
+
+def _restore_enrollments(offering_id: uuid.UUID, change: SyncChange) -> None:
+    """Give each enrollment the apply dropped its old status back.
+
+    The changed-field blocker already refused when the offering's attended count
+    moved off the 0 the apply left, so every listed row is still DROPPED.
+    """
+    by_status: dict[str, list[str]] = {}
+    for row in as_list(as_dict(change.after).get("dropped")):
+        entry = as_dict(row)
+        by_status.setdefault(str(entry["status"]), []).append(str(entry["id"]))
+    for status, ids in by_status.items():
+        Enrollment.objects.filter(
+            offering_id=offering_id, id__in=ids, status=EnrollmentStatus.DROPPED
+        ).update(status=status)
 
 
 def _mark_reverted(changes: list[SyncChange], now: datetime) -> None:

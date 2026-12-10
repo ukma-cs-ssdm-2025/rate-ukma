@@ -70,6 +70,7 @@ def propose_changes(
         *_offering_changes(index, ud, offering_match, skipped),
         *_removed_courses(index, ud),
         *_removed_offerings(index, ud, set(offering_match.values())),
+        *_cancelled_offerings(index, ud, offering_match, academic_year),
     ]
     return sorted_drafts(drafts), sorted_skips(skipped)
 
@@ -478,6 +479,50 @@ def _removed_offerings(
                 offering_id,
                 offering_id,
                 ud_offering.id if ud_offering is not None else None,
+                after,
+                {"course": course_display(index, course)} if course is not None else {},
+                ratings=offering.ratings,
+            )
+        )
+    return drafts
+
+
+def _cancelled_offerings(
+    index: CatalogIndex,
+    ud: UkmaDataSnapshot,
+    offering_match: dict[str, str],
+    academic_year: int,
+) -> list[ChangeDraft]:
+    """An offering САЗ marks «Курс не відбувся» that students still attend here.
+
+    Only the current academic year and later: a past year's enrollments are
+    history the site rates by, and САЗ's label for an old card is not checked.
+    """
+    ru = index.ru
+    drafts = []
+    for ud_id, offering_id in sorted(offering_match.items(), key=lambda pair: pair[1]):
+        ud_offering = ud.offerings[ud_id]
+        offering = ru.offerings[offering_id]
+        if ud_offering.removed_at is not None or ud_offering.status != ukma_data.Status5.not_held:
+            continue
+        if offering.attended == 0:
+            continue
+        if academic_year_of(offering.semester_year, offering.semester_term) < academic_year:
+            continue
+        course = ru.courses.get(offering.course_id)
+        after: dict[str, object] = {
+            "saz_code": offering.code,
+            "title": ud_offering.title,
+            "status": ukma_data.Status5.not_held.value,
+            "attended": 0,
+        }
+        drafts.append(
+            make_draft(
+                index,
+                "cancelled_offering",
+                offering_id,
+                offering_id,
+                ud_id,
                 after,
                 {"course": course_display(index, course)} if course is not None else {},
                 ratings=offering.ratings,

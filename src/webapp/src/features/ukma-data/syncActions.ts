@@ -102,7 +102,7 @@ const APPLY_VERBS = {
 	new: "Додано на сайт",
 	change: "Оновлено на сайті",
 	mapping: "Застосовано відповіді",
-	removed: "Позначено як зниклі з САЗ",
+	removed: "Зникли з САЗ або не відбулися",
 } satisfies Record<(typeof GROUP_ORDER)[number], string>;
 
 const REJECT_VERBS = {
@@ -124,9 +124,14 @@ const verbFor = (
 	fallback: string,
 ): string => (isGroup(group) ? verbs[group] : fallback);
 
+const droppedSuffix = (entry: SyncJournalEntry): string => {
+	const dropped = entry.counts.enrollments_dropped ?? 0;
+	return dropped > 0 ? `, знято записів студентів: ${dropped}` : "";
+};
+
 const JOURNAL_TITLES = {
 	apply: (entry) =>
-		`${verbFor(APPLY_VERBS, entry.group, "Застосовано")}: ${countWith(entry.counts.applied ?? 0, RECORDS)}${autoSuffix(entry)}`,
+		`${verbFor(APPLY_VERBS, entry.group, "Застосовано")}: ${countWith(entry.counts.applied ?? 0, RECORDS)}${droppedSuffix(entry)}${autoSuffix(entry)}`,
 	reject: (entry) =>
 		`${verbFor(REJECT_VERBS, entry.group, "Відкладено")}: ${countWith(entry.counts.rejected ?? 0, RECORDS)}${autoSuffix(entry)}`,
 	revert: (entry) => {

@@ -40,6 +40,8 @@ FIELD_LABELS: dict[str, str] = {
     "education_level": "рівень освіти",
     "level": "рівень",
     "status": "стан",
+    "attended": "записані студенти",
+    "dropped": "зняті записи",
     "description": "опис",
     "year": "рік",
     "term": "семестр",

@@ -292,6 +292,7 @@ class SyncApprovalCountsSerializer(serializers.Serializer):
     deadline_seconds = serializers.IntegerField(required=False)
     plans_deduplicated = serializers.IntegerField(required=False)
     plans_deduplicated_by_move = serializers.IntegerField(required=False)
+    enrollments_dropped = serializers.IntegerField(required=False)
 
 
 class SyncJournalCountsSerializer(SyncApprovalCountsSerializer):

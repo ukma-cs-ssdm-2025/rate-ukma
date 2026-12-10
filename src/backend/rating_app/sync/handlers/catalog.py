@@ -4,6 +4,8 @@ A catalog apply is set-based: every handler here also writes its kind's ready
 changes in one or a few statements, so the first ``link`` group (~29k rows) is
 not 29k saves. ``removed_*`` writes nothing to the catalog: the apply's
 ``applied`` state is the acknowledgement that a person saw it (D7).
+``cancelled_offering`` is the one removal that writes: it drops the enrollments
+of an offering САЗ marks «Курс не відбувся».
 """
 
 from __future__ import annotations
@@ -14,21 +16,26 @@ from decimal import Decimal
 
 from django.db import connection, models
 
+from rating_app.constants import ATTENDED_ENROLLMENT_STATUSES
 from rating_app.models import (
     Course,
     CourseOffering,
     CourseOfferingSpeciality,
     CourseOfferingTerm,
     Department,
+    Enrollment,
     Faculty,
     Semester,
     Speciality,
     SyncChange,
 )
-from rating_app.sync.handlers import MissingRowError, register
+from rating_app.models.choices import EnrollmentStatus
+from rating_app.sync.handlers import ChangeStaleError, HandlerReport, MissingRowError, register
 from rating_app.sync.payloads import (
+    CancelledOfferingPayload,
     ChangeCoursePayload,
     ChangeOfferingPayload,
+    DroppedEnrollment,
     LinkCoursePayload,
     NamePayload,
     NewCoursePayload,
@@ -505,6 +512,36 @@ def apply_removed_course(change: SyncChange) -> None:
 @register("removed_offering")
 def apply_removed_offering(change: SyncChange) -> None:
     return None
+
+
+@register("cancelled_offering")
+def apply_cancelled_offering(change: SyncChange) -> HandlerReport:
+    """Set the offering's attended enrollments to DROPPED and record each one
+    with its old status in ``after.dropped``, which a revert writes back.
+
+    The stale pre-pass already compared the count with ``before``; the count is
+    checked again under the row locks, so an enrollment added in between makes
+    the change stale instead of being dropped unseen.
+    """
+    offering_id = _uuid(change.target_id)
+    if offering_id is None:
+        raise MissingRowError(change, "offering_missing")
+    rows = list(
+        Enrollment.objects.select_for_update()
+        .filter(offering_id=offering_id, status__in=ATTENDED_ENROLLMENT_STATUSES)
+        .order_by("id")
+        .values_list("id", "status")
+    )
+    if len(rows) != change.before.get("attended"):
+        raise ChangeStaleError(change.pk)
+    Enrollment.objects.filter(id__in=[row_id for row_id, _ in rows]).update(
+        status=EnrollmentStatus.DROPPED
+    )
+    payload = CancelledOfferingPayload.model_validate(change.after)
+    dropped = [DroppedEnrollment(id=str(row_id), status=status) for row_id, status in rows]
+    change.after = payload.model_copy(update={"dropped": dropped}).model_dump(mode="json")
+    change.save(update_fields=["after"])
+    return {"enrollments_dropped": len(rows)}
 
 
 def _term_rows(

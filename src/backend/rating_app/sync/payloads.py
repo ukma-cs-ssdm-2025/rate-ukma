@@ -190,6 +190,26 @@ class RemovedOfferingPayload(Payload):
     removed_at: datetime.datetime | None
 
 
+class DroppedEnrollment(SyncPayload):
+    id: str
+    status: str
+
+
+class CancelledOfferingPayload(Payload):
+    """САЗ marks the offering «Курс не відбувся»: no student attends it.
+
+    `attended` is the count the apply leaves (0); `before` holds the count the
+    run saw. `dropped` is filled by the apply with each enrollment it set to
+    DROPPED and its old status, so a revert can write exactly those back.
+    """
+
+    saz_code: str
+    title: str
+    status: str
+    attended: int
+    dropped: list[DroppedEnrollment] = Field(default_factory=list)
+
+
 class RemovedCoursePayload(Payload):
     ukma_data_id: str
     title: str
@@ -248,6 +268,7 @@ PAYLOADS: dict[str, type[BaseModel]] = {
     "merge_courses": MergeCoursesPayload,
     "removed_course": RemovedCoursePayload,
     "removed_offering": RemovedOfferingPayload,
+    "cancelled_offering": CancelledOfferingPayload,
 }
 
 BEFORE_PAYLOADS: dict[str, type[BaseModel]] = {

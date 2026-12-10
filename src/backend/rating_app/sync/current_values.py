@@ -65,6 +65,8 @@ def current_values(kind: str, ru: RateUkmaSnapshot, target_id: str | None) -> di
         return {"ukma_data_id": _row(ru.courses, target_id, kind).ukma_data_id}
     if kind in _TEACHER_LINK_KINDS:
         return _link_values(_row(ru.offerings, target_id, kind))
+    if kind == "cancelled_offering":
+        return {"attended": _row(ru.offerings, target_id, kind).attended}
     raise ValueError(f"unknown sync kind: {kind}")
 
 

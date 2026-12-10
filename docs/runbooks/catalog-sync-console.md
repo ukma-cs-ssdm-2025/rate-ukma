@@ -32,7 +32,7 @@ You already have a shell where `python manage.py` runs for the backend (or `node
 - `--by <username>` is required for `apply`, `reject`, `answer` and `policy <kind> <mode>`, dry run included.
 - Use the same selection flags for the dry run and for `--yes`. If the nightly read ran in between, run the dry run again.
 - Change ids (`#48121`) are printed by `show` and the dry run, and shown on /data. `status` prints only counts.
-- Mapping questions, and changes that move ratings between courses, are «лише вручну»: no policy can make them `auto`.
+- Mapping questions, changes that move ratings between courses, and `cancelled_offering` (it drops students' enrollments) are «лише вручну»: no policy can make them `auto`.
 - `revert` is a write command like the rest: dry run first, show the owner, then `--yes`.
 - Output is Ukrainian. `status`, `show`, `log` and `policy` take `--json` for machine reading.
 
@@ -60,7 +60,7 @@ python manage.py catalog_sync show --group change --rated --limit 50
 python manage.py catalog_sync show --q "Тестова дисципліна А"
 ```
 
-Groups: `new`, `link`, `change`, `mapping`, `removed`, `other`; `status` lists only those that have waiting changes. Each line gives the id, the record, its ratings, and every changed field as old → new. Narrow with `--kind`, `--rated`/`--unrated`, `--q` or `--ids 48121,48122`.
+Groups: `new`, `link`, `change`, `mapping`, `removed`, `other` (`removed` also holds `cancelled_offering`: a course САЗ marks «Курс не відбувся» that students still attend); `status` lists only those that have waiting changes. Each line gives the id, the record, its ratings, and every changed field as old → new. Narrow with `--kind`, `--rated`/`--unrated`, `--q` or `--ids 48121,48122`.
 
 ### 4. Dry run
 
@@ -80,6 +80,8 @@ Example output (invented data):
 ```
 
 Every `apply` and `reject` needs a selection: `--group`, `--ids`, or `--kind` with `--group`. `--ids` takes no `--kind`, `--q` or `--rated`; with `--group`, every id must be in that group, or the command refuses. To apply everything that waits, go group by group in this order: `link`, `new`, `change`, `removed`, `other`, with steps 4–6 for each. A change whose required row does not exist yet is counted under «чекають» and stays proposed; it applies with a later group or the next night. Group `mapping` is answered, not applied wholesale: see [Mapping Questions](#mapping-questions).
+
+`--group removed` acknowledges what left САЗ and also applies every waiting `cancelled_offering`, which drops students' enrollments. Split it with `--group removed --kind removed_course`, `--kind removed_offering` and `--kind cancelled_offering`, and show the owner the cancelled courses on their own.
 
 Read the counts per kind, every listed change, and the «Не увійде:» lines (after `--yes`: «Не увійшло:»). They name the changes the selection leaves out and why: waiting on another change, out of date («неактуальна»), already applied or rejected, a question with no answer yet, or skipped this time because the row on the site changed or the selection was narrowed. Use `--limit 0` to list every change, `--exclude 48122,48123` to leave some out.
 
@@ -144,7 +146,7 @@ A revert is all-or-nothing: while one blocker stays, nothing is written. What bl
 - the kind is currently `auto`, so the next nightly read would apply it again; set the kind to `needs_approval` first;
 - a move merged study plans away; restore those plans by hand instead.
 
-Which kinds can be reverted: `link_*`, `relink_course`, `change_*` and `move_offering`. `new_*` cannot («Лише вручну: нові записи вже можуть мати оцінки»), and neither can `merge_courses` or `place_offering` («Лише вручну, з резервної копії бази»). `removed_*` wrote nothing, so there is nothing to undo. Only applied decisions can be reverted; a rejected change simply comes back after the next read.
+Which kinds can be reverted: `link_*`, `relink_course`, `change_*`, `move_offering` and `cancelled_offering`. `new_*` cannot («Лише вручну: нові записи вже можуть мати оцінки»), and neither can `merge_courses` or `place_offering` («Лише вручну, з резервної копії бази»). `removed_*` wrote nothing, so there is nothing to undo. Only applied decisions can be reverted; a rejected change simply comes back after the next read.
 
 When the dry run has no blockers, it says how many changes it would return and their fields get their previous values. After `--yes` it prints a new decision number; the changes become «відкочено», keep their original decision number for counting, and come back to «Огляд» after the next read if САЗ still differs. Check:
 

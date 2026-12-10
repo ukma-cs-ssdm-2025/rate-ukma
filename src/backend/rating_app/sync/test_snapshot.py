@@ -134,7 +134,7 @@ def test_load_rate_ukma_snapshot_loads_teacher_links_and_names(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_load_rate_ukma_snapshot_uses_eight_queries(
+def test_load_rate_ukma_snapshot_uses_nine_queries(
     django_assert_num_queries,
     course_offering_factory,
     course_instructor_factory,
@@ -142,5 +142,5 @@ def test_load_rate_ukma_snapshot_uses_eight_queries(
     offering = course_offering_factory()
     course_instructor_factory(course_offering=offering)
 
-    with django_assert_num_queries(8):
+    with django_assert_num_queries(9):
         load_rate_ukma_snapshot(offering_ids=[offering.id])
