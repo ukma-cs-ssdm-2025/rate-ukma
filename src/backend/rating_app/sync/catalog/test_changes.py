@@ -27,6 +27,7 @@ PROPOSED_KINDS = {
     "change_offering",
     "removed_course",
     "removed_offering",
+    "cancelled_offering",
 }
 
 
@@ -154,13 +155,15 @@ def _ud_offering(
     group_size_min: int = 5,
     group_size_max: int = 30,
     removed_at: str | None = None,
+    status: str = "held",
+    academic_year: int = 2025,
 ) -> ukma_data.Offering:
     return ukma_data.Offering.model_validate(
         {
             "id": offering_id,
             "courseId": course_id,
             "sazCode": saz_code,
-            "academicYear": 2025,
+            "academicYear": academic_year,
             "title": title,
             "facultyId": "ud-fac",
             "departmentId": department_id,
@@ -169,7 +172,7 @@ def _ud_offering(
             "credits": 3.0,
             "hours": 90,
             "studyYear": study_year,
-            "status": "held",
+            "status": status,
             "isPractical": False,
             "annotation": annotation,
             "maxStudents": max_students,
@@ -286,6 +289,7 @@ def _ru_offering(
     specialities: tuple[tuple[str, str], ...] = (),
     ratings: int = 0,
     planned: int = 0,
+    attended: int = 0,
 ) -> RuOffering:
     return RuOffering(
         id=offering_id,
@@ -305,6 +309,7 @@ def _ru_offering(
         instructor_links=(),
         ratings=ratings,
         planned=planned,
+        attended=attended,
     )
 
 
@@ -759,6 +764,49 @@ def test_offerings_ukma_data_dropped_or_lists_only_as_removed_are_removed_offeri
     ]
 
 
+def test_an_attended_offering_saz_marks_not_held_this_year_or_later_is_cancelled():
+    ud = _ud_snapshot(
+        departments=[_ud_department()],
+        courses=[_ud_course()],
+        offerings=[
+            _ud_offering("ud-cancelled", saz_code="100001", status="not_held"),
+            _ud_offering("ud-next", saz_code="100002", status="not_held", academic_year=2026),
+            _ud_offering("ud-past", saz_code="100003", status="not_held", academic_year=2024),
+            _ud_offering("ud-held", saz_code="100004", status="held"),
+            _ud_offering("ud-unknown", saz_code="100005", status="unknown"),
+            _ud_offering("ud-empty", saz_code="100006", status="not_held"),
+        ],
+    )
+    ru = _ru_snapshot(
+        departments=[_ru_department()],
+        courses=[_ru_course()],
+        offerings=[
+            _ru_offering("ru-cancelled", code="100001", ukma_data_id="ud-cancelled", attended=21),
+            _ru_offering("ru-next", code="100002", year=2027, term="SPRING", attended=3),
+            _ru_offering("ru-past", code="100003", year=2024, attended=30),
+            _ru_offering("ru-held", code="100004", attended=30),
+            _ru_offering("ru-unknown", code="100005", attended=30),
+            _ru_offering("ru-empty", code="100006", attended=0),
+        ],
+    )
+
+    drafts = _by_kind(_propose(ud, ru, academic_year=2025)[0], "cancelled_offering")
+
+    assert [draft.key for draft in drafts] == ["ru-cancelled", "ru-next"]
+    first = drafts[0]
+    assert first.target_id == "ru-cancelled"
+    assert first.ukma_data_id == "ud-cancelled"
+    assert first.before == {"attended": 21}
+    assert first.after == {
+        "saz_code": "100001",
+        "title": "Курс",
+        "status": "not_held",
+        "attended": 0,
+        "semester": {"year": 2025, "term": "FALL"},
+    }
+    PAYLOADS["cancelled_offering"].model_validate({**first.after, "display": first.display})
+
+
 def _complete_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
     ud = _ud_snapshot(
         faculties=[_ud_faculty(name="Новий факультет")],
@@ -782,6 +830,7 @@ def _complete_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
                 saz_code="100003",
                 removed_at="2026-02-02T00:00:00Z",
             ),
+            _ud_offering("ud-5", course_id="ud-c", saz_code="100005", status="not_held"),
         ],
     )
     ru = _ru_snapshot(
@@ -805,6 +854,14 @@ def _complete_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
             ),
             _ru_offering("ru-3", code="100003", course_id="ru-a", ukma_data_id="ud-3"),
             _ru_offering("ru-4", code="100004", course_id="ru-a"),
+            _ru_offering(
+                "ru-5",
+                code="100005",
+                course_id="ru-c",
+                ukma_data_id="ud-5",
+                terms=(_ru_term(),),
+                attended=2,
+            ),
         ],
     )
     return ud, ru

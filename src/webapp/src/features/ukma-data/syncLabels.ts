@@ -67,6 +67,7 @@ const SYNC_KINDS = [
 	"merge_courses",
 	"removed_course",
 	"removed_offering",
+	"cancelled_offering",
 ] as const;
 
 export type SyncKind = (typeof SYNC_KINDS)[number];
@@ -93,6 +94,7 @@ export const KIND_LABELS = {
 	merge_courses: "Об'єднання дисциплін",
 	removed_course: "Дисципліна зникла з САЗ",
 	removed_offering: "Семестр зник з САЗ",
+	cancelled_offering: "Курс не відбувся",
 } satisfies Record<SyncKind, string>;
 
 export const KIND_TAB_LABELS = {
@@ -117,6 +119,7 @@ export const KIND_TAB_LABELS = {
 	merge_courses: "Об'єднання",
 	removed_course: "Дисципліни",
 	removed_offering: "Семестри дисциплін",
+	cancelled_offering: "Курси, що не відбулися",
 } satisfies Record<SyncKind, string>;
 
 export const SKIP_REASONS = [
@@ -202,4 +205,6 @@ export const FIELD_LABELS = new Map<string, string>([
 	["instructor_id", "Викладач"],
 	["links", "Зв'язки"],
 	["removed_at", "Зникли з САЗ"],
+	["attended", "Записані студенти"],
+	["dropped", "Зняті записи"],
 ]);

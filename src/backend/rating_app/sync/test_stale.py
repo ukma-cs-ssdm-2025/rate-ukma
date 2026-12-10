@@ -181,6 +181,12 @@ CASES: dict[str, tuple[str, dict[str, object], Edit, Edit]] = {
     ),
     "removed_course": ("ru-course", {}, lambda ru: ru, _course(title="Інший курс")),
     "removed_offering": ("ru-offering", {}, lambda ru: ru, _offering(max_students=40)),
+    "cancelled_offering": (
+        "ru-offering",
+        {"saz_code": "100001", "title": "Курс", "status": "not_held", "attended": 0},
+        _offering(attended=2),
+        _offering(max_students=40),
+    ),
 }
 WRITELESS = {
     "new_faculty",

@@ -1,9 +1,10 @@
 """Every kind of change a sync run can propose, in apply order.
 
 The never-auto set is derived here, never listed by hand: a kind in the
-`mapping` group, or one that can move ratings between courses, always needs a
-person. The database check constraint on `SyncPolicy` is built from the same
-tuple, so adding such a kind without a migration fails CI.
+`mapping` group, one that can move ratings between courses, or one that drops
+students' enrollments always needs a person. The database check constraint on
+`SyncPolicy` is built from the same tuple, so adding such a kind without a
+migration fails CI.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ class SyncKind:
     group: str
     order: int
     moves_ratings: bool = False
+    drops_enrollments: bool = False
 
 
 KINDS: tuple[SyncKind, ...] = (
@@ -53,6 +55,7 @@ KINDS: tuple[SyncKind, ...] = (
     SyncKind("merge_courses", CATALOG, MAPPING, 63, moves_ratings=True),
     SyncKind("removed_course", CATALOG, REMOVED, 70),
     SyncKind("removed_offering", CATALOG, REMOVED, 71),
+    SyncKind("cancelled_offering", CATALOG, REMOVED, 72, drops_enrollments=True),
 )
 
 KIND_BY_NAME: dict[str, SyncKind] = {kind.name: kind for kind in KINDS}
@@ -82,8 +85,14 @@ KIND_LISTS: dict[str, tuple[str, ...]] = {
     # An acknowledgement writes nothing and saves no cursor.
     "removed_course": (),
     "removed_offering": (),
+    # Writes enrollments only, which no UKMA Data list cursor covers.
+    "cancelled_offering": (),
 }
 
 NEVER_AUTO_KINDS: tuple[str, ...] = tuple(
-    sorted(kind.name for kind in KINDS if kind.group == MAPPING or kind.moves_ratings)
+    sorted(
+        kind.name
+        for kind in KINDS
+        if kind.group == MAPPING or kind.moves_ratings or kind.drops_enrollments
+    )
 )

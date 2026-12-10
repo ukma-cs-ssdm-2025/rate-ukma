@@ -47,6 +47,26 @@ describe("journalItems", () => {
 		}
 	});
 
+	it("adds up the enrollments every part dropped", () => {
+		// Arrange
+		const entries = [
+			{ ...part(2, 3, 0), counts: { applied: 3, enrollments_dropped: 0 } },
+			{
+				...part(1, 5000, 3),
+				counts: { applied: 5000, enrollments_dropped: 40 },
+			},
+		];
+
+		// Act
+		const [item] = journalItems(entries);
+
+		// Assert
+		expect(item?.kind).toBe("batch");
+		if (item?.kind === "batch") {
+			expect(item.head.counts.enrollments_dropped).toBe(40);
+		}
+	});
+
 	it("keeps an apply of its own apart from a stopped one before it", () => {
 		// Arrange
 		const entries = [

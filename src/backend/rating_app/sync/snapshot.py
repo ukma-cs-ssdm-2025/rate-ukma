@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from django.db.models import Count, Prefetch, Q
 
 from rating_app.application_schemas import ukma_data_api as ud
+from rating_app.constants import ATTENDED_ENROLLMENT_STATUSES
 from rating_app.models import (
     Course,
     CourseInstructor,
@@ -21,6 +22,7 @@ from rating_app.models import (
     CourseOfferingSpeciality,
     CourseOfferingTerm,
     Department,
+    Enrollment,
     Faculty,
     Speciality,
 )
@@ -98,6 +100,7 @@ class RuOffering:
     instructor_links: tuple[RuInstructorLink, ...]
     ratings: int
     planned: int
+    attended: int = 0
 
 
 @dataclass(frozen=True)
@@ -166,6 +169,17 @@ def load_rate_ukma_snapshot(
             Q(id__in=offering_filter or set()) | Q(course_id__in=course_filter or set())
         )
     offering_rows = list(offerings)
+    # A separate grouped count: a third join on the annotated query would
+    # multiply its rows.
+    attended_rows = Enrollment.objects.filter(status__in=ATTENDED_ENROLLMENT_STATUSES)
+    if filtered:
+        attended_rows = attended_rows.filter(offering_id__in=[row.id for row in offering_rows])
+    attended = {
+        str(offering_id): count
+        for offering_id, count in attended_rows.values("offering_id")
+        .annotate(count=Count("id"))
+        .values_list("offering_id", "count")
+    }
 
     courses = Course.objects.select_related("department").annotate(
         rating_count=Count("offerings__ratings")
@@ -232,13 +246,15 @@ def load_rate_ukma_snapshot(
             )
             for row in course_rows
         },
-        offerings={str(row.id): _offering(row) for row in offering_rows},
+        offerings={
+            str(row.id): _offering(row, attended.get(str(row.id), 0)) for row in offering_rows
+        },
         instructors=instructors,
         speciality_names=speciality_names,
     )
 
 
-def _offering(row: CourseOffering) -> RuOffering:
+def _offering(row: CourseOffering, attended: int) -> RuOffering:
     terms = tuple(
         sorted(
             (
@@ -297,4 +313,5 @@ def _offering(row: CourseOffering) -> RuOffering:
         instructor_links=instructor_links,
         ratings=row.rating_count,  # pyright: ignore[reportAttributeAccessIssue]  # queryset annotation
         planned=row.planned_count,  # pyright: ignore[reportAttributeAccessIssue]  # queryset annotation
+        attended=attended,
     )

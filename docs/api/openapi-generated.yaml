@@ -8042,6 +8042,8 @@ components:
           type: integer
         plans_deduplicated_by_move:
           type: integer
+        enrollments_dropped:
+          type: integer
     SyncApprovalDetail:
       type: object
       properties:
@@ -8293,6 +8295,7 @@ components:
       - merge_courses
       - removed_course
       - removed_offering
+      - cancelled_offering
       type: string
       description: |-
         * `new_faculty` - new_faculty
@@ -8316,6 +8319,7 @@ components:
         * `merge_courses` - merge_courses
         * `removed_course` - removed_course
         * `removed_offering` - removed_offering
+        * `cancelled_offering` - cancelled_offering
     SyncChangeListResponse:
       type: object
       properties:
@@ -8520,6 +8524,8 @@ components:
         plans_deduplicated:
           type: integer
         plans_deduplicated_by_move:
+          type: integer
+        enrollments_dropped:
           type: integer
         kind:
           $ref: '#/components/schemas/SyncChangeKindEnum'

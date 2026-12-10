@@ -75,6 +75,17 @@ describe("journal words", () => {
 		expect(journalNote(journalApply)).toBe("");
 	});
 
+	it("counts the enrollments a cancelled course dropped", () => {
+		const title = journalTitle({
+			...journalApply,
+			group: "removed",
+			counts: { applied: 1, enrollments_dropped: 21 },
+		});
+		expect(title).toContain("Зникли з САЗ або не відбулися");
+		expect(title).toContain("знято записів студентів: 21");
+		expect(journalTitle(journalApply)).not.toContain("знято записів");
+	});
+
 	it("names a policy change and a mapping answer", () => {
 		expect(journalTitle(journalPolicy)).toBe(
 			"Правило: Зв'язок дисципліни → авто",

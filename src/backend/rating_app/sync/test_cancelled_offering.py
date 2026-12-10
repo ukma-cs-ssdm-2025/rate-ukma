@@ -1,0 +1,226 @@
+from __future__ import annotations
+
+from contextlib import contextmanager
+
+from django.utils import timezone
+
+import pytest
+
+from rating_app.ioc_container.repositories import personal_plan_repository
+from rating_app.models import (
+    Enrollment,
+    SyncApprovalOutcome,
+    SyncChangeState,
+    SyncPolicyMode,
+    SyncRunStatus,
+    SyncSource,
+)
+from rating_app.models.choices import EnrollmentStatus
+from rating_app.sync import apply, decisions, policies
+from rating_app.sync import revert as revert_service
+from rating_app.sync.handlers import ChangeStaleError, handler_for
+from rating_app.sync.kinds import KIND_BY_NAME, NEVER_AUTO_KINDS
+from rating_app.sync.policies import NeverAutoKindError
+from rating_app.sync.snapshot import load_rate_ukma_snapshot
+
+ENROLLED = EnrollmentStatus.ENROLLED
+FORCED = EnrollmentStatus.FORCED
+DROPPED = EnrollmentStatus.DROPPED
+
+
+@contextmanager
+def _lock_free(_key: int):
+    yield True
+
+
+@pytest.fixture
+def admin(user_factory, monkeypatch):
+    monkeypatch.setattr(apply, "advisory_lock", _lock_free)
+    monkeypatch.setattr(revert_service, "advisory_lock", _lock_free)
+    return user_factory(is_superuser=True)
+
+
+@pytest.fixture
+def offering(course_offering_factory, course_offering_term_factory):
+    row = course_offering_factory()
+    course_offering_term_factory(offering=row)
+    return row
+
+
+@pytest.fixture
+def enrollments(offering, enrollment_factory):
+    return [
+        enrollment_factory(offering=offering, status=ENROLLED),
+        enrollment_factory(offering=offering, status=ENROLLED),
+        enrollment_factory(offering=offering, status=FORCED),
+        enrollment_factory(offering=offering, status=DROPPED),
+    ]
+
+
+@pytest.fixture
+def cancelled(sync_run_factory, sync_change_factory, offering):
+    run = sync_run_factory(
+        source=SyncSource.CATALOG, status=SyncRunStatus.SUCCEEDED, finished_at=timezone.now()
+    )
+    registry = KIND_BY_NAME["cancelled_offering"]
+
+    def build(attended: int):
+        return sync_change_factory(
+            run=run,
+            source=registry.source,
+            group=registry.group,
+            kind="cancelled_offering",
+            key=str(offering.pk),
+            target_id=str(offering.pk),
+            ukma_data_id="ud-offering",
+            before={"attended": attended},
+            after={
+                "saz_code": offering.code,
+                "title": "Курс",
+                "status": "not_held",
+                "attended": 0,
+                "semester": {
+                    "year": offering.semester.year,
+                    "term": str(offering.semester.term),
+                },
+            },
+            waiting_on=[],
+        )
+
+    return build
+
+
+def _statuses(rows):
+    return {row.pk: Enrollment.objects.get(pk=row.pk).status for row in rows}
+
+
+def _apply(change, user):
+    return decisions.approve([change.pk], user, dry_run=False, group="removed")
+
+
+def test_cancelled_offering_always_needs_a_person():
+    assert "cancelled_offering" in NEVER_AUTO_KINDS
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_cancelled_offering_cannot_be_set_to_auto(admin):
+    with pytest.raises(NeverAutoKindError):
+        policies.set_mode("cancelled_offering", SyncPolicyMode.AUTO, admin)
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_apply_drops_the_attended_enrollments_and_the_plan_stops_showing_them(
+    admin, offering, enrollments, cancelled
+):
+    student = enrollments[0].student
+    plans = personal_plan_repository()
+    assert [str(taken.offering.id) for taken in plans.get_taken_courses(student.id)] == [
+        str(offering.id)
+    ]
+    change = cancelled(attended=3)
+
+    result = _apply(change, admin)
+
+    assert result.outcome == SyncApprovalOutcome.APPLIED
+    assert result.counts["enrollments_dropped"] == 3
+    assert set(_statuses(enrollments).values()) == {DROPPED}
+    change.refresh_from_db()
+    assert change.state == SyncChangeState.APPLIED
+    assert sorted((row["id"], row["status"]) for row in change.after["dropped"]) == sorted(
+        (str(row.pk), row.status) for row in enrollments[:3]
+    )
+    assert plans.get_taken_courses(student.id) == []
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_revert_gives_each_enrollment_its_old_status_back(admin, enrollments, cancelled):
+    before = _statuses(enrollments)
+    result = _apply(cancelled(attended=3), admin)
+    assert result.approval_id is not None
+
+    dry = decisions.revert(result.approval_id, admin, dry_run=True)
+    assert dry.blockers == []
+    reverted = decisions.revert(result.approval_id, admin, dry_run=False)
+
+    assert reverted.outcome == SyncApprovalOutcome.APPLIED
+    assert reverted.counts["reverted"] == 1
+    assert _statuses(enrollments) == before
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_revert_is_blocked_when_a_student_enrolled_again_after_the_apply(
+    admin, offering, enrollments, enrollment_factory, cancelled
+):
+    result = _apply(cancelled(attended=3), admin)
+    assert result.approval_id is not None
+    enrollment_factory(offering=offering, status=ENROLLED)
+
+    dry = decisions.revert(result.approval_id, admin, dry_run=True)
+
+    assert [blocker.reason for blocker in dry.blockers] == ["changed"]
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_revert_fails_whole_when_a_dropped_enrollment_was_deleted(admin, enrollments, cancelled):
+    change = cancelled(attended=3)
+    result = _apply(change, admin)
+    assert result.approval_id is not None
+    enrollments[0].delete()
+
+    reverted = decisions.revert(result.approval_id, admin, dry_run=False)
+
+    assert reverted.outcome == SyncApprovalOutcome.FAILED
+    assert set(_statuses(enrollments[1:3]).values()) == {DROPPED}
+    change.refresh_from_db()
+    assert change.state == SyncChangeState.APPLIED
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_an_enrollment_added_since_the_run_makes_the_change_stale(
+    admin, offering, enrollments, enrollment_factory, cancelled
+):
+    change = cancelled(attended=3)
+    enrollment_factory(offering=offering, status=ENROLLED)
+
+    _apply(change, admin)
+
+    change.refresh_from_db()
+    assert change.state == SyncChangeState.SUPERSEDED
+    assert ENROLLED in set(_statuses(enrollments).values())
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_the_handler_refuses_a_count_that_changed_under_its_locks(
+    offering, enrollments, enrollment_factory, cancelled
+):
+    change = cancelled(attended=3)
+    enrollment_factory(offering=offering, status=FORCED)
+
+    registered = handler_for("cancelled_offering")
+    assert registered is not None
+    with pytest.raises(ChangeStaleError):
+        registered.apply(change)
+
+    assert DROPPED not in set(_statuses(enrollments[:3]).values())
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_the_snapshot_counts_attended_enrollments_per_offering(
+    offering, enrollments, course_offering_factory
+):
+    empty = course_offering_factory()
+
+    whole = load_rate_ukma_snapshot()
+    narrow = load_rate_ukma_snapshot(offering_ids=[offering.pk])
+
+    assert whole.offerings[str(offering.pk)].attended == 3
+    assert whole.offerings[str(empty.pk)].attended == 0
+    assert narrow.offerings[str(offering.pk)].attended == 3
