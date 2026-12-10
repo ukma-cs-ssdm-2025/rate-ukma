@@ -11,16 +11,16 @@ One file per speaker, so five people edit without merge conflicts:
 
 | File | Part | Who | Budget |
 |---|---|---|---|
-| `parts/01-intro.md` | Title, the problem, what the site does | Андрій Валеня | 0:43 |
+| `parts/01-intro.md` | Title, the problem, what the site does | Андрій Валеня | 0:49 |
 | `parts/02-reach.md` | Who already uses it: 537 courses lit, reach by faculty | Мілана Горалевич | 0:36 |
 | `parts/03-analytics.md` | Product analytics: events, views, Grafana Cloud, first funnel | Мілана Горалевич | 0:35 |
 | `parts/04-mvp.md` | MVP of this semester and what comes next | Анастасія Двойленко | 0:21 |
-| `parts/05-demo.md` | Live demo, ІНП from search to the database | Катерина Братюк або Анастасія Двойленко (not decided), drives and narrates | 4:00 (3:40 of it in the browser) |
-| `parts/06-data.md` | Parser: daily data from САЗ and smart.ukma | Андрій Валеня | 0:25 |
+| `parts/05-demo.md` | Live demo, ІНП from search to the database | Катерина Братюк, drives and narrates | 4:00 (3:40 of it in the browser) |
+| `parts/06-data.md` | Parser: daily data from САЗ and smart.ukma | Андрій Валеня | 0:31 |
 | `parts/06-infra.md` | Parser server and monitoring, diagrams from PR #994 | Анастасія Алексєєнко | 0:57 |
 | `parts/07-ai.md` | AI: how we work, one win, one miss; conclusions and call to action | Анастасія Двойленко | 1:20 |
 
-The order is the team's from the 08.12 rehearsal: each track in one block, analytics right after reach. Total 8:57 of 10:00, team cap 9:15 (rehearsal.md has the clock). Speaker notes are the HTML comments under each slide. Text after `[[d]]` is not spoken: sources
+The order is the team's from the 08.12 rehearsal: each track in one block, analytics right after reach. Total 9:09 of 10:00, team cap 9:15 (rehearsal.md has the clock). Speaker notes are the HTML comments under each slide. Text after `[[d]]` is not spoken: sources
 and answers for questions.
 
 Анастасія Алексєєнко's diagrams stay in `../fall-2026/final-demo/parser-infra-demo/assets/` (PR #994); the parts reference them by path
