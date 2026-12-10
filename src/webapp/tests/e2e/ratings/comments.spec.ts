@@ -1,15 +1,10 @@
-import type {
-	Locator,
-	Page,
-	Response as PlaywrightResponse,
-	Route,
-	TestInfo,
-} from "@playwright/test";
+import type { Page, Route, TestInfo } from "@playwright/test";
 
 import { testIds } from "@/lib/test-ids";
 import { MyRatingsPage } from "./my-ratings.page";
 import { CourseDetailsPage } from "../courses/course-details.page";
 import { test as base, expect } from "../framework/fixtures";
+import { isRatingCreateResponse } from "../framework/rating-api";
 import { createTestRatingData } from "../framework/test-config";
 import { CommentsSection } from "../shared/comments-section.component";
 import { RATE_FLOWS } from "../shared/rating-modal.component";
@@ -23,11 +18,7 @@ interface SeededRatingContext {
 	readonly page: Page;
 	readonly coursePage: CourseDetailsPage;
 	readonly comments: CommentsSection;
-	readonly reviewCard: Locator;
 	readonly ratingComment: string;
-	readonly ratingId: string;
-	readonly courseId: string;
-	readonly apiOrigin: string;
 }
 
 interface CommentListPayload {
@@ -49,7 +40,6 @@ const test = base.extend<{ seeded: SeededRatingContext }>({
 	seeded: async ({ page, ratingModal }, use, testInfo) => {
 		const context = await seedRating(page, ratingModal, testInfo);
 		await use(context);
-		await cleanupSeededRating(context);
 	},
 });
 
@@ -145,7 +135,6 @@ async function seedRating(
 	await myRatingsPage.openFirstCourseToRate(testInfo.workerIndex);
 	await expect(page.getByTestId(testIds.courseDetails.title)).toBeVisible();
 
-	const courseId = getCourseIdFromUrl(page);
 	const ratingComment = uniqueText(testInfo, "rating");
 	const testData = createTestRatingData({ comment: ratingComment });
 
@@ -177,82 +166,8 @@ async function seedRating(
 		page,
 		coursePage,
 		comments: new CommentsSection(page, reviewCard),
-		reviewCard,
 		ratingComment,
-		ratingId: ratingPayload.id,
-		courseId,
-		apiOrigin: new URL(ratingResponse.url()).origin,
 	};
-}
-
-async function cleanupSeededRating({
-	page,
-	coursePage,
-	reviewCard,
-	ratingId,
-	courseId,
-	apiOrigin,
-}: SeededRatingContext): Promise<void> {
-	try {
-		await coursePage.deleteUserRating();
-		await expect(reviewCard).toBeHidden();
-	} catch (uiCleanupError) {
-		try {
-			await deleteRatingViaApi(page, apiOrigin, courseId, ratingId);
-		} catch (apiCleanupError) {
-			throw new AggregateError(
-				[uiCleanupError, apiCleanupError],
-				"Failed to cleanup seeded rating through UI and API",
-				{ cause: apiCleanupError },
-			);
-		}
-	}
-}
-
-async function deleteRatingViaApi(
-	page: Page,
-	apiOrigin: string,
-	courseId: string,
-	ratingId: string,
-): Promise<void> {
-	const response = await page.request.delete(
-		`${apiOrigin}/api/v1/courses/${courseId}/ratings/${ratingId}/`,
-		{ headers: await getUnsafeRequestHeaders(page, apiOrigin) },
-	);
-
-	if (!response.ok() && response.status() !== 404) {
-		throw new Error(`Rating cleanup failed with HTTP ${response.status()}`);
-	}
-}
-
-async function getUnsafeRequestHeaders(
-	page: Page,
-	apiOrigin: string,
-): Promise<Record<string, string>> {
-	let csrfToken = await getCsrfToken(page, apiOrigin);
-
-	if (!csrfToken) {
-		const response = await page.request.get(`${apiOrigin}/api/v1/auth/csrf/`);
-		if (!response.ok()) {
-			throw new Error(
-				`CSRF token request failed with HTTP ${response.status()}`,
-			);
-		}
-		csrfToken = await getCsrfToken(page, apiOrigin);
-	}
-
-	return {
-		"X-Requested-With": "XMLHttpRequest",
-		...(csrfToken ? { "X-CSRFToken": decodeURIComponent(csrfToken) } : {}),
-	};
-}
-
-async function getCsrfToken(
-	page: Page,
-	apiOrigin: string,
-): Promise<string | undefined> {
-	const cookies = await page.context().cookies(apiOrigin);
-	return cookies.find((cookie) => cookie.name === "csrftoken")?.value;
 }
 
 async function mockCommentAsNonOwner(
@@ -292,23 +207,6 @@ async function mockCommentAsNonOwner(
 	};
 
 	await page.route(COMMENTS_LIST_ROUTE, handler);
-}
-
-function isRatingCreateResponse(response: PlaywrightResponse): boolean {
-	if (response.request().method() !== "POST") {
-		return false;
-	}
-
-	const pathname = new URL(response.url()).pathname;
-	return /^\/api\/v1\/courses\/[0-9a-fA-F-]{36}\/ratings\/$/.test(pathname);
-}
-
-function getCourseIdFromUrl(page: Page): string {
-	const match = /\/courses\/([0-9a-fA-F-]{36})$/.exec(page.url());
-	if (!match) {
-		throw new Error(`Could not parse course id from URL: ${page.url()}`);
-	}
-	return match[1];
 }
 
 function uniqueText(testInfo: TestInfo, label: string): string {
