@@ -165,11 +165,7 @@ class PersonalPlanService:
     ) -> list[MandatoryCourse]:
         """
         The programme's mandatory courses the student has not taken.
-        The curriculum changes every year, so each study year uses the list from the
-        year the student reaches it. Future years have no data yet, so they use the
-        latest list available.
-        The list is chosen for the whole study year, not per term: a term that newer
-        lists leave without mandatory courses must not bring back an old list's course.
+        The curriculum changes every year, so each study year uses its own list.
         """
         by_study_year: dict[int, list[MandatoryCourse]] = defaultdict(list)
         for item in self.personal_plan_repository.get_mandatory_courses(
@@ -178,19 +174,32 @@ class PersonalPlanService:
             by_study_year[item.study_year].append(item)
 
         taken_ids = {item.course.course_id for item in taken}
+        not_taken = [
+            item
+            for study_year, items in by_study_year.items()
+            for item in self._study_year_curriculum(timeline, study_year, items)
+            if item.course.course_id not in taken_ids
+        ]
+
         by_course: dict[uuid.UUID, MandatoryCourse] = {}
-        for study_year, items in by_study_year.items():
-            cohort_start = self._academic_year_start(timeline, study_year)
-            starts = {self._offering_year_start(item.offering) for item in items}
-            year_start = max((s for s in starts if s <= cohort_start), default=min(starts))
-            for item in items:
-                course_id = item.course.course_id
-                if (
-                    course_id not in taken_ids
-                    and self._offering_year_start(item.offering) == year_start
-                ):
-                    by_course[course_id] = self._newer_mandatory(by_course.get(course_id), item)
+        for item in not_taken:
+            course_id = item.course.course_id
+            by_course[course_id] = self._newer_mandatory(by_course.get(course_id), item)
         return list(by_course.values())
+
+    def _study_year_curriculum(
+        self, timeline: PlanTimeline, study_year: int, items: list[MandatoryCourse]
+    ) -> list[MandatoryCourse]:
+        """
+        The study year's courses from the list of the year the student reaches it.
+        Future years have no data yet, so they use the latest list available.
+        The list is chosen for the whole study year, not per term.
+        Otherwise a term that newer lists leave empty would bring back an old list's course.
+        """
+        cohort_start = self._academic_year_start(timeline, study_year)
+        starts = {self._offering_year_start(item.offering) for item in items}
+        year_start = max((s for s in starts if s <= cohort_start), default=min(starts))
+        return [item for item in items if self._offering_year_start(item.offering) == year_start]
 
     def _newer_mandatory(
         self, current: MandatoryCourse | None, candidate: MandatoryCourse
