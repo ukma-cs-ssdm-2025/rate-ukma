@@ -195,6 +195,23 @@ def test_get_plan_uses_cohort_curriculum_for_years_already_reached(get_plan, pla
 
 
 @freeze_time(TODAY)
+def test_get_plan_skips_old_curriculum_course_in_a_term_newer_curricula_left_empty(
+    get_plan, plan_repo
+):
+    current = _make_course()
+    dropped = _make_course()
+    plan_repo.get_mandatory_courses.return_value = [
+        _make_mandatory(current, _compulsory_offering(2024)),
+        _make_mandatory(dropped, _make_offering(2019, SemesterTerm.SUMMER)),
+    ]
+
+    plan = get_plan(_make_student(program_start=2023))
+
+    assert [c.course_id for c in _semester(plan, 3, SemesterTerm.FALL).main] == [current.course_id]
+    assert _semester(plan, 3, SemesterTerm.SUMMER).main == []
+
+
+@freeze_time(TODAY)
 def test_get_plan_lists_course_once_when_mandatory_in_two_offerings(get_plan, plan_repo):
     course = _make_course()
     plan_repo.get_mandatory_courses.return_value = [
