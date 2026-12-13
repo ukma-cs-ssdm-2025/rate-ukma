@@ -168,16 +168,18 @@ class PersonalPlanService:
         The curriculum changes every year, so each study year uses the list from the
         year the student reaches it. Future years have no data yet, so they use the
         latest list available.
+        The list is chosen for the whole study year, not per term: a term that newer
+        lists leave without mandatory courses must not bring back an old list's course.
         """
-        by_semester: dict[SemesterKey, list[MandatoryCourse]] = defaultdict(list)
+        by_study_year: dict[int, list[MandatoryCourse]] = defaultdict(list)
         for item in self.personal_plan_repository.get_mandatory_courses(
             student.speciality_id, student.education_level
         ):
-            by_semester[(item.study_year, item.offering.term)].append(item)
+            by_study_year[item.study_year].append(item)
 
         taken_ids = {item.course.course_id for item in taken}
         by_course: dict[uuid.UUID, MandatoryCourse] = {}
-        for (study_year, _), items in by_semester.items():
+        for study_year, items in by_study_year.items():
             cohort_start = self._academic_year_start(timeline, study_year)
             starts = {self._offering_year_start(item.offering) for item in items}
             year_start = max((s for s in starts if s <= cohort_start), default=min(starts))
