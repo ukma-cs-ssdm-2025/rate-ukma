@@ -12,7 +12,8 @@ on:
 permissions:
   contents: read
 
-# One manual run at a time; it signs in with the same account as the deploy's E2E.
+# One manual run at a time. e2e-test.yml also queues it behind a deploy's E2E
+# on the same target, since both sign in with the same account.
 concurrency:
   group: e2e-staging-manual
   cancel-in-progress: false

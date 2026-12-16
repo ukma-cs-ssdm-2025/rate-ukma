@@ -24,6 +24,12 @@ env:
 jobs:
   e2e-test:
     runs-on: ubuntu-24.04
+    # Every run signs in with the same account, and the suite first deletes the
+    # account's leftover e2e ratings. One run per target at a time, so a deploy's
+    # E2E and a manual run never delete each other's ratings mid-test.
+    concurrency:
+      group: e2e-account-${{ inputs.test_url }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
         with:
