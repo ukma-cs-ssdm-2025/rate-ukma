@@ -1,0 +1,159 @@
+# ADR-0027: Rate UKMA Syncs Enrollments from UKMA Data Through Approved Changes
+
+## Status
+
+Proposed
+
+## Date
+
+2026-12-18
+
+## Context
+
+Students' «Мій ІНП» is built from their attended enrollments (`ENROLLED`, `FORCED`) on every read ([ADR-0012](0012-inp-plan-storage.md)). Those enrollments still come only from the legacy scraper: a developer runs `insert_scraped --enrollments-only` by hand, and that import adds and updates rows but never removes one ([ADR-0022](0022-sync-runs-changes-and-policies.md) item 10). UKMA Data already reads every offering's students page each day (`src/parser/src/students/students.ts`), with the removal safety of spec rule 6, but its API has no enrollments endpoint.
+
+**Forces:**
+
+- **The ІНП correction window.** NaUKMA students correct their ІНП from 19 to 30 December. On 2026-12-18 the newest enrollment on live dated from 2026-10-31: none from November or December, so no change a student made since then shows.
+- **Removals never reach Rate UKMA.** Two students' cards of one discipline stay attended when САЗ moves the students. Live, 2026/27:
+  - «Багатозадачне та паралельне програмування»: 56 ІПЗ students sit on both 365092 (ІПЗ) and 367003 (КН). The two cards are on two course rows, because САЗ's title for 367003 has a typo.
+  - Linked-linked duplicates: 78 students have two linked offerings of one course in one academic year. Some are real two-part courses, others are stale (for example «Англійська мова» 363191 and 367197, 24 students, both spring). Only САЗ's lists can tell which.
+  - Unlinked cards САЗ replaced (5 offerings, 135 students) have their own fix: the `replaced` status of `cancelled_offering` (ADR-0022, update 2026-12-19). It does not apply here, because both cards above are linked.
+- **The fix must survive the next sync.** A hand edit on production is overwritten or contradicted by the next import, so every repair goes through a recorded, revertible change.
+- **Identity.** One email can belong to two people, so a person is never matched by email alone ([ADR-0013](0013-student-identity.md)). Rate UKMA's `Student` has no UKMA Data id yet.
+- **Personal data.** An enrollment names a student. The spec's scope table already plans «Read students» off by default, with every read audited (`docs/parser-service/spec.md`, Access and personal data).
+
+## Decision
+
+We will publish enrollments from UKMA Data under their own scope and sync them into Rate UKMA as proposed changes. The changes go through the runs, approvals and reverts of ADR-0022.
+
+### 1. UKMA Data: `GET /v1/enrollments`
+
+1. **Scope.** We will add the scope `students:read`: «Read students» in the spec, off by default. A new migration widens the check on `api_keys.scopes`. The endpoint sits in its own group with `RequiredScopes: ["students:read"]`, and `catalog:read` gives no access to it.
+2. **Paging.** It takes `YearPageQuery` (`after`, `limit`, `year`) and returns `Page(Enrollment, "EnrollmentPage")`: rows above `after` in change-number order, removed rows included, like every list (spec rule 5).
+3. **Removals.** UKMA Data removes an enrollment only when that offering's students page loaded and parsed in the run (rule 6), so a removed row always means САЗ's list no longer has the student. A failed or emptied list keeps its rows (A7), so a partial crawl never removes anything.
+4. **One row.** Each row carries its student's identity fields inline, so the reader needs no second list. A person's fields change rarely, and a change to them bumps the student's enrollments too.
+5. **Audit.** Every request is audited with its key, route and row count, never values (spec, Access and personal data).
+
+OpenAPI sketch (generated from `Api.ts` by `pnpm openapi`; names follow the existing lists):
+
+```yaml
+/v1/enrollments:
+  get:
+    tags: [students]
+    summary: Enrollments of the year's offerings, with each student's identity, in change-number order
+    description: "Students and enrollments, with personal data: `students:read`"
+    security: [{ bearer: [] }]
+    parameters:
+      - { name: after, in: query, required: false, schema: { type: string, description: "The change number saved after the last sync; 0 for all rows, default 0" } }
+      - { name: limit, in: query, required: false, schema: { type: string, description: "Rows per page, 1 to 1000, default 500" } }
+      - { name: year,  in: query, required: false, schema: { type: string, description: "The academic year's first calendar year, as 2031 for 2031-32; 0 for every year, default 0" } }
+    responses:
+      "200": { content: { application/json: { schema: { $ref: "#/components/schemas/EnrollmentPage" } } } }
+      "401": { description: missing, unknown, revoked or expired key }
+      "403": { description: the key lacks students:read }
+components:
+  schemas:
+    EnrollmentPage:
+      type: object
+      required: [items, cursor, hasMore, dataUpdatedAt]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Enrollment" } }
+        cursor: { type: integer }
+        hasMore: { type: boolean }
+        dataUpdatedAt: { type: [string, "null"], format: date-time }
+    Enrollment:
+      type: object
+      required: [id, changeNo, removedAt, offeringId, sazCode, academicYear, programmeRecordId, student, status, isStudentActive, isForced, kind, groupNo]
+      properties:
+        id: { type: string, description: "enr_..." }
+        changeNo: { type: integer }
+        removedAt: { type: [string, "null"], format: date-time, description: "set when САЗ's parsed list no longer has the student" }
+        offeringId: { type: string, description: "off_..., the id Rate UKMA stores as CourseOffering.ukma_data_id" }
+        sazCode: { type: string }
+        academicYear: { type: integer }
+        programmeRecordId: { type: string, description: "spr_..., one programme record (ADR-0013); never the САЗ cdoc" }
+        student:
+          type: object
+          required: [id, email, firstNameKey, fullName, programme]
+          properties:
+            id: { type: string, description: "stu_..." }
+            email: { type: [string, "null"] }
+            firstNameKey: { type: [string, "null"] }
+            fullName: { type: string }
+            programme: { type: [string, "null"], description: "the programme the record names (spec_name), without a level" }
+        status: { type: string, enum: [enrolled, unenrolled] }
+        isStudentActive: { type: boolean }
+        isForced: { type: boolean }
+        kind: { type: string, enum: [compulsory, prof_oriented, elective] }
+        groupNo: { type: [integer, "null"] }
+```
+
+### 2. Rate UKMA: sync source `enrollments`
+
+1. **Run.** A new `SyncSource.ENROLLMENTS` job runs nightly after `build_catalog_proposals`. It reads `/v1/enrollments` once per academic year, from the current year on, and keeps one cursor per year. The first run reads from 0. A run that fails leaves the previous run's changes in place, as in ADR-0022 item 1.
+2. **Scope of the writes.** Only offerings of the current academic year or later that are linked (`ukma_data_id` set) are touched. Past years are history the site rates by. Unlinked offerings stay with `cancelled_offering`/`replaced`.
+3. **Students (ADR-0013).** `Student` gains a nullable unique `ukma_data_id`, added by migration; it is filled only through an approved change. A UKMA Data student maps to the Rate UKMA student with that id. Otherwise it maps to the one unlinked student with the same email (case ignored) and normalised first name (`account_name_matches`). The run proposes `link_student`. When several candidates match, the run asks a mapping question. When there is no candidate, the run proposes `new_student`; that covers students the scraper never imported. Two UKMA Data students are never merged because they share an email.
+4. **Kinds.** The run diffs, per linked offering, UKMA Data's attended set against Rate UKMA's. UKMA Data's `status = enrolled` maps to `ENROLLED`, or to `FORCED` when `isForced`. A removed row or `unenrolled` means not attended. Group `enrollments`:
+   - `new_enrollment`: a student САЗ lists who is not attended here. The apply creates or reactivates the row.
+   - `dropped_enrollment`: a student attended here that САЗ's parsed list no longer has. The apply sets `DROPPED`, as `cancelled_offering` does; no row is deleted.
+   - `change_enrollment`: `ENROLLED` ↔ `FORCED`.
+   - `link_student` and `new_student`, as above. An enrollment change waits on its student's link (`waiting_on`).
+5. **Review.** The console and /data group the changes per offering («365092: +3, −56»). An approval can take one offering whole. Notes show the counts and the САЗ code, never names. Names are rendered from Rate UKMA's own rows when a superuser opens the console.
+6. **Never automatic, at first.** `dropped_enrollment`, `link_student` and `new_student` join the never-auto set (`SyncKind.drops_enrollments`, and the same check for identity kinds), and the check constraint is rebuilt. `new_enrollment` and `change_enrollment` are never-auto too until a month of runs has matched the reviews. Making them `auto` is a policy change with its own decision.
+7. **Stale and revert.** `before` holds the enrollment's status the run saw. The handler re-checks it under row locks and turns the change stale when it differs. A revert writes the old status back. A reverted `new_enrollment` becomes `DROPPED` rather than deleted, because a rating may hang on it.
+8. **The scraper.** Once two consecutive nightly runs apply cleanly on live, `insert_scraped` refuses `--enrollments-only` too, and the scraper is deleted in a later PR (ADR-0022 item 10).
+
+### 3. How it resolves the open cases
+
+- **Case B (367003).** First, UKMA Data merges the typo course into «Багатозадачне та паралельне програмування» (`courses merge`), and Rate UKMA approves the resulting `merge_courses`. 365092 and 367003 then share one course, so the planner no longer adds 367003's course as a second mandatory course for ІПЗ. The enrollment run then reads 367003's list, which holds only КН students, and proposes 56 `dropped_enrollment` changes. After approval each of those students has the discipline once, at 4 credits. Without the merge, the drops alone would bring 367003's course back as a mandatory course for every ІПЗ 4th-year: both cards list ІПЗ as compulsory on two course ids. So the merge goes first.
+- **Linked-linked duplicates.** Whichever card's list lacks the student gets a `dropped_enrollment`. A real two-part course keeps both rows, because САЗ lists the student on both.
+- **Stale enrollments since 2026-10-31.** Every change since the last scrape arrives as `new_enrollment` or `dropped_enrollment` on the next run.
+- **Accounts with no student.** Students the scraper never imported arrive as `new_student` and are linked at their next sign-in.
+
+### 4. Rollout
+
+1. **Parser PR:** scope migration, endpoint, list SQL, wire schema, regenerated `openapi.json` and tests against Postgres. It deploys to UKMA Data live through its own pipeline. Nothing reads the endpoint yet.
+2. **New key.** Scopes are fixed when a key is made, so we issue a new Rate UKMA key with `catalog:read`, `instructors:read`, `review:read` and `students:read`. We store it in the backend's secret and revoke the old key after the deploy.
+3. **Backend PR:** `Student.ukma_data_id` migration, the source, kinds and handlers, the regenerated `ukma_data_api.py`, and tests. The job is registered behind a server-only waffle switch, `enrollments_sync`, off by default (`docs/feature-flags.md`).
+4. **Staging first.** Turn the switch on against the staging key. Compare the first run's counts with a SELECT simulation, as was done for `replaced`. Approve one offering and check its ІНП.
+5. **Live.** Turn the switch on and review the first run per offering. Start with 367003 after the merge.
+
+### 5. Rollback
+
+- **Stop.** Turn the `enrollments_sync` switch off. Proposed changes stay unapplied and can be rejected in bulk.
+- **Undo.** Revert applied changes per batch from the console. Each revert writes back the exact old status recorded in `after`.
+- **Cut access.** Revoke the key or drop `students:read` from it. The endpoint and scope stay in UKMA Data, and nothing else reads them.
+- **Schema.** `Student.ukma_data_id` is nullable and only added, so the backend can roll back one version without a down migration (expand, then contract).
+
+### 6. Privacy
+
+- **Off by default.** `students:read` is not a default scope. Only Rate UKMA's backend key holds it, and the browser never sees a key.
+- **Audited.** UKMA Data audits every read with its route and row count, never values.
+- **No new kind of data.** Rate UKMA stores nothing it does not store today: name, email, speciality, enrollment status. `cdoc`, group numbers and `is_student_active` are not stored.
+- **Ids and counts only.** `SyncChange` payloads, logs and notes carry ids and counts, not names or emails. The console shows names from Rate UKMA's rows to superusers only.
+- **No real data in tests.** Fixtures use invented students (repo rule, parser `*.fixture.ts` rule).
+
+## Consequences
+
+* ✅ Each enrollment fix comes from САЗ's own list, through a recorded, revertible change that the next sync keeps.
+* ✅ Resolves case B after the merge, the stale linked duplicates, and the 2026-10-31 freshness gap.
+* ✅ Lets the scraper go: no more 2-3 hour manual runs.
+* ✅ Students the scraper missed get a profile, so their sign-in stops ending in 403.
+* ⚠️ The first live run may propose thousands of changes. Review is per offering, but it is still a review load until the adds become `auto`.
+* ⚠️ A schema change on `Student` and a new identity path. A wrong `link_student` shows one person another's courses, so it stays never-auto.
+* ⚠️ Correctness now depends on UKMA Data's students pages parsing. A САЗ change to the list format keeps the last good rows (A7), so the ІНП goes stale instead of wrong. The parser alerts (ADR-0024) must cover `lists_kept`.
+* ❌ Not ready for the 19–30 December window: it needs two PRs, a key rotation and a staging run. Until then, case B stays as it is.
+
+## Considered Alternatives
+
+1. **Run the scraper nightly, with removals.**
+   * Rejection Reason: it needs the university account in Rate UKMA, takes 2-3 hours, and duplicates what UKMA Data already reads safely. Its lists have no "page parsed" signal, so a failed page would look like an empty list and drop everyone on it.
+2. **Drop per heuristic in Rate UKMA (prefer the card that lists only the student's speciality).**
+   * Rejection Reason: it guesses where САЗ knows. Both 365092 and 367003 list ІПЗ as compulsory, and a real two-part course would lose a half.
+3. **A one-off script on live for the 56 students.**
+   * Rejection Reason: a hand edit with no record or revert; the owner ruled out manual production fixes; and the next scraper import could restore the rows.
+4. **Hide duplicates in the ІНП without changing data.**
+   * Rejection Reason: the owner wants to see every change first (ADR-0022, update 2026-12-10). The rows would stay wrong for ratings and counts.
+5. **A per-student endpoint (`/v1/students/{id}/enrollments`).**
+   * Rejection Reason: it does not page by change number, so a reader cannot apply removals incrementally (spec rule 5).

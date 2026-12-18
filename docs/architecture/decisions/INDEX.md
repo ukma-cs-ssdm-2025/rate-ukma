@@ -33,3 +33,4 @@ This document serves as the central index and log for all significant **Architec
 * [ADR-0024](0024-parser-alerting.md) - UKMA Data Alerts in Grafana, Managed by Terraform, Sent to Telegram
 * [ADR-0025](0025-analytics-in-grafana-cloud.md) - Read Product Metrics in Grafana Cloud Through Private Data Source Connect
 * [ADR-0026](0026-product-events.md) - Record Product Events in Our Own Postgres Table
+* [ADR-0027](0027-enrollments-sync.md) - Rate UKMA Syncs Enrollments from UKMA Data Through Approved Changes (proposed)
