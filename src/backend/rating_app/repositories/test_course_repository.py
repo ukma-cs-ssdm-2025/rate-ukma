@@ -186,6 +186,63 @@ def offering_with_terms(course_offering_factory, course_offering_term_factory):
 
 @pytest.mark.django_db
 @pytest.mark.integration
+@pytest.mark.parametrize("term", [SemesterTerm.FALL, SemesterTerm.SPRING])
+def test_filter_by_term_matches_every_term_of_a_multi_term_offering(
+    repo, semester_factory, course_factory, offering_with_terms, term
+):
+    # The offering's own semester is its last term (spring); the fall term
+    # lives only in CourseOfferingTerm, and must still match (#735).
+    fall = semester_factory(term=SemesterTerm.FALL, year=2026)
+    spring = semester_factory(term=SemesterTerm.SPRING, year=2027)
+    course = course_factory(title="Fall and spring course")
+    offering_with_terms(course, fall, spring)
+
+    result = repo.filter(
+        CourseFilterCriteriaInternal(semester_year="2026–2027", semester_terms=[term])
+    )
+
+    assert [c.id for c in result] == [str(course.id)]
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_filter_by_both_terms_returns_a_multi_term_course_once(
+    repo, semester_factory, course_factory, offering_with_terms
+):
+    fall = semester_factory(term=SemesterTerm.FALL, year=2026)
+    spring = semester_factory(term=SemesterTerm.SPRING, year=2027)
+    course = course_factory(title="Fall and spring course")
+    offering_with_terms(course, fall, spring)
+
+    result = repo.filter(
+        CourseFilterCriteriaInternal(
+            semester_year="2026–2027",
+            semester_terms=[SemesterTerm.FALL, SemesterTerm.SPRING],
+        )
+    )
+
+    assert [c.id for c in result] == [str(course.id)]
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_filter_by_term_ignores_a_term_from_another_academic_year(
+    repo, semester_factory, course_factory, offering_with_terms
+):
+    # Fall 2025 + spring 2026 belongs to 2025–2026, not to fall of 2026–2027.
+    fall = semester_factory(term=SemesterTerm.FALL, year=2025)
+    spring = semester_factory(term=SemesterTerm.SPRING, year=2026)
+    offering_with_terms(course_factory(), fall, spring)
+
+    result = repo.filter(
+        CourseFilterCriteriaInternal(semester_year="2026–2027", semester_terms=[SemesterTerm.FALL])
+    )
+
+    assert result == []
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
 def test_filter_by_credits_uses_sum_of_terms(
     repo,
     semester_factory,
