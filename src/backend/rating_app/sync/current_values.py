@@ -61,6 +61,8 @@ def current_values(kind: str, ru: RateUkmaSnapshot, target_id: str | None) -> di
         return _course_values(_row(ru.courses, target_id, kind), ru)
     if kind == "change_offering":
         return _offering_values(_row(ru.offerings, target_id, kind))
+    if kind == "change_specialities":
+        return {"specialities_removed": _speciality_values(_row(ru.offerings, target_id, kind))}
     if kind == "move_offering":
         return {"from_course": _row(ru.offerings, target_id, kind).course_id}
     if kind == "relink_course":
@@ -127,11 +129,15 @@ def _offering_values(offering: RuOffering) -> dict[str, object]:
             }
             for term in sorted(offering.terms, key=lambda term: (term.year, term.term))
         ],
-        "specialities_added": [
-            {"name": name, "kind": kind}
-            for name, kind in sorted(offering.specialities, key=lambda item: item[0])
-        ],
+        "specialities_added": _speciality_values(offering),
     }
+
+
+def _speciality_values(offering: RuOffering) -> list[dict[str, str]]:
+    return [
+        {"name": name, "kind": kind}
+        for name, kind in sorted(offering.specialities, key=lambda item: item[0])
+    ]
 
 
 def _link_values(offering: RuOffering) -> dict[str, object]:

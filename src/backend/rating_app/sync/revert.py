@@ -385,6 +385,13 @@ def _changed_field(change: SyncChange, snapshot: RateUkmaSnapshot | None) -> str
             if not _specialities_present(values.get(key), recorded):
                 return key
             continue
+        if key == "specialities_removed":
+            # The rows the apply kept must all still be there.
+            kept = drafts.speciality_pairs(as_dict(change.before).get(key))
+            kept -= drafts.speciality_pairs(recorded)
+            if not kept <= drafts.speciality_pairs(values.get(key)):
+                return key
+            continue
         if key not in values or drafts.differs(change.kind, key, values[key], recorded):
             return key
     return None
@@ -403,12 +410,7 @@ def _written(change: SyncChange) -> dict[str, Any]:
 
 
 def _specialities_present(current: object, recorded: object) -> bool:
-    return _speciality_pairs(recorded) <= _speciality_pairs(current)
-
-
-def _speciality_pairs(value: object) -> set[tuple[str, str]]:
-    rows = [as_dict(row) for row in as_list(value)]
-    return {(str(row["name"]), str(row.get("kind"))) for row in rows if row.get("name") is not None}
+    return drafts.speciality_pairs(recorded) <= drafts.speciality_pairs(current)
 
 
 def _later_touches(original: SyncApproval, changes: list[SyncChange]) -> dict[int, int]:
@@ -505,6 +507,8 @@ def _write_back(changes: list[SyncChange]) -> None:
         elif change.kind == "change_offering":
             _restore_offering(pk, before)
             _restore_specialities(change, pk)
+        elif change.kind == "change_specialities":
+            _restore_removed_specialities(pk, change)
         elif change.kind == "move_offering":
             _restore_move(pk, change)
         elif change.kind == "cancelled_offering":
@@ -569,7 +573,7 @@ def _restore_terms(offering_id: uuid.UUID, terms: list[object]) -> None:
 def _restore_specialities(change: SyncChange, offering_id: uuid.UUID) -> None:
     after = as_dict(change.after)
     before = as_dict(change.before)
-    added = _speciality_pairs(after.get("specialities_added")) - _speciality_pairs(
+    added = drafts.speciality_pairs(after.get("specialities_added")) - drafts.speciality_pairs(
         before.get("specialities_added")
     )
     if not added:
@@ -586,6 +590,23 @@ def _restore_specialities(change: SyncChange, offering_id: uuid.UUID) -> None:
     ]
     if doomed:
         CourseOfferingSpeciality.objects.filter(pk__in=doomed).delete()
+
+
+def _restore_removed_specialities(offering_id: uuid.UUID, change: SyncChange) -> None:
+    removed = drafts.speciality_pairs(as_dict(change.after).get("specialities_removed"))
+    speciality_ids = dict(
+        Speciality.objects.filter(name__in={name for name, _ in removed}).values_list("name", "id")
+    )
+    CourseOfferingSpeciality.objects.bulk_create(
+        [
+            CourseOfferingSpeciality(
+                offering_id=offering_id, speciality_id=speciality_ids[name], type_kind=kind
+            )
+            for name, kind in sorted(removed)
+            if name in speciality_ids
+        ],
+        ignore_conflicts=True,
+    )
 
 
 def _restore_move(pk: uuid.UUID, change: SyncChange) -> None:

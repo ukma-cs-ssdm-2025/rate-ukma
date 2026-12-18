@@ -8290,6 +8290,7 @@ components:
       - new_offering
       - link_offering
       - change_offering
+      - change_specialities
       - teacher_created
       - teacher_link_added
       - teacher_link_removed
@@ -8319,6 +8320,7 @@ components:
         * `new_offering` - new_offering
         * `link_offering` - link_offering
         * `change_offering` - change_offering
+        * `change_specialities` - change_specialities
         * `teacher_created` - teacher_created
         * `teacher_link_added` - teacher_link_added
         * `teacher_link_removed` - teacher_link_removed

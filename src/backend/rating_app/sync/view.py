@@ -155,7 +155,9 @@ def _changed_fields(change: SyncChange) -> list[FieldView]:
         label = VISIBLE_FIELDS.get(name)
         if label is None:
             continue
-        if name == "specialities":
+        if name == "specialities" and "specialities_removed" in after:
+            old, new = _names(after.get("specialities_removed")), ""
+        elif name == "specialities":
             new = _names(after.get("specialities_added") or after.get("specialities"))
             old = ""
         if name == "description":
@@ -217,6 +219,11 @@ def _note(change: SyncChange, after: Mapping[str, Any]) -> str | None:
         return "У САЗ: «Курс не відбувся». Застосування знімає записи студентів з ІНП"
     if change.kind == "dropped_enrollment":
         return "У списку САЗ студента вже немає. Застосування знімає запис з ІНП"
+    if change.kind == "change_specialities":
+        return (
+            "САЗ не вказує цю спеціальність для семестру. Після застосування дисципліна "
+            "більше не обов'язкова в ІНП студентів цієї спеціальності"
+        )
     return NEW_NOTES.get(change.kind)
 
 

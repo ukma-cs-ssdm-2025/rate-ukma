@@ -161,6 +161,12 @@ CASES: dict[str, tuple[str, dict[str, object], Edit, Edit]] = {
         _offering(max_students=40),
         _offering(max_groups=3),
     ),
+    "change_specialities": (
+        "ru-offering",
+        {"saz_code": "1", "specialities_removed": [{"name": "Спеціальність", "kind": "ELECTIVE"}]},
+        _offering(specialities=()),
+        _offering(specialities=(("Спеціальність", "ELECTIVE"), ("Нова", "COMPULSORY"))),
+    ),
     "move_offering": (
         "ru-offering",
         {"from_course": "ru-course", "to_course_id": "ru-other"},

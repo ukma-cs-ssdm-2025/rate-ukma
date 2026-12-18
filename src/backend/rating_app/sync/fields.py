@@ -149,6 +149,8 @@ def value_pairs(after: Mapping[str, Any], before: Mapping[str, Any]) -> list[Fie
             pairs |= _semester_pairs(value, before.get("semester"))
         elif name == "specialities_added":
             pairs.add(("specialities", "", value_text(value)))
+        elif name == "specialities_removed":
+            pairs.add(("specialities", value_text(value), ""))
         else:
             old_value, new_value = value_text(before.get(name)), value_text(value)
             if old_value != new_value:

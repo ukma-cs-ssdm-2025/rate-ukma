@@ -35,6 +35,7 @@ from rating_app.sync.payloads import (
     CancelledOfferingPayload,
     ChangeCoursePayload,
     ChangeOfferingPayload,
+    ChangeSpecialitiesPayload,
     DroppedEnrollment,
     LinkCoursePayload,
     NamePayload,
@@ -500,6 +501,23 @@ def _apply_change_offerings(changes: list[SyncChange]) -> None:
 @register("change_offering", apply_many=_apply_change_offerings)
 def apply_change_offering(change: SyncChange) -> None:
     _apply_change_offerings([change])
+
+
+def _apply_change_specialities(changes: list[SyncChange]) -> None:
+    for change in changes:
+        pk = _uuid(change.target_id)
+        if pk is None:
+            continue
+        payload = ChangeSpecialitiesPayload.model_validate(change.after)
+        for speciality in payload.specialities_removed:
+            CourseOfferingSpeciality.objects.filter(
+                offering_id=pk, speciality__name=speciality.name, type_kind=speciality.kind
+            ).delete()
+
+
+@register("change_specialities", apply_many=_apply_change_specialities)
+def apply_change_specialities(change: SyncChange) -> None:
+    _apply_change_specialities([change])
 
 
 # Removals: acknowledged by the apply's state, never written to the catalog.

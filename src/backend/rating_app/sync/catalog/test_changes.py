@@ -686,6 +686,70 @@ def test_offering_specialities_are_only_added_when_the_name_exists_in_rate_ukma(
     ]
 
 
+def _speciality_scenario(
+    ru_specialities: tuple[tuple[str, str], ...],
+    programmes: list[dict[str, str]],
+) -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
+    """A 367003-like card: САЗ lists one programme, the site holds two."""
+    ud, ru = _offering_scenario(
+        ud_terms=[_ud_offering_term()],
+        ru_terms=(_ru_term(),),
+        ru_specialities=ru_specialities,
+        programmes=programmes,
+    )
+    ud = _ud_snapshot(
+        faculties=list(ud.faculties.values()),
+        departments=list(ud.departments.values()),
+        programmes=[
+            _ud_programme("ud-cs", name="Комп'ютерні науки"),
+            _ud_programme("ud-se", name="Інженерія програмного забезпечення"),
+        ],
+        terms=list(ud.terms.values()),
+        courses=list(ud.courses.values()),
+        offerings=list(ud.offerings.values()),
+    )
+    return ud, ru
+
+
+def test_a_speciality_ukma_data_knows_but_does_not_list_is_proposed_for_removal():
+    ud, ru = _speciality_scenario(
+        ru_specialities=(
+            ("Комп'ютерні науки", "COMPULSORY"),
+            ("Інженерія програмного забезпечення", "COMPULSORY"),
+        ),
+        programmes=[{"programmeId": "ud-cs", "kind": "compulsory"}],
+    )
+
+    draft = _only(_propose(ud, ru)[0], "change_specialities")
+
+    assert draft.target_id == "ru-offering"
+    assert draft.after["specialities_removed"] == [
+        {"name": "Інженерія програмного забезпечення", "kind": "COMPULSORY"}
+    ]
+    assert draft.before["specialities_removed"] == [
+        {"name": "Інженерія програмного забезпечення", "kind": "COMPULSORY"},
+        {"name": "Комп'ютерні науки", "kind": "COMPULSORY"},
+    ]
+
+
+def test_a_speciality_name_ukma_data_has_no_programme_for_stays():
+    ud, ru = _speciality_scenario(
+        ru_specialities=(("Комп'ютерні науки", "COMPULSORY"), ("Стара програма", "ELECTIVE")),
+        programmes=[{"programmeId": "ud-cs", "kind": "compulsory"}],
+    )
+
+    assert _by_kind(_propose(ud, ru)[0], "change_specialities") == []
+
+
+def test_a_card_with_no_programmes_in_ukma_data_keeps_its_specialities():
+    ud, ru = _speciality_scenario(
+        ru_specialities=(("Інженерія програмного забезпечення", "COMPULSORY"),),
+        programmes=[],
+    )
+
+    assert _by_kind(_propose(ud, ru)[0], "change_specialities") == []
+
+
 def test_a_course_ukma_data_lacks_is_a_removed_course():
     ud = _ud_snapshot(departments=[_ud_department()])
     ru = _ru_snapshot(

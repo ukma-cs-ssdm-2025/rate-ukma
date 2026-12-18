@@ -291,6 +291,7 @@ def _offering_changes(
 ) -> list[ChangeDraft]:
     ru = index.ru
     drafts = []
+    known_programmes = {row.name for row in ud.programmes.values() if row.removed_at is None}
     for ud_id in sorted(offering_match):
         ru_id = offering_match[ud_id]
         ud_offering = ud.offerings[ud_id]
@@ -300,6 +301,25 @@ def _offering_changes(
             skipped[reason].append(ru_id)
             continue
 
+        course = ru.courses.get(ru_offering.course_id)
+        display: dict[str, object] = (
+            {"course": course_display(index, course)} if course is not None else {}
+        )
+        removed = _specialities_removed(ud, known_programmes, ru_offering, ud_offering)
+        if removed:
+            drafts.append(
+                make_draft(
+                    index,
+                    "change_specialities",
+                    ru_id,
+                    ru_id,
+                    ud_offering.id,
+                    {"saz_code": ru_offering.code, "specialities_removed": removed},
+                    display,
+                    ratings=ru_offering.ratings,
+                )
+            )
+
         terms = _offering_terms(ud, ud_offering)
         if not terms:
             skipped[NO_TERM].append(ru_id)
@@ -307,10 +327,6 @@ def _offering_changes(
         after = _offering_after(ud, ru, ru_offering, ud_offering, terms)
         if not after:
             continue
-        course = ru.courses.get(ru_offering.course_id)
-        display: dict[str, object] = (
-            {"course": course_display(index, course)} if course is not None else {}
-        )
         drafts.append(
             make_draft(
                 index,
@@ -409,6 +425,33 @@ def _specialities_added(
             continue
         added.setdefault(programme.name, link.kind.value.upper())
     return [{"name": name, "kind": kind} for name, kind in sorted(added.items())]
+
+
+def _specialities_removed(
+    ud: UkmaDataSnapshot,
+    known: set[str],
+    ru_offering: RuOffering,
+    ud_offering: ukma_data.Offering,
+) -> list[dict[str, object]]:
+    """Rows naming a programme UKMA Data knows but does not list on this card.
+
+    A name UKMA Data has no programme for (an old or renamed one) proves
+    nothing, nor does a card with no programmes at all: UKMA Data may not have
+    parsed them. Older scrapes wrote such rows and no sync took them back.
+    """
+    listed = {
+        programme.name
+        for link in ud_offering.programmes
+        if (programme := ud.programmes.get(link.programme_id)) is not None
+        and programme.removed_at is None
+    }
+    if not listed:
+        return []
+    return [
+        {"name": name, "kind": kind}
+        for name, kind in sorted(ru_offering.specialities)
+        if name in known and name not in listed
+    ]
 
 
 def _removed_courses(index: CatalogIndex, ud: UkmaDataSnapshot) -> list[ChangeDraft]:

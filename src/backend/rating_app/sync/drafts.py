@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from rating_app.models import CatalogMappingDecision, SyncChange
 from rating_app.sync.current_values import TargetMissingError, current_values
+from rating_app.sync.json_values import as_dict, as_list
 from rating_app.sync.kinds import KIND_BY_NAME
 from rating_app.sync.payloads import BEFORE_PAYLOADS
 from rating_app.sync.snapshot import RateUkmaSnapshot
@@ -161,7 +162,16 @@ def differs(kind: str, key: str, current: object, recorded: object) -> bool:
     """
     if kind == "change_course" and key == "department":
         return _department_id(current) != _department_id(recorded)
+    if key == "specialities_removed":
+        # A speciality added since the read leaves the removal valid; one gone
+        # since means the offering was edited under it.
+        return not speciality_pairs(recorded) <= speciality_pairs(current)
     return current != recorded
+
+
+def speciality_pairs(value: object) -> set[tuple[str, str]]:
+    rows = [as_dict(row) for row in as_list(value)]
+    return {(str(row["name"]), str(row.get("kind"))) for row in rows if row.get("name") is not None}
 
 
 def _department_id(value: object) -> object:
