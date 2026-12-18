@@ -55,7 +55,7 @@ pnpm check:all  # the above plus unit tests
 
 Conventions for every app: `docs/testing/testing-strategy.md`. Two traps:
 
-- Component tests feed data at the HTTP edge (`authorizedFetcher` or a generated query hook), never by `vi.mock` of our own components or feature hooks.
+- Component tests feed data at the HTTP edge (`authorizedFetcher` with `fakeApi`, or a generated query hook) and sign in with `render`'s `auth` option. Lint rejects `vi.mock` of our own modules.
 - An e2e spec that saves data imports `test` from `tests/e2e/framework/fixtures.ts` and calls `ratingCleanup.markCreated()` right after saving; the fixture deletes it after the test, pass or fail.
 
 ## Feature flags

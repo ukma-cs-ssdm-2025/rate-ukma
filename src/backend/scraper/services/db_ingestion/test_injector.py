@@ -396,7 +396,7 @@ def test_injector_handles_exception_and_calls_fail(injector, repo_mocks):
     models = [create_mock_course(title="Broken Course")]
 
     # Act
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="boom"):
         injector.execute(models)
 
     # Assert
@@ -599,13 +599,15 @@ def test_injector_logs_warning_when_type_kind_is_none(injector, repo_mocks):
     repo_mocks.speciality_repo.get_by_name.assert_called_with(name="Spec1")
 
 
+@pytest.mark.django_db
+@pytest.mark.integration
 def test_injector_does_not_invalidate_cache_on_exception(injector, repo_mocks):
     # Arrange
     repo_mocks.faculty_repo.get_or_create.side_effect = RuntimeError("error")
     models = [create_mock_course(title="Invalid Course")]
 
     # Act
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="error"):
         injector.execute(models)
 
     # Assert

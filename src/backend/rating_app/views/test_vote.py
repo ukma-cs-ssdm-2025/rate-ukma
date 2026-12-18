@@ -43,7 +43,7 @@ def enrolled_student_setup(
 
 def make_vote_url(rating_id):
     """Helper to generate vote URL."""
-    return f"/api/v1/ratings/{rating_id}/votes/"
+    return reverse("course-rating-votes", kwargs={"rating_id": rating_id})
 
 
 def make_vote_request(client, rating_id, vote_type):
@@ -97,7 +97,7 @@ def test_create_vote_different_enrollment(
 
     rating = rating_factory(course_offering=course_offering_2)
 
-    url = f"/api/v1/ratings/{rating.id}/votes/"
+    url = reverse("course-rating-votes", kwargs={"rating_id": rating.id})
     payload = {
         "vote_type": RatingVoteStrType.UPVOTE,
     }

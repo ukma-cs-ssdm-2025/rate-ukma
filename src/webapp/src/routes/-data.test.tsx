@@ -1,35 +1,26 @@
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType } from "react";
 
-import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { useAuth } from "@/lib/auth/useAuth";
-import { FeatureFlagsContext } from "@/lib/feature-flags/FeatureFlagsContext";
+import { fakeApi } from "@/test-utils/api";
+import { renderWithProviders, screen } from "@/test-utils/render";
 import { Route } from "./data";
 
-vi.mock("@tanstack/react-router", () => ({
+const { fetcherMock } = vi.hoisted(() => ({ fetcherMock: vi.fn() }));
+
+vi.mock("@/lib/api/apiClient", async () => ({
+	...(await vi.importActual("@/lib/api/apiClient")),
+	authorizedFetcher: fetcherMock,
+}));
+
+vi.mock("@tanstack/react-router", async () => ({
+	...(await vi.importActual("@tanstack/react-router")),
 	createFileRoute: () => (options: object) => options,
 	Outlet: () => <div data-testid="staff-outlet" />,
+	Link: (await import("@/test-utils/router")).MockLink,
 }));
 
-vi.mock("@/components/Layout", () => ({
-	default: ({ children }: { children: ReactNode }) => <>{children}</>,
-}));
-
-vi.mock("@/features/ukma-data/components/DataSectionHeader", async () => ({
-	...(await vi.importActual(
-		"@/features/ukma-data/components/DataSectionHeader",
-	)),
-	DataSectionHeader: () => null,
-}));
-
-vi.mock("@/lib/auth/withAuth", () => ({
-	withAuth: <P extends object>(Component: ComponentType<P>) => Component,
-}));
-
-vi.mock("@/lib/auth/useAuth", () => ({
-	useAuth: vi.fn(),
-}));
+fetcherMock.mockImplementation(fakeApi({}));
 
 const DataSection = (Route as unknown as { component: ComponentType })
 	.component;
@@ -38,16 +29,11 @@ function renderAs(
 	isSuperuser: boolean,
 	{ flagOn = true, flagsReady = true } = {},
 ) {
-	vi.mocked(useAuth).mockReturnValue({ isSuperuser } as ReturnType<
-		typeof useAuth
-	>);
-	render(
-		<FeatureFlagsContext.Provider
-			value={{ flags: { fe_ukma_data: flagOn }, isReady: flagsReady }}
-		>
-			<DataSection />
-		</FeatureFlagsContext.Provider>,
-	);
+	renderWithProviders(<DataSection />, {
+		auth: { isSuperuser },
+		flags: { fe_ukma_data: flagOn },
+		flagsReady,
+	});
 }
 
 describe("/data gate", () => {

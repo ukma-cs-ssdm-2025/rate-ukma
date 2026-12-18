@@ -1,24 +1,21 @@
-import type { ReactNode } from "react";
-
+import { QueryClient } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { UseFeedReturn } from "@/features/feed/hooks/useFeed";
-import { createMockFeedState } from "@/test-utils/factories";
-import { renderWithProviders, screen } from "@/test-utils/render";
 import { testIds } from "@/lib/test-ids";
+import { FakeApiError, fakeApi, never } from "@/test-utils/api";
+import {
+	createMockFeedPromoItem,
+	createMockFeedReviewItem,
+} from "@/test-utils/factories";
+import { renderWithProviders, screen } from "@/test-utils/render";
 import { FeedPage } from "./FeedPage";
 
-const { feedState } = vi.hoisted(() => ({
-	feedState: { current: null as UseFeedReturn | null },
-}));
+const { fetcherMock } = vi.hoisted(() => ({ fetcherMock: vi.fn() }));
 
-vi.mock("@/features/feed/hooks/useFeed", () => ({
-	useFeed: () => feedState.current,
-}));
-
-vi.mock("@/components/Layout", () => ({
-	default: ({ children }: { children: ReactNode }) => <>{children}</>,
+vi.mock("@/lib/api/apiClient", async () => ({
+	...(await vi.importActual("@/lib/api/apiClient")),
+	authorizedFetcher: fetcherMock,
 }));
 
 vi.mock("@tanstack/react-router", async () => ({
@@ -26,50 +23,60 @@ vi.mock("@tanstack/react-router", async () => ({
 	Link: (await import("@/test-utils/router")).MockLink,
 }));
 
-async function setFeed(overrides?: Partial<UseFeedReturn>) {
-	const { createMockFeedPromoItem, createMockFeedReviewItem } =
-		await import("@/test-utils/factories");
-	feedState.current = createMockFeedState({
-		items: [
-			createMockFeedPromoItem({
-				id: "p1",
-				pinned: true,
-				title: "Хакатон факультету інформатики",
-				body: "48 годин, 12–14 вересня.",
-			}),
-			createMockFeedPromoItem({
-				id: "p2",
-				title: "Реєстрація на вибіркові відкрита",
-				body: "До 20 вересня.",
-			}),
-			createMockFeedReviewItem({ id: "r1" }),
-		],
-		...overrides,
+const FEED = {
+	items: [
+		createMockFeedPromoItem({
+			id: "p1",
+			pinned: true,
+			title: "Хакатон факультету інформатики",
+			body: "48 годин, 12–14 вересня.",
+		}),
+		createMockFeedPromoItem({
+			id: "p2",
+			title: "Реєстрація на вибіркові відкрита",
+			body: "До 20 вересня.",
+		}),
+		createMockFeedReviewItem({ id: "r1" }),
+	],
+	next_cursor: null,
+};
+
+function serveFeed(reply: unknown) {
+	fetcherMock.mockImplementation(fakeApi({ "GET /api/v1/feed/": reply }));
+}
+
+function renderFeed() {
+	return renderWithProviders(<FeedPage />, {
+		flags: { fe_feed: true },
+		queryClient: new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		}),
 	});
 }
 
-beforeEach(async () => {
-	await setFeed();
+beforeEach(() => {
+	fetcherMock.mockReset();
+	serveFeed(FEED);
 });
 
 describe("FeedPage", () => {
-	it("renders the heading and feed items when the flag is on", () => {
-		renderWithProviders(<FeedPage />, { flags: { fe_feed: true } });
+	it("renders the heading and feed items when the flag is on", async () => {
+		renderFeed();
 
 		expect(
 			screen.getByRole("heading", { name: /Стрічка оновлень/ }),
 		).toBeInTheDocument();
 		expect(
-			screen.getByText("Хакатон факультету інформатики"),
+			await screen.findByText("Хакатон факультету інформатики"),
 		).toBeInTheDocument();
 		expect(
 			screen.queryByText("Стрічка наразі недоступна."),
 		).not.toBeInTheDocument();
 	});
 
-	it("shows the skeleton while the first page loads", async () => {
-		await setFeed({ items: [], isLoading: true });
-		renderWithProviders(<FeedPage />, { flags: { fe_feed: true } });
+	it("shows the skeleton while the first page loads", () => {
+		serveFeed(never);
+		renderFeed();
 
 		expect(screen.getByTestId(testIds.feed.skeleton)).toBeInTheDocument();
 		expect(screen.queryByTestId(testIds.feed.list)).not.toBeInTheDocument();
@@ -78,23 +85,31 @@ describe("FeedPage", () => {
 		).toBeInTheDocument();
 	});
 
-	it("shows the error state and retries on click", async () => {
-		const refetch = vi.fn();
-		await setFeed({ items: [], isError: true, refetch });
-		renderWithProviders(<FeedPage />, { flags: { fe_feed: true } });
+	it("shows the error state and loads the feed on retry", async () => {
+		serveFeed(() => {
+			throw new FakeApiError(500, "Server error");
+		});
+		renderFeed();
 
-		expect(screen.getByTestId(testIds.feed.errorState)).toBeInTheDocument();
+		expect(
+			await screen.findByTestId(testIds.feed.errorState),
+		).toBeInTheDocument();
 
+		serveFeed(FEED);
 		await userEvent.click(screen.getByTestId(testIds.feed.retryButton));
 
-		expect(refetch).toHaveBeenCalledOnce();
+		expect(
+			await screen.findByText("Хакатон факультету інформатики"),
+		).toBeInTheDocument();
 	});
 
 	it("shows the empty state when the feed has no items", async () => {
-		await setFeed({ items: [] });
-		renderWithProviders(<FeedPage />, { flags: { fe_feed: true } });
+		serveFeed({ items: [], next_cursor: null });
+		renderFeed();
 
-		expect(screen.getByTestId(testIds.feed.emptyState)).toBeInTheDocument();
+		expect(
+			await screen.findByTestId(testIds.feed.emptyState),
+		).toBeInTheDocument();
 		expect(screen.queryByTestId(testIds.feed.list)).not.toBeInTheDocument();
 	});
 });

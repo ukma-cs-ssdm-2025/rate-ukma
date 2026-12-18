@@ -36,7 +36,7 @@ function lintWithoutAllowlist(): Map<string, Set<string>> {
 
 function checkStaleEntries() {
 	const filesByRule = lintWithoutAllowlist();
-	for (const [rule, files] of Object.entries(LINT_ALLOWLIST)) {
+	for (const [rule, files] of Object.entries<string[]>(LINT_ALLOWLIST)) {
 		for (const file of files) {
 			if (!filesByRule.get(rule)?.has(file)) {
 				problems.push(
@@ -112,7 +112,7 @@ if (problems.length > 0) {
 	console.error(problems.join("\n"));
 	process.exit(1);
 }
-const sizes = Object.entries(LINT_ALLOWLIST).map(
+const sizes = Object.entries<string[]>(LINT_ALLOWLIST).map(
 	([rule, files]) => `${rule} ${files.length}`,
 );
 console.log(

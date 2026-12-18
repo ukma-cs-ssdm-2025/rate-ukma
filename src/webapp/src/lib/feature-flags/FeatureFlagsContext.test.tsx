@@ -3,6 +3,9 @@ import type { PropsWithChildren } from "react";
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AuthContext } from "@/lib/auth/AuthContext";
+import type { AuthContextValue } from "@/lib/auth/AuthContext";
+import { signedInStudent } from "@/test-utils/render";
 import { FeatureFlagsProvider } from "./FeatureFlagsContext";
 import {
 	useFeatureFlag,
@@ -15,26 +18,21 @@ const FLAGS_QUERY_KEY = ["/api/v1/flags/"];
 const mockUseFlagsList = vi.fn();
 const FE_EXAMPLE: FeatureFlagName = "fe_feed";
 
-const { authState } = vi.hoisted(() => ({
-	authState: {
-		current: { status: "unauthenticated", user: null } as {
-			status: string;
-			user: { id: number } | null;
-		},
-	},
-}));
+const authState: { current: Pick<AuthContextValue, "status" | "user"> } = {
+	current: { status: "unauthenticated", user: null },
+};
 
 vi.mock("../api/generated", () => ({
 	useFlagsList: (...args: unknown[]) => mockUseFlagsList(...args),
 	getFlagsListQueryKey: () => [...FLAGS_QUERY_KEY],
 }));
 
-vi.mock("@/lib/auth/useAuth", () => ({
-	useAuth: () => authState.current,
-}));
-
 function wrapper({ children }: PropsWithChildren) {
-	return <FeatureFlagsProvider>{children}</FeatureFlagsProvider>;
+	return (
+		<AuthContext.Provider value={{ ...signedInStudent, ...authState.current }}>
+			<FeatureFlagsProvider>{children}</FeatureFlagsProvider>
+		</AuthContext.Provider>
+	);
 }
 
 function lastQueryKey() {
