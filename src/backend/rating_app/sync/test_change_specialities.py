@@ -172,3 +172,19 @@ def test_revert_fails_whole_when_the_removed_speciality_was_renamed(admin, offer
     removal.refresh_from_db()
     assert removal.state == SyncChangeState.APPLIED
     assert _names(offering) == {CS}
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_revert_is_blocked_once_the_removed_speciality_came_back_under_another_kind(
+    admin, offering, removal
+):
+    result = _apply(removal, admin)
+    assert result.approval_id is not None
+    CourseOfferingSpeciality.objects.create(
+        offering=offering, speciality=Speciality.objects.get(name=SE), type_kind="ELECTIVE"
+    )
+
+    dry = decisions.revert(result.approval_id, admin, dry_run=True)
+
+    assert [blocker.reason for blocker in dry.blockers] == ["changed"]

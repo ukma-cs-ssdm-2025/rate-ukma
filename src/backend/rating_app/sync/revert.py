@@ -389,7 +389,12 @@ def _changed_field(change: SyncChange, snapshot: RateUkmaSnapshot | None) -> str
             # The rows the apply kept must all still be there.
             kept = drafts.speciality_pairs(as_dict(change.before).get(key))
             kept -= drafts.speciality_pairs(recorded)
-            if not kept <= drafts.speciality_pairs(values.get(key)):
+            current = drafts.speciality_pairs(values.get(key))
+            if not kept <= current:
+                return key
+            # A removed name back under another kind would block the restore.
+            removed = dict(drafts.speciality_pairs(recorded))
+            if any(name in removed and kind != removed[name] for name, kind in current):
                 return key
             continue
         if key not in values or drafts.differs(change.kind, key, values[key], recorded):

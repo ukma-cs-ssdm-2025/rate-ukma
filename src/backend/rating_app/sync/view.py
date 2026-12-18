@@ -220,10 +220,13 @@ def _note(change: SyncChange, after: Mapping[str, Any]) -> str | None:
     if change.kind == "dropped_enrollment":
         return "У списку САЗ студента вже немає. Застосування знімає запис з ІНП"
     if change.kind == "change_specialities":
-        return (
-            "САЗ не вказує цю спеціальність для семестру. Після застосування дисципліна "
-            "більше не обов'язкова в ІНП студентів цієї спеціальності"
-        )
+        kinds = {as_dict(row).get("kind") for row in as_list(after.get("specialities_removed"))}
+        if "COMPULSORY" in kinds:
+            return (
+                "САЗ не вказує цю спеціальність для семестру. Застосування прибирає "
+                "обов'язковий зв'язок: дисципліна може зникнути з обов'язкових в ІНП"
+            )
+        return "САЗ не вказує цю спеціальність для семестру"
     return NEW_NOTES.get(change.kind)
 
 
