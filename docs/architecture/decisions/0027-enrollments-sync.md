@@ -31,7 +31,7 @@ We will publish enrollments from UKMA Data under their own scope and sync them i
 
 1. **Scope.** We will add the scope `students:read`: «Read students» in the spec, off by default. A new migration widens the check on `api_keys.scopes`. The endpoint sits in its own group with `RequiredScopes: ["students:read"]`, and `catalog:read` gives no access to it.
 2. **Paging.** It takes `YearPageQuery` (`after`, `limit`, `year`) and returns `Page(Enrollment, "EnrollmentPage")`: rows above `after` in change-number order, removed rows included, like every list (spec rule 5).
-3. **Removals.** UKMA Data removes an enrollment only when that offering's students page loaded and parsed in the run (rule 6), so a removed row always means САЗ's list no longer has the student. A failed or emptied list keeps its rows (A7), so a partial crawl never removes anything.
+3. **Removals.** UKMA Data removes an enrollment only when that offering's students page loaded and parsed in the run (rule 6), so a removed row means САЗ's parsed list no longer has the student. A failed list keeps its rows. An empty list keeps its rows while the offering's card still shows the enrollment block; when that block also disappears, the empty list removes the old rows (A7). A partial crawl keeps the rows of lists that failed, but lists it did parse can still remove rows, so drops stay never-automatic and the run refuses a mass drop (section 2).
 4. **One row.** Each row carries its student's identity fields inline, so the reader needs no second list. A person's fields change rarely, and a change to them bumps the student's enrollments too.
 5. **Audit.** Every request is audited with its key, route and row count, never values (spec, Access and personal data).
 
