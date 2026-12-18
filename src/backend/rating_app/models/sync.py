@@ -10,6 +10,7 @@ from rating_app.sync.kinds import NEVER_AUTO_KINDS
 class SyncSource(models.TextChoices):
     TEACHERS = "teachers", "Teachers"
     CATALOG = "catalog", "Catalog"
+    ENROLLMENTS = "enrollments", "Enrollments"
 
 
 class SyncRunStatus(models.TextChoices):

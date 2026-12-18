@@ -74,4 +74,9 @@ def handler_for(kind: str) -> Handler | None:
     return HANDLERS.get(kind)
 
 
-from rating_app.sync.handlers import catalog, mapping, teachers  # noqa: E402,F401  # register kinds
+from rating_app.sync.handlers import (  # noqa: E402,F401  # register kinds
+    catalog,
+    enrollments,
+    mapping,
+    teachers,
+)

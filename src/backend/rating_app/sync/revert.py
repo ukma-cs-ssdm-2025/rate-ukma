@@ -36,6 +36,7 @@ from rating_app.models import (
     Faculty,
     Semester,
     Speciality,
+    Student,
     SyncApproval,
     SyncApprovalAction,
     SyncApprovalOutcome,
@@ -60,7 +61,15 @@ logger = structlog.get_logger(__name__)
 
 REVERTIBLE_KINDS: frozenset[str] = frozenset(
     kind for kind in KIND_BY_NAME if kind.startswith(("link_", "change_"))
-) | frozenset({"relink_course", "move_offering", "cancelled_offering"})
+) | frozenset(
+    {
+        "relink_course",
+        "move_offering",
+        "cancelled_offering",
+        "new_enrollment",
+        "dropped_enrollment",
+    }
+)
 
 _WHOLE_CATALOG_KINDS = frozenset(
     {"link_faculty", "change_faculty", "link_department", "change_department"}
@@ -116,6 +125,9 @@ def refusal_text(reason: str) -> str:
 def kind_policy(kind: str) -> tuple[str, str]:
     """``write``, ``skip`` for a change that wrote nothing, or ``manual``."""
     if kind.startswith("removed_"):
+        return "skip", ""
+    # The student stays: САЗ lists them, and their enrollments revert on their own.
+    if kind == "new_student":
         return "skip", ""
     if kind in REVERTIBLE_KINDS:
         return "write", ""
@@ -385,6 +397,8 @@ def _written(change: SyncChange) -> dict[str, Any]:
     written = {key: after[key] for key in before if key in after}
     if change.kind == "move_offering":
         written["from_course"] = after.get("to_course_id")
+    if change.kind == "new_enrollment":
+        written["status"] = after.get("status")
     return written
 
 
@@ -495,6 +509,13 @@ def _write_back(changes: list[SyncChange]) -> None:
             _restore_move(pk, change)
         elif change.kind == "cancelled_offering":
             _restore_enrollments(pk, change)
+        elif change.kind == "new_enrollment":
+            # Dropped, not deleted: a rating may already hang on the row.
+            Enrollment.objects.filter(pk=pk).update(status=EnrollmentStatus.DROPPED)
+        elif change.kind == "link_student":
+            Student.objects.filter(pk=pk).update(ukma_data_id=before.get("ukma_data_id"))
+        elif change.kind in {"change_enrollment", "dropped_enrollment"}:
+            Enrollment.objects.filter(pk=pk).update(status=before.get("status"))
         else:
             raise ValueError(f"revert_kind_unhandled:{change.kind}")
 

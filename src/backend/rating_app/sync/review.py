@@ -260,6 +260,11 @@ def _kind_labels() -> dict[str, str]:
         "removed_course": "Дисципліни, що зникли з САЗ",
         "removed_offering": "Семестри дисциплін, що зникли з САЗ",
         "cancelled_offering": "Курси, що не відбулися",
+        "link_student": "Студенти",
+        "new_student": "Нові студенти",
+        "new_enrollment": "Записи на курси",
+        "change_enrollment": "Записи на курси",
+        "dropped_enrollment": "Зняті записи на курси",
     }
 
 

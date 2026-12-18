@@ -35,6 +35,9 @@ class Student(Person):
         default="",
         db_index=True,
     )
+    # UKMA Data's student id (`stu_...`), set only by an approved `link_student`
+    # or `new_student` change (ADR-0027).
+    ukma_data_id = models.CharField(max_length=64, null=True, blank=True, unique=True)
     avatar = models.ImageField(
         upload_to="avatars/",
         null=True,

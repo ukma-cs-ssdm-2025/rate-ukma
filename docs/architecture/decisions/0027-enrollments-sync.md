@@ -87,21 +87,22 @@ components:
         isForced: { type: boolean }
         kind: { type: string, enum: [compulsory, prof_oriented, elective] }
         groupNo: { type: [integer, "null"] }
+        studyYear: { type: integer, description: "the student's year of study when САЗ listed them" }
 ```
 
 ### 2. Rate UKMA: sync source `enrollments`
 
-1. **Run.** A new `SyncSource.ENROLLMENTS` job runs nightly after `build_catalog_proposals`. It reads `/v1/enrollments` once per academic year, from the current year on, and keeps one cursor per year. The first run reads from 0. A run that fails leaves the previous run's changes in place, as in ADR-0022 item 1.
+1. **Run.** A new `SyncSource.ENROLLMENTS` job, `build_enrollment_proposals`, runs nightly at 03:30, after `build_catalog_proposals`. It reads `/v1/enrollments` for the current academic year and the next, from change number 0 every time, because a diff needs each whole list; the run records the highest change number it saw. A run whose read overlaps a UKMA Data crawl fails (`data_changed`), and so does one that would drop more than a fifth of the attended enrollments it compares (`mass_drop`). A run that fails leaves the previous run's changes in place, as in ADR-0022 item 1.
 2. **Scope of the writes.** Only offerings of the current academic year or later that are linked (`ukma_data_id` set) are touched. Past years are history the site rates by. Unlinked offerings stay with `cancelled_offering`/`replaced`.
-3. **Students (ADR-0013).** `Student` gains a nullable unique `ukma_data_id`, added by migration; it is filled only through an approved change. A UKMA Data student maps to the Rate UKMA student with that id. Otherwise it maps to the one unlinked student with the same email (case ignored) and normalised first name (`account_name_matches`). The run proposes `link_student`. When several candidates match, the run asks a mapping question. When there is no candidate, the run proposes `new_student`; that covers students the scraper never imported. Two UKMA Data students are never merged because they share an email.
+3. **Students (ADR-0013).** `Student` gains a nullable unique `ukma_data_id`, added by migration; it is filled only through an approved change. A UKMA Data student maps to the Rate UKMA student with that id. Otherwise it maps to the one unlinked student with the same email (case ignored) and normalised first name (`account_name_matches`). The run proposes `link_student`. When several candidates match, or two UKMA Data students match one Rate UKMA student, the run skips that student and counts the skip (`ambiguous_student`, `student_claimed`); none of their enrollments is dropped. When there is no candidate, the run proposes `new_student` (name, email, speciality and start year from САЗ's record); that covers students the scraper never imported. Two UKMA Data students are never merged because they share an email.
 4. **Kinds.** The run diffs, per linked offering, UKMA Data's attended set against Rate UKMA's. UKMA Data's `status = enrolled` maps to `ENROLLED`, or to `FORCED` when `isForced`. A removed row or `unenrolled` means not attended. Group `enrollments`:
-   - `new_enrollment`: a student САЗ lists who is not attended here. The apply creates or reactivates the row.
+   - `new_enrollment`: a student САЗ lists who has no row here. The apply creates the row.
    - `dropped_enrollment`: a student attended here that САЗ's parsed list no longer has. The apply sets `DROPPED`, as `cancelled_offering` does; no row is deleted.
-   - `change_enrollment`: `ENROLLED` ↔ `FORCED`.
-   - `link_student` and `new_student`, as above. An enrollment change waits on its student's link (`waiting_on`).
-5. **Review.** The console and /data group the changes per offering («365092: +3, −56»). An approval can take one offering whole. Notes show the counts and the САЗ code, never names. Names are rendered from Rate UKMA's own rows when a superuser opens the console.
+   - `change_enrollment`: a row whose status differs from САЗ's: `ENROLLED` ↔ `FORCED`, or a `DROPPED` row САЗ lists again.
+   - `link_student` and `new_student`, as above. A `new_enrollment` requires its student's change, and approving it takes that change along.
+5. **Review.** Every enrollment change is titled «<САЗ code> <course title>», so `catalog_sync --source enrollments --q 365092` lists, and approves, one offering's list whole. The run's counts hold each kind, each skip reason and the number of offerings touched. Students are shown by their UKMA Data id; names come from Rate UKMA's own rows when a superuser opens one.
 6. **Never automatic, at first.** `dropped_enrollment`, `link_student` and `new_student` join the never-auto set (`SyncKind.drops_enrollments`, and the same check for identity kinds), and the check constraint is rebuilt. `new_enrollment` and `change_enrollment` are never-auto too until a month of runs has matched the reviews. Making them `auto` is a policy change with its own decision.
-7. **Stale and revert.** `before` holds the enrollment's status the run saw. The handler re-checks it under row locks and turns the change stale when it differs. A revert writes the old status back. A reverted `new_enrollment` becomes `DROPPED` rather than deleted, because a rating may hang on it.
+7. **Stale and revert.** `before` holds the enrollment's status the run saw. The handler re-checks it under row locks and turns the change stale when it differs. A revert writes the old status back. A reverted `new_enrollment` becomes `DROPPED` rather than deleted, because a rating may hang on it. A reverted `link_student` clears the id; a `new_student` stays, since САЗ lists the person.
 8. **The scraper.** Once two consecutive nightly runs apply cleanly on live, `insert_scraped` refuses `--enrollments-only` too, and the scraper is deleted in a later PR (ADR-0022 item 10).
 
 ### 3. How it resolves the open cases
@@ -122,7 +123,7 @@ components:
 ### 5. Rollback
 
 - **Stop.** Turn the `enrollments_sync` switch off. Proposed changes stay unapplied and can be rejected in bulk.
-- **Undo.** Revert applied changes per batch from the console. Each revert writes back the exact old status recorded in `after`.
+- **Undo.** Revert applied changes per batch from the console. Each revert writes back the old status recorded in `before`.
 - **Cut access.** Revoke the key or drop `students:read` from it. The endpoint and scope stay in UKMA Data, and nothing else reads them.
 - **Schema.** `Student.ukma_data_id` is nullable and only added, so the backend can roll back one version without a down migration (expand, then contract).
 
@@ -131,7 +132,7 @@ components:
 - **Off by default.** `students:read` is not a default scope. Only Rate UKMA's backend key holds it, and the browser never sees a key.
 - **Audited.** UKMA Data audits every read with its route and row count, never values.
 - **No new kind of data.** Rate UKMA stores nothing it does not store today: name, email, speciality, enrollment status. `cdoc`, group numbers and `is_student_active` are not stored.
-- **Ids and counts only.** `SyncChange` payloads, logs and notes carry ids and counts, not names or emails. The console shows names from Rate UKMA's rows to superusers only.
+- **Ids and counts only, but for new students.** `SyncChange` payloads, logs and notes carry ids and counts, not names or emails. The one exception is `new_student`, whose payload holds the name and email the apply writes, the same fields the `Student` row will hold, in the same database and visible to superusers only. Logs carry ids, counts and error types, never a payload.
 - **No real data in tests.** Fixtures use invented students (repo rule, parser `*.fixture.ts` rule).
 
 ## Consequences

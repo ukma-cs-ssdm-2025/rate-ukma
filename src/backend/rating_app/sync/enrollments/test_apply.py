@@ -1,0 +1,241 @@
+"""Enrollment changes through the apply and revert engines (ADR-0027)."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from typing import Any
+
+from django.utils import timezone
+
+import pytest
+
+from rating_app.models import (
+    Enrollment,
+    Student,
+    SyncApprovalOutcome,
+    SyncChangeState,
+    SyncChangeStateReason,
+    SyncSource,
+)
+from rating_app.models.choices import EnrollmentStatus
+from rating_app.sync import apply, decisions
+from rating_app.sync import revert as revert_service
+from rating_app.sync.apply import apply_by_policy, approve
+from rating_app.sync.kinds import KIND_BY_NAME, NEVER_AUTO_KINDS
+
+APPLIED = SyncApprovalOutcome.APPLIED
+
+
+@contextmanager
+def _lock_free(_key: int):
+    yield True
+
+
+@pytest.fixture(autouse=True)
+def free_locks(monkeypatch):
+    monkeypatch.setattr(apply, "advisory_lock", _lock_free)
+    monkeypatch.setattr(revert_service, "advisory_lock", _lock_free)
+
+
+@pytest.fixture
+def run(sync_run_factory):
+    return sync_run_factory(
+        source=SyncSource.ENROLLMENTS, status="succeeded", finished_at=timezone.now()
+    )
+
+
+@pytest.fixture
+def make_change(sync_change_factory, run):
+    def make(kind: str, key: str, **kwargs: Any):
+        registry = KIND_BY_NAME[kind]
+        kwargs.setdefault("before", {})
+        kwargs.setdefault("after", {})
+        kwargs.setdefault("requires", [])
+        return sync_change_factory(
+            run=run,
+            source=registry.source,
+            group=registry.group,
+            kind=kind,
+            key=key,
+            ukma_data_id=key,
+            **kwargs,
+        )
+
+    return make
+
+
+def _enrollment_after(offering, student: str, status: str) -> dict[str, Any]:
+    return {
+        "saz_code": offering.code,
+        "student": student,
+        "status": status,
+        "offering_id": str(offering.pk),
+        "display": {"name": f"{offering.code} Тестова дисципліна"},
+    }
+
+
+def test_every_enrollment_kind_needs_a_person():
+    kinds = {name for name, kind in KIND_BY_NAME.items() if kind.source == SyncSource.ENROLLMENTS}
+
+    assert kinds == {
+        "link_student",
+        "new_student",
+        "new_enrollment",
+        "change_enrollment",
+        "dropped_enrollment",
+    }
+    assert kinds <= set(NEVER_AUTO_KINDS)
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_the_nightly_job_applies_no_enrollment_change(
+    make_change, run, student_factory, course_offering_factory
+):
+    offering = course_offering_factory()
+    student_factory(ukma_data_id="u1")
+    change = make_change(
+        "new_enrollment",
+        f"{offering.pk}:u1",
+        after=_enrollment_after(offering, "u1", EnrollmentStatus.ENROLLED),
+    )
+
+    apply_by_policy(run, lock_held=True)
+
+    change.refresh_from_db()
+    assert change.state == SyncChangeState.PROPOSED
+    assert not Enrollment.objects.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_a_new_student_and_their_enrollment_apply_together(
+    make_change, user, speciality_factory, course_offering_factory
+):
+    speciality = speciality_factory(name="Тестова спеціальність")
+    offering = course_offering_factory()
+    student = make_change(
+        "new_student",
+        "u1",
+        after={
+            "ukma_data_id": "u1",
+            "email": "u1@example.test",
+            "last_name": "Тестенко",
+            "first_name": "Тарас",
+            "patronymic": "",
+            "speciality": speciality.name,
+            "education_level": "BACHELOR",
+            "program_start_academic_year_start": 2024,
+        },
+    )
+    enrollment = make_change(
+        "new_enrollment",
+        f"{offering.pk}:u1",
+        after=_enrollment_after(offering, "u1", EnrollmentStatus.FORCED),
+        requires=[{"kind": "new_student", "key": "u1"}],
+    )
+
+    approval = approve([enrollment.pk], user)
+
+    assert approval.outcome == APPLIED
+    created = Student.objects.get(ukma_data_id="u1")
+    assert created.speciality_id == speciality.pk
+    assert Enrollment.objects.get(student=created, offering=offering).status == "FORCED"
+    student.refresh_from_db()
+    assert student.state == SyncChangeState.APPLIED
+
+    result = decisions.revert(approval.pk, user, dry_run=False)
+
+    assert result.outcome == APPLIED
+    assert Student.objects.filter(ukma_data_id="u1").exists()
+    assert Enrollment.objects.get(student=created, offering=offering).status == "DROPPED"
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_link_then_change_and_drop_write_status_and_revert(
+    make_change, user, student_factory, enrollment_factory
+):
+    student = student_factory(email="u1@example.test")
+    kept = enrollment_factory(student=student, status=EnrollmentStatus.ENROLLED)
+    gone = enrollment_factory(student=student, status=EnrollmentStatus.ENROLLED)
+    link = make_change(
+        "link_student",
+        "u1",
+        target_id=str(student.pk),
+        before={"ukma_data_id": None},
+        after={"ukma_data_id": "u1"},
+    )
+    change = make_change(
+        "change_enrollment",
+        str(kept.pk),
+        target_id=str(kept.pk),
+        before={"status": "ENROLLED"},
+        after={"saz_code": "900001", "student": "u1", "status": "FORCED"},
+    )
+    drop = make_change(
+        "dropped_enrollment",
+        str(gone.pk),
+        target_id=str(gone.pk),
+        before={"status": "ENROLLED"},
+        after={"saz_code": "900001", "student": "u1", "status": "DROPPED"},
+    )
+
+    approval = approve([link.pk, change.pk, drop.pk], user)
+
+    assert approval.outcome == APPLIED
+    student.refresh_from_db()
+    kept.refresh_from_db()
+    gone.refresh_from_db()
+    assert student.ukma_data_id == "u1"
+    assert (kept.status, gone.status) == ("FORCED", "DROPPED")
+
+    result = decisions.revert(approval.pk, user, dry_run=False)
+
+    assert result.outcome == APPLIED
+    student.refresh_from_db()
+    kept.refresh_from_db()
+    gone.refresh_from_db()
+    assert student.ukma_data_id is None
+    assert (kept.status, gone.status) == ("ENROLLED", "ENROLLED")
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_a_drop_of_a_row_edited_since_the_run_goes_stale(make_change, user, enrollment_factory):
+    row = enrollment_factory(status=EnrollmentStatus.FORCED)
+    drop = make_change(
+        "dropped_enrollment",
+        str(row.pk),
+        target_id=str(row.pk),
+        before={"status": "ENROLLED"},
+        after={"saz_code": "900001", "student": "u1", "status": "DROPPED"},
+    )
+
+    approve([drop.pk], user)
+
+    drop.refresh_from_db()
+    row.refresh_from_db()
+    assert drop.state == SyncChangeState.SUPERSEDED
+    assert drop.state_reason == SyncChangeStateReason.STALE
+    assert row.status == "FORCED"
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_a_link_to_a_student_linked_since_goes_stale(make_change, user, student_factory):
+    student = student_factory(ukma_data_id="u-other")
+    link = make_change(
+        "link_student",
+        "u1",
+        target_id=str(student.pk),
+        before={"ukma_data_id": None},
+        after={"ukma_data_id": "u1"},
+    )
+
+    approve([link.pk], user)
+
+    link.refresh_from_db()
+    student.refresh_from_db()
+    assert link.state == SyncChangeState.SUPERSEDED
+    assert student.ukma_data_id == "u-other"

@@ -12,6 +12,7 @@ export const LIST_PAGE_SIZE = 50;
 export const SOURCE_LABELS = {
 	catalog: "Каталог",
 	teachers: "Викладачі",
+	enrollments: "Записи на курси",
 } satisfies Record<Source, string>;
 
 export const GROUP_LABELS = {
@@ -68,6 +69,11 @@ const SYNC_KINDS = [
 	"removed_course",
 	"removed_offering",
 	"cancelled_offering",
+	"link_student",
+	"new_student",
+	"new_enrollment",
+	"change_enrollment",
+	"dropped_enrollment",
 ] as const;
 
 export type SyncKind = (typeof SYNC_KINDS)[number];
@@ -95,6 +101,11 @@ export const KIND_LABELS = {
 	removed_course: "Дисципліна зникла з САЗ",
 	removed_offering: "Семестр зник з САЗ",
 	cancelled_offering: "Курс не відбувся",
+	link_student: "Зв'язок студента",
+	new_student: "Новий студент",
+	new_enrollment: "Новий запис на курс",
+	change_enrollment: "Зміна запису на курс",
+	dropped_enrollment: "Студент виписався з курсу",
 } satisfies Record<SyncKind, string>;
 
 export const KIND_TAB_LABELS = {
@@ -120,6 +131,11 @@ export const KIND_TAB_LABELS = {
 	removed_course: "Дисципліни",
 	removed_offering: "Семестри дисциплін",
 	cancelled_offering: "Курси, що не відбулися",
+	link_student: "Студенти",
+	new_student: "Нові студенти",
+	new_enrollment: "Записи на курси",
+	change_enrollment: "Записи на курси",
+	dropped_enrollment: "Зняті записи",
 } satisfies Record<SyncKind, string>;
 
 export const SKIP_REASONS = [
@@ -131,6 +147,11 @@ export const SKIP_REASONS = [
 	"no_department",
 	"unknown_programme",
 	"identity_collision",
+	"ambiguous_student",
+	"student_claimed",
+	"student_without_email",
+	"unknown_speciality",
+	"bad_name",
 ] as const;
 
 export type SkipReason = (typeof SKIP_REASONS)[number];
@@ -144,12 +165,18 @@ export const SKIP_REASON_LABELS = {
 	no_department: "Немає кафедри",
 	unknown_programme: "Невідома програма",
 	identity_collision: "Дві дисципліни з однаковою назвою й кафедрою",
+	ambiguous_student: "Кілька студентів з тією самою поштою й іменем",
+	student_claimed: "На одного студента претендують два записи САЗ",
+	student_without_email: "У САЗ немає пошти чи імені студента",
+	unknown_speciality: "Невідома спеціальність",
+	bad_name: "Неповне ім'я студента",
 } satisfies Record<SkipReason, string>;
 
 export const FAILED_RUN_REASONS = [
 	"short_read",
 	"stalled_read",
 	"forbidden",
+	"mass_drop",
 ] as const;
 
 export type FailedRunReason = (typeof FAILED_RUN_REASONS)[number];
@@ -158,6 +185,7 @@ export const FAILED_RUN_LABELS = {
 	short_read: "UKMA Data віддала неповні дані",
 	stalled_read: "UKMA Data перестала відповідати під час читання",
 	forbidden: "Ключ доступу до UKMA Data не має потрібного права",
+	mass_drop: "Запуск зняв би понад п'яту частину записів на курси",
 } satisfies Record<FailedRunReason, string>;
 
 export const FIELD_LABELS = new Map<string, string>([
@@ -167,6 +195,11 @@ export const FIELD_LABELS = new Map<string, string>([
 	["last_name", "Прізвище"],
 	["first_name", "Ім'я"],
 	["middle_name", "По батькові"],
+	["patronymic", "По батькові"],
+	["speciality", "Спеціальність"],
+	["student", "Студент (дані САЗ)"],
+	["offering_id", "Семестр дисципліни"],
+	["program_start_academic_year_start", "Рік вступу"],
 	["saz_code", "Код САЗ"],
 	["semester", "Семестр"],
 	["exam_type", "Форма контролю"],

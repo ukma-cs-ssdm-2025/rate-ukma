@@ -1,10 +1,10 @@
 """Every kind of change a sync run can propose, in apply order.
 
 The never-auto set is derived here, never listed by hand: a kind in the
-`mapping` group, one that can move ratings between courses, or one that drops
-students' enrollments always needs a person. The database check constraint on
-`SyncPolicy` is built from the same tuple, so adding such a kind without a
-migration fails CI.
+`mapping` group, one that can move ratings between courses, one that drops
+students' enrollments, or one marked `never_auto` always needs a person. The
+database check constraint on `SyncPolicy` is built from the same tuple, so
+adding such a kind without a migration fails CI.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 TEACHERS = "teachers"
 CATALOG = "catalog"
+ENROLLMENTS = "enrollments"
 
 LINK = "link"
 NEW = "new"
@@ -29,6 +30,9 @@ class SyncKind:
     order: int
     moves_ratings: bool = False
     drops_enrollments: bool = False
+    # Needs a person for another reason: a student's identity, or enrollments
+    # until a month of runs has matched the reviews (ADR-0027).
+    never_auto: bool = False
 
 
 KINDS: tuple[SyncKind, ...] = (
@@ -56,6 +60,12 @@ KINDS: tuple[SyncKind, ...] = (
     SyncKind("removed_course", CATALOG, REMOVED, 70),
     SyncKind("removed_offering", CATALOG, REMOVED, 71),
     SyncKind("cancelled_offering", CATALOG, REMOVED, 72, drops_enrollments=True),
+    # Students first, so an enrollment finds the student it names.
+    SyncKind("link_student", ENROLLMENTS, LINK, 80, never_auto=True),
+    SyncKind("new_student", ENROLLMENTS, NEW, 81, never_auto=True),
+    SyncKind("new_enrollment", ENROLLMENTS, NEW, 82, never_auto=True),
+    SyncKind("change_enrollment", ENROLLMENTS, CHANGE, 83, never_auto=True),
+    SyncKind("dropped_enrollment", ENROLLMENTS, REMOVED, 84, drops_enrollments=True),
 )
 
 KIND_BY_NAME: dict[str, SyncKind] = {kind.name: kind for kind in KINDS}
@@ -87,12 +97,18 @@ KIND_LISTS: dict[str, tuple[str, ...]] = {
     "removed_offering": (),
     # Writes enrollments only, which no UKMA Data list cursor covers.
     "cancelled_offering": (),
+    # The enrollments run reads every list from 0 and saves no cursor.
+    "link_student": (),
+    "new_student": (),
+    "new_enrollment": (),
+    "change_enrollment": (),
+    "dropped_enrollment": (),
 }
 
 NEVER_AUTO_KINDS: tuple[str, ...] = tuple(
     sorted(
         kind.name
         for kind in KINDS
-        if kind.group == MAPPING or kind.moves_ratings or kind.drops_enrollments
+        if kind.group == MAPPING or kind.moves_ratings or kind.drops_enrollments or kind.never_auto
     )
 )

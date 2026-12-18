@@ -63,6 +63,11 @@ class UkmaDataService:
             extra={"year": year},
         )
 
+    def list_enrollments(self, params: UkmaDataPageParams, *, year: int) -> ud.EnrollmentPage:
+        """One academic year's enrollments with each student's identity; the route
+        needs `students:read`."""
+        return self._get_page("/v1/enrollments", params, ud.EnrollmentPage, extra={"year": year})
+
     def get_key(self) -> UkmaDataKey:
         return self._get("/v1/key", {}, UkmaDataKey)
 

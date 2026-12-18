@@ -69,6 +69,11 @@ KIND_LABELS: dict[str, str] = {
     "removed_course": "Дисципліна зникла з САЗ",
     "removed_offering": "Семестр зник з САЗ",
     "cancelled_offering": "Курс не відбувся",
+    "link_student": "Студент",
+    "new_student": "Новий студент",
+    "new_enrollment": "Новий запис на курс",
+    "change_enrollment": "Зміна запису на курс",
+    "dropped_enrollment": "Студент виписався з курсу",
 }
 
 DECISION_SUMMARY: dict[str, str] = {
@@ -105,6 +110,11 @@ POLICY_LABELS: dict[str, str] = {
     "removed_course": "Дисципліни, що зникли з САЗ",
     "removed_offering": "Семестри дисциплін, що зникли",
     "cancelled_offering": "Курси, що не відбулися",
+    "link_student": "Зв'язки студентів",
+    "new_student": "Нові студенти",
+    "new_enrollment": "Нові записи на курси",
+    "change_enrollment": "Зміни записів на курси",
+    "dropped_enrollment": "Зняті записи на курси",
 }
 
 FIELD_LABELS = field_pairs.FIELD_LABELS
@@ -126,6 +136,11 @@ SKIP_REASON_TEXT: dict[str, str] = {
     "no_department": "немає кафедри",
     "unknown_programme": "невідома освітня програма",
     "identity_collision": "два записи з однаковою назвою й кафедрою",
+    "ambiguous_student": "кілька студентів з тією самою поштою й іменем",
+    "student_claimed": "на одного студента претендують два записи САЗ",
+    "student_without_email": "у САЗ немає пошти чи імені студента",
+    "unknown_speciality": "невідома спеціальність",
+    "bad_name": "неповне ім'я студента",
 }
 
 MODE_TEXT: dict[str, str] = {

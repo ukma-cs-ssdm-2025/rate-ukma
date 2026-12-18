@@ -135,6 +135,14 @@ it on in an environment with:
 manage.py waffle_switch catalog_sync_proposals on --create
 ```
 
+`enrollments_sync` gates the nightly enrollments run (ADR-0027) the same way:
+off when missing, and the run only proposes. It also needs a UKMA Data key with
+`students:read`; without it the run logs `missing_scope` and records nothing.
+
+```bash
+manage.py waffle_switch enrollments_sync on --create
+```
+
 ## Toggle / target a flag
 
 Runtime, no deploy. Django admin (Waffle ▸ Flags) or CLI. A `Flag` supports:
