@@ -1,5 +1,3 @@
-from unittest.mock import MagicMock, patch
-
 import pytest
 
 from rating_app.repositories.user_repository import UserRepository
@@ -10,49 +8,33 @@ def repo():
     return UserRepository()
 
 
-# Tests for get_by_email method
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_get_by_email_finds_a_user_in_another_letter_case(repo, user_factory):
+    user = user_factory(email="Test.Student@example.test")
+
+    assert repo.get_by_email("test.student@example.test") == user
 
 
-def test_get_by_email_returns_user_when_found(repo):
-    # Arrange
-    mock_user = MagicMock()
-    with patch.object(repo._user_model.objects, "get", return_value=mock_user):
-        # Act
-        result = repo.get_by_email("test@ukma.edu.ua")
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_get_by_email_prefers_the_exact_address_over_case_duplicates(repo, user_factory):
+    exact = user_factory(email="admin@example.test")
+    user_factory(email="Admin@example.test")
 
-    # Assert
-    assert result is mock_user
+    assert repo.get_by_email("admin@example.test") == exact
 
 
-def test_get_by_email_returns_none_when_user_not_found(repo):
-    # Arrange
-    with patch.object(
-        repo._user_model.objects,
-        "get",
-        side_effect=repo._user_model.DoesNotExist,
-    ):
-        # Act
-        result = repo.get_by_email("notfound@ukma.edu.ua")
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_get_by_email_returns_none_for_case_duplicates_without_an_exact_match(repo, user_factory):
+    user_factory(email="Admin@example.test")
+    user_factory(email="ADMIN@example.test")
 
-    # Assert
-    assert result is None
+    assert repo.get_by_email("admin@example.test") is None
 
 
-def test_get_by_email_returns_none_and_logs_warning_when_multiple_users_found(repo):
-    # Arrange
-    with (
-        patch.object(
-            repo._user_model.objects,
-            "get",
-            side_effect=repo._user_model.MultipleObjectsReturned,
-        ),
-        patch("rating_app.repositories.user_repository.logger") as mock_logger,
-    ):
-        # Act
-        result = repo.get_by_email("duplicate@ukma.edu.ua")
-
-    # Assert
-    assert result is None
-    mock_logger.warning.assert_called_once_with(
-        "multiple_users_with_same_email", email="duplicate@ukma.edu.ua"
-    )
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_get_by_email_returns_none_when_no_user_has_the_address(repo):
+    assert repo.get_by_email("nobody@example.test") is None
