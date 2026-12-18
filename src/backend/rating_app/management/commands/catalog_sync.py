@@ -511,7 +511,10 @@ def _selected(run: SyncRun, options: dict[str, Any]) -> tuple[list[int], list[in
     if ids:
         _check_ids_selection(run, ids, options)
         return [change_id for change_id in ids if change_id not in excluded], excluded
-    if not options["group"]:
+    # One offering's enrollment changes span groups, so `--q <САЗ code>` alone
+    # takes its list whole (ADR-0027).
+    whole_offering = options["source"] == SyncSource.ENROLLMENTS and options["q"]
+    if not options["group"] and not whole_offering:
         raise CommandError("Виберіть зміни: --group <група> або --ids 1,2,3.")
     filters = {
         "group": options["group"],

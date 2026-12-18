@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import io
 from contextlib import contextmanager
 from typing import Any
 
+from django.core.management import call_command
 from django.utils import timezone
 
 import pytest
@@ -13,6 +15,7 @@ from rating_app.models import (
     Enrollment,
     Student,
     SyncApprovalOutcome,
+    SyncChange,
     SyncChangeState,
     SyncChangeStateReason,
     SyncSource,
@@ -21,6 +24,12 @@ from rating_app.models.choices import EnrollmentStatus
 from rating_app.sync import apply, decisions
 from rating_app.sync import revert as revert_service
 from rating_app.sync.apply import apply_by_policy, approve
+from rating_app.sync.handlers import ChangeStaleError
+from rating_app.sync.handlers.enrollments import (
+    apply_dropped_enrollment,
+    apply_link_student,
+    apply_new_enrollment,
+)
 from rating_app.sync.kinds import KIND_BY_NAME, NEVER_AUTO_KINDS
 
 APPLIED = SyncApprovalOutcome.APPLIED
@@ -239,3 +248,114 @@ def test_a_link_to_a_student_linked_since_goes_stale(make_change, user, student_
     student.refresh_from_db()
     assert link.state == SyncChangeState.SUPERSEDED
     assert student.ukma_data_id == "u-other"
+
+
+# The handlers re-check under row locks what the apply's pre-pass already
+# checked, for a row that changes between the two.
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_the_drop_handler_refuses_a_row_whose_status_changed(make_change, enrollment_factory):
+    row = enrollment_factory(status=EnrollmentStatus.FORCED)
+    drop = make_change(
+        "dropped_enrollment",
+        str(row.pk),
+        target_id=str(row.pk),
+        before={"status": "ENROLLED"},
+        after={"saz_code": "900001", "student": "u1", "status": "DROPPED"},
+    )
+
+    with pytest.raises(ChangeStaleError):
+        apply_dropped_enrollment(drop)
+
+    row.refresh_from_db()
+    assert row.status == "FORCED"
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_the_link_handler_refuses_an_id_another_student_holds(make_change, student_factory):
+    student_factory(ukma_data_id="u1")
+    target = student_factory()
+    link = make_change(
+        "link_student",
+        "u1",
+        target_id=str(target.pk),
+        before={"ukma_data_id": None},
+        after={"ukma_data_id": "u1"},
+    )
+
+    with pytest.raises(ChangeStaleError):
+        apply_link_student(link)
+
+    target.refresh_from_db()
+    assert target.ukma_data_id is None
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_the_new_enrollment_handler_refuses_a_row_that_exists(
+    make_change, student_factory, enrollment_factory
+):
+    student = student_factory(ukma_data_id="u1")
+    row = enrollment_factory(student=student, status=EnrollmentStatus.DROPPED)
+    change = make_change(
+        "new_enrollment",
+        f"{row.offering_id}:u1",
+        after=_enrollment_after(row.offering, "u1", EnrollmentStatus.ENROLLED),
+    )
+
+    with pytest.raises(ChangeStaleError):
+        apply_new_enrollment(change)
+
+    row.refresh_from_db()
+    assert row.status == "DROPPED"
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_the_console_approves_one_offering_whole(
+    make_change, run, user_factory, course_offering_factory, enrollment_factory
+):
+    admin = user_factory(username="admin-test", is_superuser=True)
+    first = course_offering_factory(code="900001")
+    second = course_offering_factory(code="900002")
+    drops = {}
+    for offering in (first, second):
+        rows = [enrollment_factory(offering=offering) for _ in range(2)]
+        drops[offering.code] = [
+            make_change(
+                "dropped_enrollment",
+                str(row.pk),
+                target_id=str(row.pk),
+                before={"status": "ENROLLED"},
+                after={
+                    **_enrollment_after(offering, "", EnrollmentStatus.DROPPED),
+                    "display": {"name": f"{offering.code} Тестова дисципліна"},
+                },
+            )
+            for row in rows
+        ]
+
+    call_command(
+        "catalog_sync",
+        "apply",
+        "--source",
+        "enrollments",
+        "--q",
+        "900001",
+        "--yes",
+        "--by",
+        admin.username,
+        stdout=io.StringIO(),
+    )
+
+    states = {
+        code: {SyncChange.objects.get(pk=c.pk).state for c in changes}
+        for code, changes in drops.items()
+    }
+    assert states == {"900001": {SyncChangeState.APPLIED}, "900002": {SyncChangeState.PROPOSED}}
+    assert set(Enrollment.objects.filter(offering=first).values_list("status", flat=True)) == {
+        "DROPPED"
+    }

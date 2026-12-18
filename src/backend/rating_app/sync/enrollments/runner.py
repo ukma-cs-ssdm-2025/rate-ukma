@@ -17,7 +17,6 @@ from rating_app.application_schemas.ukma_data_params import (
 from rating_app.models.sync import SyncRun
 from rating_app.repositories.instructor_repository import current_academic_year_start
 from rating_app.sync.enrollments.proposals import (
-    ATTENDED,
     latest_rows,
     propose_enrollment_changes,
 )
@@ -58,10 +57,9 @@ def record_enrollments_run(run: SyncRun, reader: EnrollmentReader) -> SyncRun:
 
     ru = load_enrollment_snapshot(academic_year)
     proposals = propose_enrollment_changes(latest_rows(rows).values(), ru)
-    attended = sum(1 for row in ru.rows.values() if row.status in ATTENDED)
     dropped = sum(1 for draft in proposals.drafts if draft.kind == "dropped_enrollment")
-    if attended and dropped > attended * MAX_DROP_SHARE:
-        raise MassDropError(dropped, attended)
+    if proposals.compared and dropped > proposals.compared * MAX_DROP_SHARE:
+        raise MassDropError(dropped, proposals.compared)
 
     run.cursor_from = {"after": 0}
     run.cursor_to = {"after": max((row.change_no for row in rows), default=0)}

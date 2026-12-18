@@ -7,7 +7,9 @@ from typing import Any
 from rating_app.application_schemas import ukma_data_api as ud
 from rating_app.sync.enrollments.proposals import (
     AMBIGUOUS_STUDENT,
+    MAY_BE_SITE_STUDENT,
     NO_EMAIL,
+    SITE_STUDENT_WITHOUT_EMAIL,
     STUDENT_CLAIMED,
     UNKNOWN_SPECIALITY,
     latest_rows,
@@ -69,9 +71,18 @@ def _row(
     )
 
 
-def _student(sid: str, *, ud_id: str | None = None, email: str | None = None) -> RuStudent:
+def _student(
+    sid: str,
+    *,
+    ud_id: str | None = None,
+    email: str | None = None,
+    first: str = "тарас",
+) -> RuStudent:
     return RuStudent(
-        id=sid, ukma_data_id=ud_id, email=email or f"{sid}@example.test", first_name_key="тарас"
+        id=sid,
+        ukma_data_id=ud_id,
+        email=f"{sid}@example.test" if email is None else email,
+        first_name_key=first,
     )
 
 
@@ -276,3 +287,44 @@ def test_latest_rows_keeps_the_newest_copy_of_each_row():
     new = _row("u1", row_id="a", status="unenrolled", change_no=5)
 
     assert latest_rows([new, old]) == {"a": new}
+
+
+def test_a_shared_email_with_another_first_name_is_not_the_same_student():
+    # ADR-0013: email and first name together, never email alone.
+    ru = _ru(
+        students=(_student("s1", email="u1@example.test", first="олена"),),
+        rows={("ru-off", "s1"): RuEnrollmentRow(id="en1", status="ENROLLED")},
+    )
+
+    result = propose_enrollment_changes([_row("u1")], ru)
+
+    assert "link_student" not in {d.kind for d in result.drafts}
+    assert ("new_student", "u1") in _kinds(result)
+
+
+def test_a_site_student_without_email_is_neither_dropped_nor_created_again():
+    ru = _ru(
+        students=(_student("s1", email=""),),
+        rows={("ru-off", "s1"): RuEnrollmentRow(id="en1", status="ENROLLED")},
+    )
+
+    result = propose_enrollment_changes([_row("u1")], ru)
+
+    assert result.drafts == []
+    assert result.skipped[SITE_STUDENT_WITHOUT_EMAIL] == {"s1"}
+    assert result.skipped[MAY_BE_SITE_STUDENT] == {"u1"}
+
+
+def test_compared_counts_attended_rows_of_the_offerings_read_only():
+    ru = _ru(
+        students=(_student("s1", ud_id="u1"), _student("s2", ud_id="u2")),
+        rows={
+            ("ru-off", "s1"): RuEnrollmentRow(id="en1", status="ENROLLED"),
+            ("ru-off", "s3"): RuEnrollmentRow(id="en3", status="DROPPED"),
+            ("ru-off-2", "s2"): RuEnrollmentRow(id="en2", status="ENROLLED"),
+        },
+    )
+
+    result = propose_enrollment_changes([_row("u1")], ru)
+
+    assert result.compared == 1

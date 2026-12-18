@@ -26,6 +26,10 @@ STUDENT_CLAIMED = "student_claimed"
 NO_EMAIL = "student_without_email"
 UNKNOWN_SPECIALITY = "unknown_speciality"
 BAD_NAME = "bad_name"
+# A site student with no email cannot be matched (ADR-0013), so it is never
+# dropped, and a САЗ student who may be them is not created twice.
+SITE_STUDENT_WITHOUT_EMAIL = "site_student_without_email"
+MAY_BE_SITE_STUDENT = "may_be_site_student"
 
 
 @dataclass
@@ -34,6 +38,9 @@ class EnrollmentProposals:
     skipped: dict[str, set[str]] = field(default_factory=lambda: defaultdict(set))
     # САЗ code -> kind -> count, for the offerings that get changes.
     by_offering: dict[str, Counter[str]] = field(default_factory=lambda: defaultdict(Counter))
+    # Attended site rows in the offerings UKMA Data read: the base of the
+    # mass-drop guard, so a partial read cannot drop most of what it read.
+    compared: int = 0
 
     def counts(self) -> dict[str, object]:
         counts: dict[str, object] = dict(sorted(Counter(d.kind for d in self.drafts).items()))
@@ -73,10 +80,25 @@ def propose_enrollment_changes(
         identities[student] = row.student
         first_seen.setdefault(student, row)
 
-    resolved, pending = _resolve_students(identities, first_seen, ru, result)
     rows_by_offering: dict[str, list[tuple[str, RuEnrollmentRow]]] = defaultdict(list)
     for (offering_id, student_id), ru_row in sorted(ru.rows.items()):
         rows_by_offering[offering_id].append((student_id, ru_row))
+    # First-name keys of the site's students without an email, per САЗ offering.
+    no_email_names: dict[str, set[str]] = defaultdict(set)
+    for ud_offering_id in read_offerings:
+        for student_id, _ in rows_by_offering.get(ru.offerings[ud_offering_id].id, []):
+            student = ru.students.get(student_id)
+            if student is not None and not student.email and student.ukma_data_id is None:
+                no_email_names[ud_offering_id].add(student.first_name_key)
+    possible_site_students = {
+        student
+        for offering_id, wanted in listed.items()
+        for student in wanted
+        if (identities[student].first_name_key or "") in no_email_names.get(offering_id, set())
+    }
+    resolved, pending = _resolve_students(
+        identities, first_seen, ru, result, possible_site_students
+    )
 
     for ud_offering_id in sorted(read_offerings):
         offering = ru.offerings[ud_offering_id]
@@ -122,9 +144,15 @@ def propose_enrollment_changes(
                 )
                 result.by_offering[offering.code]["change_enrollment"] += 1
         for student_id, row in rows_by_offering.get(offering.id, []):
-            if row.status not in ATTENDED or student_id in kept:
+            if row.status not in ATTENDED:
+                continue
+            result.compared += 1
+            if student_id in kept:
                 continue
             student = ru.students.get(student_id)
+            if student is not None and not student.email and student.ukma_data_id is None:
+                result.skipped[SITE_STUDENT_WITHOUT_EMAIL].add(student_id)
+                continue
             # One UKMA Data could not resolve is not dropped for being unresolved.
             if student is not None and (student.email, student.first_name_key) in listed_identities:
                 continue
@@ -156,6 +184,7 @@ def _resolve_students(
     first_seen: dict[str, ud.Enrollment],
     ru: EnrollmentSnapshot,
     result: EnrollmentProposals,
+    possible_site_students: set[str],
 ) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
     """UKMA Data student -> Rate UKMA student id, and the requirement an
     enrollment of a student not linked yet waits on."""
@@ -186,6 +215,9 @@ def _resolve_students(
             resolved[ud_id] = student.id
             pending[ud_id] = {"kind": "link_student", "key": ud_id}
             result.drafts.append(_link_student(student, ud_id))
+            continue
+        if ud_id in possible_site_students:
+            result.skipped[MAY_BE_SITE_STUDENT].add(ud_id)
             continue
         draft = _new_student(identity, first_seen[ud_id], ru, result)
         if draft is not None:

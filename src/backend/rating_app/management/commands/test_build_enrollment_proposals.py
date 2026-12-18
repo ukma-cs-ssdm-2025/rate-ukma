@@ -177,3 +177,26 @@ def test_fails_when_ukma_data_changed_during_the_read(offering):
 
     run = SyncRun.objects.get()
     assert (run.status, run.error) == (SyncRunStatus.FAILED, "data_changed")
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_the_mass_drop_guard_counts_only_the_offerings_read(
+    offering, course_offering_factory, semester_factory, student_factory, enrollment_factory
+):
+    # A second offering UKMA Data did not list holds many rows; they must not
+    # dilute the share dropped from the one it read.
+    unread = course_offering_factory(
+        code="900002",
+        ukma_data_id="ud-off-2",
+        semester=semester_factory(year=YEAR, term=SemesterTerm.FALL),
+    )
+    for index in range(20):
+        enrollment_factory(student=student_factory(ukma_data_id=f"x{index}"), offering=unread)
+    for index in range(3):
+        enrollment_factory(student=student_factory(ukma_data_id=f"u{index}"), offering=offering)
+
+    run_command(FakeUkmaData((_row("u0"),)))
+
+    run = SyncRun.objects.get()
+    assert (run.status, run.error) == (SyncRunStatus.FAILED, "mass_drop")
