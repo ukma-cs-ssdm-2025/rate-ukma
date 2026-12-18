@@ -158,7 +158,16 @@ describe("/data/cases", () => {
 		mock.onGet(STATUS_URL).reply(200, keyStatusWithDecide);
 		const second = { ...studentCase, id: "rc-102", change_no: 8 };
 		const third = { ...studentCase, id: "rc-103", change_no: 9 };
-		mock.onGet(CASES_URL).reply(200, casePage([studentCase, second, third]));
+		mock
+			.onGet(CASES_URL)
+			.reply(() => [
+				200,
+				casePage(
+					mock.history.post.length >= 2
+						? [third]
+						: [studentCase, second, third],
+				),
+			]);
 		mock
 			.onGet(caseUrl("rc-101"))
 			.reply(200, details("rc-101", "Новенко", "Давненко"));
@@ -206,7 +215,12 @@ describe("/data/cases", () => {
 		).toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Закрити справи" }));
 
-		expect(await screen.findByText("Закрито 2 з 2.")).toBeInTheDocument();
+		await waitFor(() =>
+			expect(
+				screen.queryByRole("list", { name: "Інше лише прізвище" }),
+			).toBeNull(),
+		);
+		expect(screen.getByText("Закрито 2 з 2.")).toBeInTheDocument();
 		await waitFor(() =>
 			expect(mock.history.post.map((request) => request.url)).toEqual([
 				"/api/v1/ukma-data/review-cases/rc-101/decide/",
@@ -226,6 +240,28 @@ describe("/data/cases", () => {
 		expect(
 			await screen.findByRole("button", { name: "Це та сама людина" }),
 		).toBeDisabled();
+	});
+
+	it("says which student details failed and retries them", async () => {
+		const user = userEvent.setup();
+		mock.onGet(CASES_URL).reply(200, casePage([studentCase]));
+		mock
+			.onGet(caseUrl("rc-101"))
+			.replyOnce(502, { detail: "down", status: 502 })
+			.onGet(caseUrl("rc-101"))
+			.reply(200, details("rc-101", "Новенко", "Давненко"));
+
+		renderCases();
+
+		expect(
+			await screen.findByText(/Не вдалося завантажити дані 1 справи студента/),
+		).toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: "Спробувати ще" }));
+
+		expect(
+			await screen.findByText("Давненко → Новенко Тестя Тестівна"),
+		).toBeInTheDocument();
+		expect(screen.queryByText(/Не вдалося завантажити дані/)).toBeNull();
 	});
 
 	it("says when nothing waits behind the filter", async () => {

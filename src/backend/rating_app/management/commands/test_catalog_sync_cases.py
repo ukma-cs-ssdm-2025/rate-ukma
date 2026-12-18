@@ -6,6 +6,7 @@ import pytest
 
 from rating_app.application_schemas import ukma_data_api as ud
 from rating_app.models import UkmaDataDecision, UkmaDataDecisionOutcome
+from rating_app.services.ukma_data_service import UkmaDataService
 from rating_app.sync import case_decisions
 from rating_app.views.test_ukma_data_decisions import KEY, READ_ONLY_KEY, FakeUkmaData
 
@@ -243,3 +244,39 @@ def test_cases_says_when_ukma_data_is_not_configured(run_catalog_sync, settings)
 
     with pytest.raises(CommandError, match="UKMA Data не налаштовано"):
         run_catalog_sync("cases")
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_cases_reads_every_page(run_catalog_sync, ukma_data, monkeypatch):
+    listed = {
+        **SURNAME_CHANGE,
+        "subjectId": "pr-1",
+        "candidates": {"studentIds": ["s-1"]},
+        "safeAnswer": None,
+        "runId": "r-1",
+        "decisionId": None,
+    }
+    pages = {
+        0: {"items": [{**listed, "changeNo": 3}], "cursor": 3, "hasMore": True},
+        3: {"items": [{**listed, "id": "rc-2", "changeNo": 4}], "cursor": 4, "hasMore": False},
+    }
+    asked: list[int] = []
+
+    def list_review_cases(self, params):
+        asked.append(params.after or 0)
+        page = pages[params.after or 0]
+        return ud.ReviewCasePage.model_validate(
+            {**page, "dataUpdatedAt": "2030-09-01T08:00:00.000Z", "total": 2}
+        )
+
+    monkeypatch.setattr(UkmaDataService, "list_review_cases", list_review_cases)
+    ukma_data.reply("/v1/review-cases/rc-1", SURNAME_CHANGE, status=200)
+    ukma_data.reply("/v1/review-cases/rc-2", {**SURNAME_CHANGE, "id": "rc-2"}, status=200)
+
+    out = run_catalog_sync("cases")
+
+    assert asked == [0, 3]
+    assert out.count("Відкриті справи студентів: 2.") == 1
+    assert "rc-1  " in out
+    assert "rc-2  " in out

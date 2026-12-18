@@ -23,6 +23,7 @@ import {
 	caseKinds,
 	caseStatuses,
 	caseTitle,
+	detailsFailedText,
 	formatDateTime,
 	groupCases,
 	KIND_SEGMENTS,
@@ -157,20 +158,22 @@ function CaseRow({
 	);
 }
 
-function GroupDecide({
-	group,
-	decideEnabled,
-}: Readonly<{ group: CaseGroup; decideEnabled: boolean }>) {
+interface GroupProps {
+	group: CaseGroup;
+	decideEnabled: boolean;
+	onResult: (result: ActionResult) => void;
+}
+
+function GroupDecide({ group, decideEnabled, onResult }: Readonly<GroupProps>) {
 	const queryClient = useQueryClient();
 	const decide = useUkmaDataReviewCaseDecide();
 	const [confirming, setConfirming] = useState(false);
 	const [running, setRunning] = useState(false);
-	const [result, setResult] = useState<ActionResult | null>(null);
 	const open = group.items.filter((item) => item.reviewCase.status === "open");
 	if (
 		group.verdict === null ||
 		!SAME_PERSON_VERDICTS.has(group.verdict) ||
-		(open.length === 0 && result === null)
+		open.length === 0
 	) {
 		return null;
 	}
@@ -188,7 +191,7 @@ function GroupDecide({
 				break;
 			}
 		}
-		setResult({
+		onResult({
 			ok: failure === null,
 			text: groupResultText(done, open.length, failure),
 		});
@@ -199,19 +202,16 @@ function GroupDecide({
 		open.map((item) => item.summary?.title ?? item.reviewCase.id),
 	);
 	return (
-		<div className="flex flex-col items-start gap-2 sm:items-end">
-			{open.length > 0 ? (
-				<Guarded enabled={decideEnabled}>
-					<Button
-						size="sm"
-						disabled={!decideEnabled || running}
-						onClick={() => setConfirming(true)}
-					>
-						{groupDecideLabel(open.length)}
-					</Button>
-				</Guarded>
-			) : null}
-			<ResultLine className="max-w-80 sm:text-right" result={result} />
+		<div>
+			<Guarded enabled={decideEnabled}>
+				<Button
+					size="sm"
+					disabled={!decideEnabled || running}
+					onClick={() => setConfirming(true)}
+				>
+					{groupDecideLabel(open.length)}
+				</Button>
+			</Guarded>
 			<ConfirmDialog
 				open={confirming}
 				onOpenChange={setConfirming}
@@ -224,10 +224,7 @@ function GroupDecide({
 	);
 }
 
-function GroupCard({
-	group,
-	decideEnabled,
-}: Readonly<{ group: CaseGroup; decideEnabled: boolean }>) {
+function GroupCard({ group, decideEnabled, onResult }: Readonly<GroupProps>) {
 	const headingId = useId();
 	return (
 		<section
@@ -246,7 +243,11 @@ function GroupCard({
 						<p className="text-sm text-muted-foreground">{group.advice}</p>
 					) : null}
 				</div>
-				<GroupDecide group={group} decideEnabled={decideEnabled} />
+				<GroupDecide
+					group={group}
+					decideEnabled={decideEnabled}
+					onResult={onResult}
+				/>
 			</div>
 			<ul aria-label={group.label} className="divide-y">
 				{group.items.map(({ reviewCase, summary }) => (
@@ -276,20 +277,44 @@ export function ReviewCaseTable({
 			getUkmaDataStudentCaseRetrieveQueryOptions(caseId, NO_RETRY),
 		),
 	});
+	const [result, setResult] = useState<ActionResult | null>(null);
 	const summaries = new Map<string, StudentSummary>();
 	for (const query of found) {
 		if (query.data) {
 			summaries.set(query.data.id, studentSummary(query.data));
 		}
 	}
+	const failed = found.filter((query) => query.isError);
 	const groups = groupCases(cases, summaries);
 	return (
 		<div aria-label="Справи UKMA Data" role="region" className="space-y-4">
+			<ResultLine result={result} />
+			{failed.length > 0 ? (
+				<div
+					role="alert"
+					className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 text-sm"
+				>
+					<p>{detailsFailedText(failed.length)}</p>
+					<Button
+						variant="outline"
+						size="sm"
+						disabled={failed.some((query) => query.isFetching)}
+						onClick={() => {
+							for (const query of failed) {
+								void query.refetch();
+							}
+						}}
+					>
+						Спробувати ще
+					</Button>
+				</div>
+			) : null}
 			{groups.map((group) => (
 				<GroupCard
 					key={group.key}
 					group={group}
 					decideEnabled={decideEnabled}
+					onResult={setResult}
 				/>
 			))}
 		</div>

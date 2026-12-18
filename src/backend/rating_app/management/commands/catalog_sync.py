@@ -466,14 +466,23 @@ class Command(BaseCommand):
 
     def _cases(self, options: dict[str, Any]) -> None:
         service = UkmaDataService()
-        page = service.list_review_cases(
-            UkmaDataReviewCaseParams(
-                limit=UKMA_DATA_MAX_PAGE_SIZE, status="open", kind="student_match"
+        after = 0
+        while True:
+            page = service.list_review_cases(
+                UkmaDataReviewCaseParams(
+                    after=after,
+                    limit=UKMA_DATA_MAX_PAGE_SIZE,
+                    status="open",
+                    kind="student_match",
+                )
             )
-        )
-        self._say(f"Відкриті справи студентів: {text.number(page.total)}.")
-        for item in page.items:
-            self._say(*_case_lines(service.get_student_case(item.id)))
+            if after == 0:
+                self._say(f"Відкриті справи студентів: {text.number(page.total)}.")
+            for item in page.items:
+                self._say(*_case_lines(service.get_student_case(item.id)))
+            if not page.has_more:
+                return
+            after = page.cursor
 
     def _case_decide(self, options: dict[str, Any]) -> None:
         user = _decider(options)

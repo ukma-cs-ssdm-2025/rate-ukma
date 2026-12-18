@@ -131,6 +131,15 @@ export function caseDetail(reviewCase: UkmaDataReviewCase): string {
 	}
 }
 
+export const detailsFailedText = (count: number): string =>
+	`Не вдалося завантажити дані ${countWith(count, STUDENT_CASES)}, тож вони показані без імен і поза групами.`;
+
+const STUDENT_CASES = {
+	one: "справи студента",
+	few: "справ студентів",
+	many: "справ студентів",
+} satisfies PluralForms;
+
 export const openCasesLine = (count: number): string =>
 	`${countWith(count, CASES)} ${pluralForm(count, { one: "чекає", few: "чекають", many: "чекають" })} рішення`;
 
