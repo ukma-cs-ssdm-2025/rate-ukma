@@ -8,6 +8,7 @@ and specialities by name.
 
 from __future__ import annotations
 
+from rating_app.models import Enrollment, Student
 from rating_app.sync.snapshot import RateUkmaSnapshot, RuCourse, RuOffering
 
 
@@ -17,6 +18,7 @@ class TargetMissingError(Exception):
 
 _WRITELESS_KINDS = frozenset(
     {
+        "new_student",
         "new_faculty",
         "new_department",
         "new_course",
@@ -38,7 +40,7 @@ def current_values(kind: str, ru: RateUkmaSnapshot, target_id: str | None) -> di
     For the teacher link kinds the value is the offering's whole link set, so an
     apply notices any link that changed and supersedes the change as stale.
     """
-    if kind in _WRITELESS_KINDS:
+    if kind in _WRITELESS_KINDS or (kind == "new_enrollment" and target_id is None):
         return {}
     if target_id is None:
         raise TargetMissingError(f"{kind}: target is missing")
@@ -67,6 +69,17 @@ def current_values(kind: str, ru: RateUkmaSnapshot, target_id: str | None) -> di
         return _link_values(_row(ru.offerings, target_id, kind))
     if kind == "cancelled_offering":
         return {"attended": _row(ru.offerings, target_id, kind).attended}
+    # Enrollments and students are not in the catalog snapshot; read the row.
+    if kind == "link_student":
+        student = Student.objects.filter(pk=target_id).values_list("ukma_data_id", flat=True)
+        if not student.exists():
+            raise TargetMissingError(f"{kind}: target {target_id} not found")
+        return {"ukma_data_id": student.first()}
+    if kind in {"new_enrollment", "change_enrollment", "dropped_enrollment"}:
+        status = Enrollment.objects.filter(pk=target_id).values_list("status", flat=True).first()
+        if status is None:
+            raise TargetMissingError(f"{kind}: target {target_id} not found")
+        return {"status": status}
     raise ValueError(f"unknown sync kind: {kind}")
 
 

@@ -260,6 +260,11 @@ def _kind_labels() -> dict[str, str]:
         "removed_course": "Дисципліни, що зникли з САЗ",
         "removed_offering": "Семестри дисциплін, що зникли з САЗ",
         "cancelled_offering": "Курси, що не відбулися або зникли з САЗ",
+        "link_student": "Студенти",
+        "new_student": "Нові студенти",
+        "new_enrollment": "Записи на курси",
+        "change_enrollment": "Записи на курси",
+        "dropped_enrollment": "Зняті записи на курси",
     }
 
 
@@ -688,6 +693,9 @@ def _search_text(after: dict[str, Any]) -> str:
         value = after.get(key)
         if isinstance(value, str):
             parts.append(value)
+    # An enrollment change is titled «<САЗ code> <course title>».
+    if isinstance(name := display.get("name"), str):
+        parts.append(name)
     for card in (display.get("course"), display.get("ukma_course")):
         payload = as_dict(card)
         parts.extend(str(payload.get(key) or "") for key in ("title", "department"))

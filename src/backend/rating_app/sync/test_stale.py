@@ -9,7 +9,7 @@ from dataclasses import replace
 import pytest
 
 from rating_app.sync.drafts import is_stale, make_before
-from rating_app.sync.kinds import KINDS
+from rating_app.sync.kinds import ENROLLMENTS, KINDS
 from rating_app.sync.snapshot import (
     RateUkmaSnapshot,
     RuCourse,
@@ -209,7 +209,10 @@ def _stored_before(kind: str, target: str | None, after: dict[str, object]) -> d
 
 
 def test_every_kind_has_a_stale_case():
-    assert set(CASES) | WRITELESS == {kind.name for kind in KINDS}
+    # Enrollment kinds read their row from the database, not the snapshot;
+    # `sync/enrollments/test_apply.py` covers them.
+    snapshot_kinds = {kind.name for kind in KINDS if kind.source != ENROLLMENTS}
+    assert set(CASES) | WRITELESS == snapshot_kinds
     assert not set(CASES) & WRITELESS
 
 

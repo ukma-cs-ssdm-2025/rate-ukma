@@ -4363,6 +4363,7 @@ paths:
           type: string
           enum:
           - catalog
+          - enrollments
           - teachers
         description: Only changes of this source; omit for both
       - in: query
@@ -4798,6 +4799,7 @@ paths:
           type: string
           enum:
           - catalog
+          - enrollments
           - teachers
         description: Source of the run
       tags:
@@ -5202,6 +5204,7 @@ paths:
           type: string
           enum:
           - catalog
+          - enrollments
           - teachers
         description: Only runs of this source; omit for both
       tags:
@@ -5495,6 +5498,7 @@ paths:
           type: string
           enum:
           - catalog
+          - enrollments
           - teachers
         description: Source of the run
       tags:
@@ -8296,6 +8300,11 @@ components:
       - removed_course
       - removed_offering
       - cancelled_offering
+      - link_student
+      - new_student
+      - new_enrollment
+      - change_enrollment
+      - dropped_enrollment
       type: string
       description: |-
         * `new_faculty` - new_faculty
@@ -8320,6 +8329,11 @@ components:
         * `removed_course` - removed_course
         * `removed_offering` - removed_offering
         * `cancelled_offering` - cancelled_offering
+        * `link_student` - link_student
+        * `new_student` - new_student
+        * `new_enrollment` - new_enrollment
+        * `change_enrollment` - change_enrollment
+        * `dropped_enrollment` - dropped_enrollment
     SyncChangeListResponse:
       type: object
       properties:
@@ -9603,10 +9617,12 @@ components:
       enum:
       - teachers
       - catalog
+      - enrollments
       type: string
       description: |-
         * `teachers` - Teachers
         * `catalog` - Catalog
+        * `enrollments` - Enrollments
     SyncSummary:
       type: object
       properties:

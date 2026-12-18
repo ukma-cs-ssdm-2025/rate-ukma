@@ -2,6 +2,8 @@ from decimal import Decimal
 
 CATALOG_SYNC_LOCK_KEY = 768_001
 SWITCH_NAME = "catalog_sync_proposals"
+ENROLLMENTS_SYNC_LOCK_KEY = 768_002
+ENROLLMENTS_SWITCH_NAME = "enrollments_sync"
 
 # The UKMA Data lists a catalog run reads; an apply saves each list's cursor.
 UKMA_DATA_LISTS = (

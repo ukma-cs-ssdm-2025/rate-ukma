@@ -213,6 +213,39 @@ class CancelledOfferingPayload(Payload):
     dropped: list[DroppedEnrollment] = Field(default_factory=list)
 
 
+class LinkStudentPayload(Payload):
+    """A Rate UKMA student is UKMA Data's student ``ukma_data_id`` (ADR-0013)."""
+
+    ukma_data_id: str
+
+
+class NewStudentPayload(Payload):
+    """A student UKMA Data lists that Rate UKMA has no row for: the row the
+    apply creates. The change holds what the student row will hold, no more."""
+
+    ukma_data_id: str
+    email: str
+    last_name: str
+    first_name: str
+    patronymic: str
+    speciality: str
+    education_level: str
+    program_start_academic_year_start: int | None
+
+
+class EnrollmentPayload(Payload):
+    """One student's status on one offering, as САЗ's list has it.
+
+    ``student`` is UKMA Data's student id; the apply finds the Rate UKMA student
+    linked to it. ``status`` is ``ENROLLED``, ``FORCED`` or ``DROPPED``.
+    """
+
+    saz_code: str
+    student: str
+    status: str
+    offering_id: str | None = None
+
+
 class RemovedCoursePayload(Payload):
     ukma_data_id: str
     title: str
@@ -272,6 +305,11 @@ PAYLOADS: dict[str, type[BaseModel]] = {
     "removed_course": RemovedCoursePayload,
     "removed_offering": RemovedOfferingPayload,
     "cancelled_offering": CancelledOfferingPayload,
+    "link_student": LinkStudentPayload,
+    "new_student": NewStudentPayload,
+    "new_enrollment": EnrollmentPayload,
+    "change_enrollment": EnrollmentPayload,
+    "dropped_enrollment": EnrollmentPayload,
 }
 
 BEFORE_PAYLOADS: dict[str, type[BaseModel]] = {

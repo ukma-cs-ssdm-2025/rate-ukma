@@ -977,8 +977,8 @@ def test_an_apply_committed_before_the_reject_write_leaves_it_at_zero(
     )
     original_expand = apply._expand_units
 
-    def expand_then_apply(selected, current_run):
-        units = original_expand(selected, current_run)
+    def expand_then_apply(selected, current_run, **kwargs):
+        units = original_expand(selected, current_run, **kwargs)
         SyncChange.objects.filter(pk__in=[created.pk, link.pk]).update(
             state=SyncChangeState.APPLIED, decided_at=timezone.now()
         )

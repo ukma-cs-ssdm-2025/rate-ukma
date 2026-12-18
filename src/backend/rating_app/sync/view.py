@@ -215,6 +215,8 @@ def _note(change: SyncChange, after: Mapping[str, Any]) -> str | None:
                 "дисципліни цього року. Застосування знімає записи студентів з ІНП"
             )
         return "У САЗ: «Курс не відбувся». Застосування знімає записи студентів з ІНП"
+    if change.kind == "dropped_enrollment":
+        return "У списку САЗ студента вже немає. Застосування знімає запис з ІНП"
     return NEW_NOTES.get(change.kind)
 
 

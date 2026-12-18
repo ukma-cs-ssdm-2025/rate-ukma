@@ -87,6 +87,7 @@ AUTO_MAX_AGE = timedelta(hours=36)
 LOCK_KEYS: dict[str, int] = {
     "catalog": constants.CATALOG_SYNC_LOCK_KEY,
     "teachers": job_named("sync_offering_instructors").lock_key,
+    "enrollments": constants.ENROLLMENTS_SYNC_LOCK_KEY,
 }
 
 _UNIT_LINK_KINDS = frozenset({"teacher_link_added", "teacher_link_removed"})
@@ -308,7 +309,7 @@ def reject(
         if not _is_current(run):
             return _refuse(approval, "run_not_current")
         proposed = [change for change in changes if change.state == SyncChangeState.PROPOSED]
-        units = _expand_units(proposed, run)
+        units = _expand_units(proposed, run, with_students=False)
         if not proposed:
             return _refuse(approval, "no_proposed_changes")
 
@@ -522,7 +523,8 @@ def _apply_catalog(
     """
     by_kind: dict[str, list[SyncChange]] = defaultdict(list)
     for change in _unit_members(units):
-        if change.source == SyncSource.CATALOG and change.state == SyncChangeState.PROPOSED:
+        # Enrollment changes are row writes in the same kind order, so they share this pass.
+        if change.source != SyncSource.TEACHERS and change.state == SyncChangeState.PROPOSED:
             by_kind[change.kind].append(change)
 
     result = _CatalogPass()
@@ -660,7 +662,7 @@ def _unit_teacher_units(units: list[_Unit]) -> list[_Unit]:
     return [
         unit
         for unit in units
-        if any(change.source != SyncSource.CATALOG for change in unit.changes)
+        if any(change.source == SyncSource.TEACHERS for change in unit.changes)
     ]
 
 
@@ -1120,7 +1122,12 @@ def _supersede_as_dependency_rejected(rows: list[SyncChange], now: datetime) -> 
     return count
 
 
-def _expand_units(selected: list[SyncChange], run: SyncRun) -> list[_Unit]:
+_STUDENT_KINDS = frozenset({"link_student", "new_student"})
+
+
+def _expand_units(
+    selected: list[SyncChange], run: SyncRun, *, with_students: bool = True
+) -> list[_Unit]:
     """Group the selection into units: an offering's teacher changes and their teachers.
 
     Selecting a link takes its offering's whole unit; selecting a teacher takes
@@ -1129,6 +1136,9 @@ def _expand_units(selected: list[SyncChange], run: SyncRun) -> list[_Unit]:
     proposed = list(SyncChange.objects.filter(run=run, state=SyncChangeState.PROPOSED))
     links_by_offering: dict[str, list[SyncChange]] = defaultdict(list)
     creations: dict[str, SyncChange] = {}
+    students = {
+        (change.kind, change.key): change for change in proposed if change.kind in _STUDENT_KINDS
+    }
     links_requiring: dict[str, list[SyncChange]] = defaultdict(list)
     for change in proposed:
         if change.kind in _UNIT_LINK_KINDS and change.target_id is not None:
@@ -1173,9 +1183,18 @@ def _expand_units(selected: list[SyncChange], run: SyncRun) -> list[_Unit]:
                 units[key] = _Unit(key=key, changes=[change])
                 claimed.add(change.pk)
         elif change.pk not in claimed:
+            # An enrollment takes the student it waits on, so approving one
+            # offering's list never leaves its new students behind.
+            members = [change] + [
+                student
+                for entry in (change.requires if with_students else [])
+                if (pair := _requirement_pair(entry)) is not None
+                and (student := students.get(pair)) is not None
+                and student.pk not in claimed
+            ]
             key = f"change:{change.pk}"
-            units[key] = _Unit(key=key, changes=[change])
-            claimed.add(change.pk)
+            units[key] = _Unit(key=key, changes=members)
+            claimed.update(member.pk for member in members)
     return list(units.values())
 
 

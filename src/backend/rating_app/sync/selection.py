@@ -12,11 +12,11 @@ from rating_app.sync import fields, review
 
 
 def filter_ids(run: SyncRun, source: str, filters: Mapping[str, Any]) -> list[int]:
-    """The run's proposed changes that match one group filter of the review screen."""
-    changes = review.in_group(
-        SyncChange.objects.filter(run=run, source=source, state=SyncChangeState.PROPOSED),
-        str(filters["group"]),
-    )
+    """The run's proposed changes that match one group filter of the review screen,
+    or, with no group, every group (the console's one offering of enrollments)."""
+    changes = SyncChange.objects.filter(run=run, source=source, state=SyncChangeState.PROPOSED)
+    if filters.get("group"):
+        changes = review.in_group(changes, str(filters["group"]))
     kind = filters.get("kind") or None
     if kind:
         changes = changes.filter(kind=kind)

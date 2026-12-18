@@ -109,7 +109,7 @@ def test_runs_filters_by_source(superuser_client, sync_run_factory):
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_runs_returns_400_for_an_unknown_source(superuser_client):
-    response = superuser_client.get(reverse("ukma-data-sync-runs"), {"source": "enrollments"})
+    response = superuser_client.get(reverse("ukma-data-sync-runs"), {"source": "grades"})
 
     assert response.status_code == 400
     assert list(response.json()["fields"]) == ["source"]
