@@ -807,6 +807,56 @@ def test_an_attended_offering_saz_marks_not_held_this_year_or_later_is_cancelled
     PAYLOADS["cancelled_offering"].model_validate({**first.after, "display": first.display})
 
 
+def test_an_attended_offering_saz_removed_this_year_or_later_is_cancelled():
+    ud = _ud_snapshot(
+        departments=[_ud_department()],
+        courses=[_ud_course()],
+        offerings=[
+            _ud_offering("ud-live", saz_code="100001"),
+            _ud_offering("ud-gone", saz_code="100002", removed_at="2026-02-02T00:00:00Z"),
+            _ud_offering("ud-unlinked", saz_code="100003", removed_at="2026-02-02T00:00:00Z"),
+            _ud_offering(
+                "ud-past", saz_code="100004", removed_at="2026-02-02T00:00:00Z", academic_year=2024
+            ),
+            _ud_offering("ud-empty", saz_code="100005", removed_at="2026-02-02T00:00:00Z"),
+        ],
+    )
+    ru = _ru_snapshot(
+        departments=[_ru_department()],
+        courses=[_ru_course()],
+        offerings=[
+            _ru_offering("ru-live", code="100001", ukma_data_id="ud-live", attended=28),
+            _ru_offering("ru-gone", code="100002", ukma_data_id="ud-gone", attended=28),
+            _ru_offering("ru-unlinked", code="100003", year=2026, term="SUMMER", attended=2),
+            _ru_offering("ru-past", code="100004", year=2024, ukma_data_id="ud-past", attended=30),
+            _ru_offering("ru-empty", code="100005", ukma_data_id="ud-empty", attended=0),
+            _ru_offering("ru-unlisted", code="100006", attended=30),
+        ],
+    )
+
+    drafts = _by_kind(_propose(ud, ru, academic_year=2025)[0], "cancelled_offering")
+
+    assert [draft.key for draft in drafts] == ["ru-gone", "ru-unlinked"]
+    first = drafts[0]
+    assert first.ukma_data_id == "ud-gone"
+    assert first.before == {"attended": 28}
+    assert first.after == {
+        "saz_code": "100002",
+        "title": "Курс",
+        "status": "removed",
+        "attended": 0,
+        "semester": {"year": 2025, "term": "FALL"},
+    }
+    assert drafts[1].ukma_data_id == "ud-unlinked"
+    PAYLOADS["cancelled_offering"].model_validate({**first.after, "display": first.display})
+    assert [draft.key for draft in _by_kind(_propose(ud, ru)[0], "removed_offering")] == [
+        "ru-empty",
+        "ru-gone",
+        "ru-past",
+        "ru-unlinked",
+    ]
+
+
 def _complete_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
     ud = _ud_snapshot(
         faculties=[_ud_faculty(name="Новий факультет")],

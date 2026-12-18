@@ -20,7 +20,13 @@ from rating_app.sync.catalog.common import (
     sorted_drafts,
     sorted_skips,
 )
-from rating_app.sync.constants import IDENTITY_COLLISION, MAX_NAME, NO_TERM, TITLE_TOO_LONG
+from rating_app.sync.constants import (
+    IDENTITY_COLLISION,
+    MAX_NAME,
+    NO_TERM,
+    REMOVED_STATUS,
+    TITLE_TOO_LONG,
+)
 from rating_app.sync.current_values import current_values
 from rating_app.sync.drafts import (
     ChangeDraft,
@@ -437,6 +443,32 @@ def _removed_courses(index: CatalogIndex, ud: UkmaDataSnapshot) -> list[ChangeDr
 def _removed_offerings(
     index: CatalogIndex, ud: UkmaDataSnapshot, matched: set[str]
 ) -> list[ChangeDraft]:
+    drafts = []
+    for offering, ud_offering in _vanished_offerings(index, ud, matched):
+        course = index.ru.courses.get(offering.course_id)
+        after: dict[str, object] = {
+            "saz_code": offering.code,
+            "title": _vanished_title(ud_offering, course),
+            "removed_at": ud_offering.removed_at if ud_offering is not None else None,
+        }
+        drafts.append(
+            make_draft(
+                index,
+                "removed_offering",
+                offering.id,
+                offering.id,
+                ud_offering.id if ud_offering is not None else None,
+                after,
+                {"course": course_display(index, course)} if course is not None else {},
+                ratings=offering.ratings,
+            )
+        )
+    return drafts
+
+
+def _vanished_offerings(
+    index: CatalogIndex, ud: UkmaDataSnapshot, matched: set[str]
+) -> list[tuple[RuOffering, ukma_data.Offering | None]]:
     """A linked offering UKMA Data dropped, or an unlinked one whose code it lists
     only as removed. A code UKMA Data never listed is not a removal: its years
     may predate what UKMA Data covers."""
@@ -447,7 +479,7 @@ def _removed_offerings(
         if row.removed_at is not None and row.saz_code not in live_codes:
             removed_by_code.setdefault(row.saz_code, row)
 
-    drafts = []
+    vanished = []
     for offering_id in sorted(ru.offerings):
         if offering_id in matched:
             continue
@@ -460,31 +492,14 @@ def _removed_offerings(
             ud_offering = removed_by_code.get(offering.code)
             if ud_offering is None:
                 continue
+        vanished.append((offering, ud_offering))
+    return vanished
 
-        course = ru.courses.get(offering.course_id)
-        title = ""
-        if ud_offering is not None:
-            title = ud_offering.title
-        elif course is not None:
-            title = course.title
-        after: dict[str, object] = {
-            "saz_code": offering.code,
-            "title": title,
-            "removed_at": ud_offering.removed_at if ud_offering is not None else None,
-        }
-        drafts.append(
-            make_draft(
-                index,
-                "removed_offering",
-                offering_id,
-                offering_id,
-                ud_offering.id if ud_offering is not None else None,
-                after,
-                {"course": course_display(index, course)} if course is not None else {},
-                ratings=offering.ratings,
-            )
-        )
-    return drafts
+
+def _vanished_title(ud_offering: ukma_data.Offering | None, course: RuCourse | None) -> str:
+    if ud_offering is not None:
+        return ud_offering.title
+    return course.title if course is not None else ""
 
 
 def _cancelled_offerings(
@@ -493,27 +508,43 @@ def _cancelled_offerings(
     offering_match: dict[str, str],
     academic_year: int,
 ) -> list[ChangeDraft]:
-    """An offering САЗ marks «Курс не відбувся» that students still attend here.
+    """An offering students still attend here that САЗ marks «Курс не відбувся»
+    (`not_held`) or no longer lists (`removed`). САЗ deletes a card it replaced,
+    so the scraper's enrollments on it stay and the course shows twice in the ІНП.
 
     Only the current academic year and later: a past year's enrollments are
     history the site rates by, and САЗ's label for an old card is not checked.
     """
-    ru = index.ru
+    not_held = [
+        (ud.offerings[ud_id], ru_id)
+        for ud_id, ru_id in offering_match.items()
+        if ud.offerings[ud_id].removed_at is None
+        and ud.offerings[ud_id].status == ukma_data.Status5.not_held
+    ]
+    candidates: list[tuple[RuOffering, ukma_data.Offering | None, str]] = [
+        *(
+            (index.ru.offerings[ru_id], ud_offering, ukma_data.Status5.not_held.value)
+            for ud_offering, ru_id in not_held
+        ),
+        *(
+            (offering, ud_offering, REMOVED_STATUS)
+            for offering, ud_offering in _vanished_offerings(
+                index, ud, set(offering_match.values())
+            )
+        ),
+    ]
+
     drafts = []
-    for ud_id, offering_id in sorted(offering_match.items(), key=lambda pair: pair[1]):
-        ud_offering = ud.offerings[ud_id]
-        offering = ru.offerings[offering_id]
-        if ud_offering.removed_at is not None or ud_offering.status != ukma_data.Status5.not_held:
-            continue
+    for offering, ud_offering, status in sorted(candidates, key=lambda row: row[0].id):
         if offering.attended == 0:
             continue
         if academic_year_of(offering.semester_year, offering.semester_term) < academic_year:
             continue
-        course = ru.courses.get(offering.course_id)
+        course = index.ru.courses.get(offering.course_id)
         after: dict[str, object] = {
             "saz_code": offering.code,
-            "title": ud_offering.title,
-            "status": ukma_data.Status5.not_held.value,
+            "title": _vanished_title(ud_offering, course),
+            "status": status,
             "attended": 0,
             "semester": {"year": offering.semester_year, "term": str(offering.semester_term)},
         }
@@ -521,9 +552,9 @@ def _cancelled_offerings(
             make_draft(
                 index,
                 "cancelled_offering",
-                offering_id,
-                offering_id,
-                ud_id,
+                offering.id,
+                offering.id,
+                ud_offering.id if ud_offering is not None else None,
                 after,
                 {"course": course_display(index, course)} if course is not None else {},
                 ratings=offering.ratings,

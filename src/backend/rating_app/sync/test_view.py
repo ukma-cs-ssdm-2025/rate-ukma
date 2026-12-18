@@ -138,3 +138,23 @@ def test_a_long_description_shows_the_part_that_changed():
     assert "Стара кінцівка." in row.before
     assert "Нова кінцівка." in row.after
     assert row.before != row.after
+
+
+def test_a_dropped_course_says_whether_saz_cancelled_or_removed_it():
+    def view_of(status: str):
+        after = {
+            "saz_code": "100001",
+            "title": "Тестова дисципліна А",
+            "status": status,
+            "attended": 0,
+            "semester": {"term": "FALL", "year": 2026},
+            "display": {"course": COURSE},
+        }
+        return change_view(_change("cancelled_offering", "removed", {"attended": 28}, after))
+
+    removed = view_of("removed")
+    assert removed.note == "Семестр зник з САЗ. Застосування знімає записи студентів з ІНП"
+    assert [(row.before, row.after) for row in removed.rows] == [("28", "0")]
+    assert view_of("not_held").note == (
+        "У САЗ: «Курс не відбувся». Застосування знімає записи студентів з ІНП"
+    )

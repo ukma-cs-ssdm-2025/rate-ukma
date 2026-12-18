@@ -24,3 +24,7 @@ IDENTITY_COLLISION = "identity_collision"
 
 MAX_CREDITS = Decimal("99.9")
 MAX_NAME = 255
+
+# `cancelled_offering.after.status` for an offering САЗ no longer lists; one САЗ
+# marks «Курс не відбувся» carries UKMA Data's own `not_held`.
+REMOVED_STATUS = "removed"
