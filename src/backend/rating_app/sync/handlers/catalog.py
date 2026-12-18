@@ -44,6 +44,7 @@ from rating_app.sync.payloads import (
     OfferingPayload,
     UkmaDataIdPayload,
 )
+from rating_app.sync.snapshot import attended_on_linked
 
 
 def _uuid(value: str | None) -> uuid.UUID | None:
@@ -534,10 +535,17 @@ def apply_cancelled_offering(change: SyncChange) -> HandlerReport:
     )
     if len(rows) != change.before.get("attended"):
         raise ChangeStaleError(change.pk)
+    payload = CancelledOfferingPayload.model_validate(change.after)
+    # A replaced card is dropped only while every student on it still attends a
+    # linked card of its course: a move or drop since the run, even earlier in
+    # this approval, makes it stale.
+    if payload.status == "replaced" and (
+        attended_on_linked([offering_id]).get(str(offering_id), 0) != len(rows)
+    ):
+        raise ChangeStaleError(change.pk)
     Enrollment.objects.filter(id__in=[row_id for row_id, _ in rows]).update(
         status=EnrollmentStatus.DROPPED
     )
-    payload = CancelledOfferingPayload.model_validate(change.after)
     dropped = [DroppedEnrollment(id=str(row_id), status=status) for row_id, status in rows]
     change.after = payload.model_copy(update={"dropped": dropped}).model_dump(mode="json")
     change.save(update_fields=["after"])

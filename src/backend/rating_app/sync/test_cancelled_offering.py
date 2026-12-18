@@ -259,3 +259,53 @@ def test_the_snapshot_counts_students_of_an_unlinked_offering_who_attend_a_linke
     assert narrow[str(unlinked.pk)].attended_on_linked == 2
     assert offerings[str(other_year.pk)].attended_on_linked == 0
     assert offerings[str(linked.pk)].attended_on_linked == 0
+
+
+@pytest.fixture
+def replaced(
+    offering,
+    course_offering_factory,
+    course_factory,
+    student_factory,
+    enrollment_factory,
+    cancelled,
+):
+    """The fixture's unlinked card, replaced by a linked card of its course that
+    its one student also attends."""
+    linked = course_offering_factory(
+        course=offering.course, semester=offering.semester, ukma_data_id="ud-linked"
+    )
+    student = student_factory()
+    on_old = enrollment_factory(student=student, offering=offering, status=ENROLLED)
+    enrollment_factory(student=student, offering=linked, status=ENROLLED)
+    change = cancelled(attended=1)
+    change.after = {**change.after, "status": "replaced"}
+    change.save(update_fields=["after"])
+    return change, linked, on_old
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_a_replaced_card_drops_while_its_students_attend_the_linked_card(replaced):
+    change, _, on_old = replaced
+    registered = handler_for("cancelled_offering")
+    assert registered is not None
+
+    registered.apply(change)
+
+    assert Enrollment.objects.get(pk=on_old.pk).status == DROPPED
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_a_replaced_card_goes_stale_once_its_linked_card_moved_course(replaced, course_factory):
+    change, linked, on_old = replaced
+    linked.course = course_factory()
+    linked.save(update_fields=["course"])
+    registered = handler_for("cancelled_offering")
+    assert registered is not None
+
+    with pytest.raises(ChangeStaleError):
+        registered.apply(change)
+
+    assert Enrollment.objects.get(pk=on_old.pk).status == ENROLLED

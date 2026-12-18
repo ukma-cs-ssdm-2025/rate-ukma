@@ -184,9 +184,7 @@ def load_rate_ukma_snapshot(
         .annotate(count=Count("id"))
         .values_list("offering_id", "count")
     }
-    attended_on_linked = _attended_on_linked(
-        [row.id for row in offering_rows if row.ukma_data_id is None]
-    )
+    on_linked = attended_on_linked([row.id for row in offering_rows if row.ukma_data_id is None])
 
     courses = Course.objects.select_related("department").annotate(
         rating_count=Count("offerings__ratings")
@@ -254,9 +252,7 @@ def load_rate_ukma_snapshot(
             for row in course_rows
         },
         offerings={
-            str(row.id): _offering(
-                row, attended.get(str(row.id), 0), attended_on_linked.get(str(row.id), 0)
-            )
+            str(row.id): _offering(row, attended.get(str(row.id), 0), on_linked.get(str(row.id), 0))
             for row in offering_rows
         },
         instructors=instructors,
@@ -272,7 +268,7 @@ def _academic_year(offering_path: str) -> Case:
     )
 
 
-def _attended_on_linked(offering_ids: list[uuid.UUID]) -> dict[str, int]:
+def attended_on_linked(offering_ids: list[uuid.UUID]) -> dict[str, int]:
     """Per unlinked offering, its attended enrollments whose student also
     attends a linked offering of the same course in the same academic year."""
     if not offering_ids:
