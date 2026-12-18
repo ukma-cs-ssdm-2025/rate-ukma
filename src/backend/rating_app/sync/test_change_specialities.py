@@ -68,6 +68,7 @@ def removal(sync_run_factory, sync_change_factory, offering):
         },
         after={
             "saz_code": offering.code,
+            "semester": {"year": offering.semester.year, "term": str(offering.semester.term)},
             "specialities_removed": [{"name": SE, "kind": "COMPULSORY"}],
         },
         waiting_on=[],

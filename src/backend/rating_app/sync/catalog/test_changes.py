@@ -9,6 +9,7 @@ import pytest
 from rating_app.application_schemas import ukma_data_api as ukma_data
 from rating_app.sync.catalog.changes import propose_changes
 from rating_app.sync.drafts import ChangeDraft, DecisionView
+from rating_app.sync.fields import semester_year, value_pairs
 from rating_app.sync.payloads import PAYLOADS
 from rating_app.sync.snapshot import (
     RateUkmaSnapshot,
@@ -723,6 +724,10 @@ def test_a_speciality_ukma_data_knows_but_does_not_list_is_proposed_for_removal(
     draft = _only(_propose(ud, ru)[0], "change_specialities")
 
     assert draft.target_id == "ru-offering"
+    assert semester_year(draft.after) is not None
+    assert ("specialities", "Інженерія програмного забезпечення", "") in value_pairs(
+        draft.after, draft.before
+    )
     assert draft.after["specialities_removed"] == [
         {"name": "Інженерія програмного забезпечення", "kind": "COMPULSORY"}
     ]

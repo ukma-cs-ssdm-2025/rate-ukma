@@ -150,7 +150,9 @@ def value_pairs(after: Mapping[str, Any], before: Mapping[str, Any]) -> list[Fie
         elif name == "specialities_added":
             pairs.add(("specialities", "", value_text(value)))
         elif name == "specialities_removed":
-            pairs.add(("specialities", value_text(value), ""))
+            # Names, not a count: a person checks each one before approving.
+            removed = ", ".join(value_text(row) for row in as_list(value))
+            pairs.add(("specialities", removed, ""))
         else:
             old_value, new_value = value_text(before.get(name)), value_text(value)
             if old_value != new_value:

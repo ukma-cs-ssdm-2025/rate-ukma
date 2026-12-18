@@ -314,7 +314,15 @@ def _offering_changes(
                     ru_id,
                     ru_id,
                     ud_offering.id,
-                    {"saz_code": ru_offering.code, "specialities_removed": removed},
+                    {
+                        "saz_code": ru_offering.code,
+                        # Read by the year filter and shown as the row's semester.
+                        "semester": {
+                            "year": ru_offering.semester_year,
+                            "term": ru_offering.semester_term,
+                        },
+                        "specialities_removed": removed,
+                    },
                     display,
                     ratings=ru_offering.ratings,
                 )

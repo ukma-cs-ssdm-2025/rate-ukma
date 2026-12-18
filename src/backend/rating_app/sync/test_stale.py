@@ -163,7 +163,11 @@ CASES: dict[str, tuple[str, dict[str, object], Edit, Edit]] = {
     ),
     "change_specialities": (
         "ru-offering",
-        {"saz_code": "1", "specialities_removed": [{"name": "Спеціальність", "kind": "ELECTIVE"}]},
+        {
+            "saz_code": "1",
+            "semester": {"year": 2026, "term": "FALL"},
+            "specialities_removed": [{"name": "Спеціальність", "kind": "ELECTIVE"}],
+        },
         _offering(specialities=()),
         _offering(specialities=(("Спеціальність", "ELECTIVE"), ("Нова", "COMPULSORY"))),
     ),

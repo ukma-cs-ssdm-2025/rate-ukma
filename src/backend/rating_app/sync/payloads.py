@@ -163,6 +163,7 @@ class ChangeSpecialitiesPayload(Payload):
     but does not list on this card, while it lists at least one other."""
 
     saz_code: str
+    semester: SemesterPayload
     specialities_removed: list[SpecialityPayload]
 
 
