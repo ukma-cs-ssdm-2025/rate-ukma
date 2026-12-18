@@ -3,6 +3,7 @@ import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 import {
 	Course,
 	Department,
+	Enrollment,
 	Faculty,
 	Offering,
 	OfferingTeachers,
@@ -48,6 +49,11 @@ export class ListReader extends Context.Service<
 		offeringTeachers: (
 			request: YearPageRequest,
 		) => Effect.Effect<PageOf<typeof OfferingTeachers.Type>>;
+		/** Enrollments of one academic year's offerings, or all, each with
+		 *  its student's identity. */
+		enrollments: (
+			request: YearPageRequest,
+		) => Effect.Effect<PageOf<typeof Enrollment.Type>>;
 		/** Cases of one status and kind, or all, with how many match. */
 		reviewCases: (
 			request: ReviewCaseRequest,
@@ -203,6 +209,31 @@ export class ListReader extends Context.Service<
 							WHERE o.change_no > ${after}
 								${year === 0 ? sql`` : sql`AND o.academic_year = ${year}`}
 							ORDER BY o.change_no LIMIT ${rows}
+						`,
+					)(request),
+				enrollments: ({ year, ...request }) =>
+					reader(
+						Enrollment.pipe(numbered),
+						(after, rows) => sql`
+							SELECT e.id, e.offering_id AS "offeringId", o.saz_code AS "sazCode",
+								o.academic_year AS "academicYear",
+								e.student_programme_id AS "programmeRecordId",
+								jsonb_build_object(
+									'id', s.id, 'email', s.email,
+									'firstNameKey', s.first_name_key, 'fullName', s.full_name,
+									'programme', sp.spec_name
+								) AS student,
+								e.kind, e.status, e.is_student_active AS "isStudentActive",
+								e.is_forced AS "isForced", e.group_no AS "groupNo",
+								e.grade AS "studyYear",
+								e.change_no AS "changeNo", e.removed_at AS "removedAt"
+							FROM enrollments e
+							JOIN offerings o ON o.id = e.offering_id
+							JOIN student_programmes sp ON sp.id = e.student_programme_id
+							JOIN students s ON s.id = sp.student_id
+							WHERE e.change_no > ${after}
+								${year === 0 ? sql`` : sql`AND o.academic_year = ${year}`}
+							ORDER BY e.change_no LIMIT ${rows}
 						`,
 					)(request),
 				reviewCases: ({ status, kind, ...request }) => {

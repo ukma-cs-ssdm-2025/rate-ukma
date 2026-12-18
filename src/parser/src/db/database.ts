@@ -17,6 +17,7 @@ import StudentCaseDecisions from "./migrations/0014_student_case_decisions.ts";
 import SmartCatalog from "./migrations/0015_smart_catalog.ts";
 import OfferingInstructors from "./migrations/0016_offering_instructors.ts";
 import ReviewRead from "./migrations/0017_review_read.ts";
+import StudentsRead from "./migrations/0018_students_read.ts";
 
 export const PgLive = PgClient.layerConfig({
 	url: Config.Redacted("DATABASE_URL"),
@@ -41,6 +42,7 @@ export const migrations = {
 	"0015_smart_catalog": SmartCatalog,
 	"0016_offering_instructors": OfferingInstructors,
 	"0017_review_read": ReviewRead,
+	"0018_students_read": StudentsRead,
 };
 
 export const runMigrations = PgMigrator.run({

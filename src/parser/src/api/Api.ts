@@ -19,6 +19,7 @@ import {
 import {
 	Course,
 	Department,
+	Enrollment,
 	Faculty,
 	Offering,
 	OfferingTeachers,
@@ -159,6 +160,24 @@ export class InstructorApi extends HttpApiGroup.make("instructors")
 	.middleware(ApiKeyAuth)
 	.prefix("/v1") {}
 
+export class StudentApi extends HttpApiGroup.make("students")
+	.add(
+		HttpApiEndpoint.get("enrollments", "/enrollments", {
+			query: YearPageQuery,
+			success: Page(Enrollment, "EnrollmentPage"),
+		}).annotate(
+			OpenApi.Summary,
+			"Enrollments of the year's offerings, each with its student's identity",
+		),
+	)
+	.annotate(
+		OpenApi.Description,
+		"Students and their enrollments, with personal data: `students:read`",
+	)
+	.annotateEndpoints(RequiredScopes, ["students:read"])
+	.middleware(ApiKeyAuth)
+	.prefix("/v1") {}
+
 export class ReviewApi extends HttpApiGroup.make("review")
 	.add(
 		HttpApiEndpoint.get("reviewCases", "/review-cases", {
@@ -230,6 +249,7 @@ export class Api extends HttpApi.make("ukma-data")
 	.add(KeyApi)
 	.add(CatalogApi)
 	.add(InstructorApi)
+	.add(StudentApi)
 	.add(ReviewApi)
 	.annotateMerge(
 		OpenApi.annotations({

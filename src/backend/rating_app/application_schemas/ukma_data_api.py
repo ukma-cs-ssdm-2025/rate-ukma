@@ -184,6 +184,34 @@ class ReviewCase(UkmaDataModel):
     change_no: Annotated[int, Field(alias="changeNo")]
 
 
+class EnrollmentStatus(StrEnum):
+    enrolled = "enrolled"
+    unenrolled = "unenrolled"
+
+
+class EnrollmentKind(StrEnum):
+    compulsory = "compulsory"
+    prof_oriented = "prof_oriented"
+    elective = "elective"
+
+
+class EnrollmentStudent(UkmaDataModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    id: str
+    email: Annotated[str | None, Field(description="Lower-case")]
+    first_name_key: Annotated[
+        str | None,
+        Field(
+            alias="firstNameKey",
+            description="The first name lower-cased without spaces, apostrophes as `'`; the match key with `email` (ADR-0013)",
+        ),
+    ]
+    full_name: Annotated[str, Field(alias="fullName")]
+    programme: Annotated[str, Field(description="The programme the record names, without a level")]
+
+
 class Role(StrEnum):
     lecturer = "lecturer"
     practice_teacher = "practice_teacher"
@@ -461,6 +489,40 @@ class ReviewCasePage(UkmaDataModel):
     ]
 
 
+class Enrollment(UkmaDataModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    id: str
+    offering_id: Annotated[str, Field(alias="offeringId")]
+    saz_code: Annotated[str, Field(alias="sazCode")]
+    academic_year: Annotated[int, Field(alias="academicYear")]
+    programme_record_id: Annotated[
+        str,
+        Field(
+            alias="programmeRecordId", description="One programme record of the student (`spr_...`)"
+        ),
+    ]
+    student: EnrollmentStudent
+    kind: EnrollmentKind
+    status: EnrollmentStatus
+    is_student_active: Annotated[bool, Field(alias="isStudentActive")]
+    is_forced: Annotated[bool, Field(alias="isForced")]
+    group_no: Annotated[int | None, Field(alias="groupNo")]
+    study_year: Annotated[
+        int,
+        Field(alias="studyYear", description="The student's year of study when САЗ listed them"),
+    ]
+    change_no: Annotated[int, Field(alias="changeNo")]
+    removed_at: Annotated[
+        str | None,
+        Field(
+            alias="removedAt",
+            description="Set when the row left its source; readers hide such rows",
+        ),
+    ]
+
+
 class OfferingTeachers(UkmaDataModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -615,6 +677,24 @@ class TermPage(UkmaDataModel):
         extra="ignore",
     )
     items: list[Term]
+    cursor: Annotated[
+        int, Field(description="The last item's change number, or `after` when the page is empty")
+    ]
+    has_more: Annotated[bool, Field(alias="hasMore")]
+    data_updated_at: Annotated[
+        str | None,
+        Field(
+            alias="dataUpdatedAt",
+            description="When САЗ was last read: the latest successful run finished",
+        ),
+    ]
+
+
+class EnrollmentPage(UkmaDataModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    items: list[Enrollment]
     cursor: Annotated[
         int, Field(description="The last item's change number, or `after` when the page is empty")
     ]

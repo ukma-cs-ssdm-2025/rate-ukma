@@ -57,7 +57,8 @@
 													"catalog:read",
 													"review:read",
 													"review:decide",
-													"instructors:read"
+													"instructors:read",
+													"students:read"
 												]
 											}
 										},
@@ -615,6 +616,81 @@
 					}
 				},
 				"summary": "Each offering's smart.ukma teachers with their emails and roles"
+			}
+		},
+		"/v1/enrollments": {
+			"get": {
+				"tags": [
+					"students"
+				],
+				"operationId": "students.enrollments",
+				"parameters": [
+					{
+						"name": "after",
+						"in": "query",
+						"schema": {
+							"type": "string",
+							"description": "The change number saved after the last sync; 0 for all rows, default 0"
+						},
+						"required": false
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"schema": {
+							"type": "string",
+							"description": "Rows per page, 1 to 1000, default 500"
+						},
+						"required": false
+					},
+					{
+						"name": "year",
+						"in": "query",
+						"schema": {
+							"type": "string",
+							"description": "The academic year's first calendar year, as 2031 for 2031-32; 0 for every year, default 0"
+						},
+						"required": false
+					}
+				],
+				"security": [
+					{
+						"bearer": []
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "EnrollmentPage",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/EnrollmentPage"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Unauthorized",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Forbidden",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/effect_HttpApiError_ForbiddenEncoded"
+								}
+							}
+						}
+					}
+				},
+				"summary": "Enrollments of the year's offerings, each with its student's identity"
 			}
 		},
 		"/v1/review-cases": {
@@ -1485,6 +1561,183 @@
 					"decisionId",
 					"openedAt",
 					"changeNo"
+				],
+				"additionalProperties": false
+			},
+			"EnrollmentPage": {
+				"type": "object",
+				"properties": {
+					"items": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Enrollment"
+						}
+					},
+					"cursor": {
+						"type": "integer",
+						"description": "The last item's change number, or `after` when the page is empty"
+					},
+					"hasMore": {
+						"type": "boolean"
+					},
+					"dataUpdatedAt": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "When САЗ was last read: the latest successful run finished"
+					}
+				},
+				"required": [
+					"items",
+					"cursor",
+					"hasMore",
+					"dataUpdatedAt"
+				],
+				"additionalProperties": false
+			},
+			"Enrollment": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"offeringId": {
+						"type": "string"
+					},
+					"sazCode": {
+						"type": "string"
+					},
+					"academicYear": {
+						"type": "integer"
+					},
+					"programmeRecordId": {
+						"type": "string",
+						"description": "One programme record of the student (`spr_...`)"
+					},
+					"student": {
+						"$ref": "#/components/schemas/EnrollmentStudent"
+					},
+					"kind": {
+						"$ref": "#/components/schemas/EnrollmentKind"
+					},
+					"status": {
+						"$ref": "#/components/schemas/EnrollmentStatus"
+					},
+					"isStudentActive": {
+						"type": "boolean"
+					},
+					"isForced": {
+						"type": "boolean"
+					},
+					"groupNo": {
+						"anyOf": [
+							{
+								"type": "integer"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"studyYear": {
+						"type": "integer",
+						"description": "The student's year of study when САЗ listed them"
+					},
+					"changeNo": {
+						"type": "integer"
+					},
+					"removedAt": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "Set when the row left its source; readers hide such rows"
+					}
+				},
+				"required": [
+					"id",
+					"offeringId",
+					"sazCode",
+					"academicYear",
+					"programmeRecordId",
+					"student",
+					"kind",
+					"status",
+					"isStudentActive",
+					"isForced",
+					"groupNo",
+					"studyYear",
+					"changeNo",
+					"removedAt"
+				],
+				"additionalProperties": false
+			},
+			"EnrollmentStatus": {
+				"type": "string",
+				"enum": [
+					"enrolled",
+					"unenrolled"
+				]
+			},
+			"EnrollmentKind": {
+				"type": "string",
+				"enum": [
+					"compulsory",
+					"prof_oriented",
+					"elective"
+				]
+			},
+			"EnrollmentStudent": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"email": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "Lower-case"
+					},
+					"firstNameKey": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "The first name lower-cased without spaces, apostrophes as `'`; the match key with `email` (ADR-0013)"
+					},
+					"fullName": {
+						"type": "string"
+					},
+					"programme": {
+						"type": "string",
+						"description": "The programme the record names, without a level"
+					}
+				},
+				"required": [
+					"id",
+					"email",
+					"firstNameKey",
+					"fullName",
+					"programme"
 				],
 				"additionalProperties": false
 			},
@@ -2601,6 +2854,10 @@
 		{
 			"name": "instructors",
 			"description": "Teachers linked to offerings, with emails: `instructors:read`"
+		},
+		{
+			"name": "students",
+			"description": "Students and their enrollments, with personal data: `students:read`"
 		},
 		{
 			"name": "review",

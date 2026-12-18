@@ -208,6 +208,47 @@ export const OfferingTeachers = Schema.Struct({
 	removedAt,
 }).annotate({ identifier: "OfferingTeachers" });
 
+const EnrollmentStudent = Schema.Struct({
+	id: Schema.String,
+	email: Schema.NullOr(Schema.String).annotate({ description: "Lower-case" }),
+	firstNameKey: Schema.NullOr(Schema.String).annotate({
+		description:
+			"The first name lower-cased without spaces, apostrophes as `'`; the match key with `email` (ADR-0013)",
+	}),
+	fullName: Schema.String,
+	programme: Schema.String.annotate({
+		description: "The programme the record names, without a level",
+	}),
+}).annotate({ identifier: "EnrollmentStudent" });
+
+/** A student on an offering. `removedAt` is set only when the offering's
+ *  students page parsed without the student (spec rule 6). The student's
+ *  fields are read with the row; a change to them alone does not renumber it. */
+export const Enrollment = Schema.Struct({
+	id: Schema.String,
+	offeringId: Schema.String,
+	sazCode: Schema.String,
+	academicYear: Schema.Int,
+	programmeRecordId: Schema.String.annotate({
+		description: "One programme record of the student (`spr_...`)",
+	}),
+	student: EnrollmentStudent,
+	kind: Schema.Literals(["compulsory", "prof_oriented", "elective"]).annotate({
+		identifier: "EnrollmentKind",
+	}),
+	status: Schema.Literals(["enrolled", "unenrolled"]).annotate({
+		identifier: "EnrollmentStatus",
+	}),
+	isStudentActive: Schema.Boolean,
+	isForced: Schema.Boolean,
+	groupNo: Schema.NullOr(Schema.Int),
+	studyYear: Schema.Int.annotate({
+		description: "The student's year of study when САЗ listed them",
+	}),
+	changeNo,
+	removedAt,
+}).annotate({ identifier: "Enrollment" });
+
 /** Offerings of one subject across years. */
 export const Course = Schema.Struct({
 	id: Schema.String,

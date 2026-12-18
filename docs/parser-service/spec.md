@@ -147,9 +147,9 @@ Every list takes the change number a reader saved and uses cursor pagination. Ev
 | Read audit log | the audit log | no |
 | Manage keys | create and revoke keys | no |
 
-- The service defines a scope only once an endpoint needs it: today Read catalog (`catalog:read`, the default), Read review cases (`review:read`) and Decide review cases (`review:decide`). The others in this table come with their endpoints.
+- The service defines a scope only once an endpoint needs it: today Read catalog (`catalog:read`, the default), Read instructors (`instructors:read`), Read review cases (`review:read`), Decide review cases (`review:decide`) and Read students (`students:read`, `GET /v1/enrollments`, ADR-0027). The others in this table come with their endpoints.
 - Reading review cases takes `review:read` or `review:decide`; deciding them takes `review:decide`.
-- Example keys: Rate UKMA has the defaults plus instructors and read review cases. UKMA Schedule has the defaults plus students. The team's own key has every scope, and only it can manage keys.
+- Example keys: Rate UKMA has the defaults plus instructors, read review cases and, for the enrollments sync (ADR-0027), students. UKMA Schedule has the defaults plus students. The team's own key has every scope, and only it can manage keys.
 - In the staff section, Rate UKMA's backend checks that the user is a superuser, then calls the service with Rate UKMA's key. The browser never holds a key.
 - The audit log records every request made with a key (the key, the route and the row count), key changes, extra runs, decisions and every read of student data. It stores no data values.
 - A refused request whose key exists (wrong secret, revoked, expired, missing scope) is recorded for that key with the reason. A token whose key id is unknown or malformed is not recorded: there is no key to attach it to. Key ids are not secret, so anyone who knows one can add refused rows for it; there is no rate limit yet.
