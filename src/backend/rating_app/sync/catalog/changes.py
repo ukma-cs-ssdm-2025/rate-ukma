@@ -25,6 +25,7 @@ from rating_app.sync.constants import (
     MAX_NAME,
     NO_TERM,
     REMOVED_STATUS,
+    REPLACED_STATUS,
     TITLE_TOO_LONG,
 )
 from rating_app.sync.current_values import current_values
@@ -511,6 +512,9 @@ def _cancelled_offerings(
     """An offering students still attend here that САЗ marks «Курс не відбувся»
     (`not_held`) or no longer lists (`removed`). САЗ deletes a card it replaced,
     so the scraper's enrollments on it stay and the course shows twice in the ІНП.
+    UKMA Data may never have listed such a card, so an unlinked one whose every
+    student also attends a linked offering of the same course that year is
+    `replaced` too.
 
     Only the current academic year and later: a past year's enrollments are
     history the site rates by, and САЗ's label for an old card is not checked.
@@ -521,15 +525,18 @@ def _cancelled_offerings(
         if ud.offerings[ud_id].removed_at is None
         and ud.offerings[ud_id].status == ukma_data.Status5.not_held
     ]
+    matched = set(offering_match.values())
+    vanished = _vanished_offerings(index, ud, matched)
     candidates: list[tuple[RuOffering, ukma_data.Offering | None, str]] = [
         *(
             (index.ru.offerings[ru_id], ud_offering, ukma_data.Status5.not_held.value)
             for ud_offering, ru_id in not_held
         ),
+        *((offering, ud_offering, REMOVED_STATUS) for offering, ud_offering in vanished),
         *(
-            (offering, ud_offering, REMOVED_STATUS)
-            for offering, ud_offering in _vanished_offerings(
-                index, ud, set(offering_match.values())
+            (offering, None, REPLACED_STATUS)
+            for offering in _replaced_offerings(
+                index, matched | {offering.id for offering, _ in vanished}
             )
         ),
     ]
@@ -561,6 +568,20 @@ def _cancelled_offerings(
             )
         )
     return drafts
+
+
+def _replaced_offerings(index: CatalogIndex, skip: set[str]) -> list[RuOffering]:
+    """Unlinked offerings whose every attending student also attends a linked
+    offering of the same course in the same academic year. An unlinked offering
+    UKMA Data lists live is matched, so it is in ``skip``."""
+    return [
+        offering
+        for offering_id, offering in index.ru.offerings.items()
+        if offering.ukma_data_id is None
+        and offering_id not in skip
+        and offering.attended > 0
+        and offering.attended_on_linked == offering.attended
+    ]
 
 
 def _status(latest: RuOffering | None, academic_year: int) -> str:

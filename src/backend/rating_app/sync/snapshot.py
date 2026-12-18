@@ -11,7 +11,7 @@ import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Case, Count, Exists, F, OuterRef, Prefetch, Q, When
 
 from rating_app.application_schemas import ukma_data_api as ud
 from rating_app.constants import ATTENDED_ENROLLMENT_STATUSES
@@ -26,6 +26,7 @@ from rating_app.models import (
     Faculty,
     Speciality,
 )
+from rating_app.models.choices import SemesterTerm
 
 
 @dataclass(frozen=True)
@@ -101,6 +102,9 @@ class RuOffering:
     ratings: int
     planned: int
     attended: int = 0
+    # Of `attended`, the students who also attend a linked offering of the same
+    # course in the same academic year. Counted for unlinked offerings only.
+    attended_on_linked: int = 0
 
 
 @dataclass(frozen=True)
@@ -180,6 +184,9 @@ def load_rate_ukma_snapshot(
         .annotate(count=Count("id"))
         .values_list("offering_id", "count")
     }
+    attended_on_linked = _attended_on_linked(
+        [row.id for row in offering_rows if row.ukma_data_id is None]
+    )
 
     courses = Course.objects.select_related("department").annotate(
         rating_count=Count("offerings__ratings")
@@ -247,14 +254,53 @@ def load_rate_ukma_snapshot(
             for row in course_rows
         },
         offerings={
-            str(row.id): _offering(row, attended.get(str(row.id), 0)) for row in offering_rows
+            str(row.id): _offering(
+                row, attended.get(str(row.id), 0), attended_on_linked.get(str(row.id), 0)
+            )
+            for row in offering_rows
         },
         instructors=instructors,
         speciality_names=speciality_names,
     )
 
 
-def _offering(row: CourseOffering, attended: int) -> RuOffering:
+def _academic_year(offering_path: str) -> Case:
+    year = F(f"{offering_path}semester__year")
+    return Case(
+        When(**{f"{offering_path}semester__term": SemesterTerm.FALL}, then=year),
+        default=year - 1,
+    )
+
+
+def _attended_on_linked(offering_ids: list[uuid.UUID]) -> dict[str, int]:
+    """Per unlinked offering, its attended enrollments whose student also
+    attends a linked offering of the same course in the same academic year."""
+    if not offering_ids:
+        return {}
+    linked = (
+        Enrollment.objects.filter(
+            student_id=OuterRef("student_id"),
+            status__in=ATTENDED_ENROLLMENT_STATUSES,
+            offering__course_id=OuterRef("offering__course_id"),
+            offering__ukma_data_id__isnull=False,
+        )
+        .annotate(academic_year=_academic_year("offering__"))
+        .filter(academic_year=OuterRef("academic_year"))
+    )
+    return {
+        str(offering_id): count
+        for offering_id, count in Enrollment.objects.filter(
+            offering_id__in=offering_ids, status__in=ATTENDED_ENROLLMENT_STATUSES
+        )
+        .annotate(academic_year=_academic_year("offering__"))
+        .filter(Exists(linked))
+        .values("offering_id")
+        .annotate(count=Count("id"))
+        .values_list("offering_id", "count")
+    }
+
+
+def _offering(row: CourseOffering, attended: int, attended_on_linked: int) -> RuOffering:
     terms = tuple(
         sorted(
             (
@@ -314,4 +360,5 @@ def _offering(row: CourseOffering, attended: int) -> RuOffering:
         ratings=row.rating_count,  # pyright: ignore[reportAttributeAccessIssue]  # queryset annotation
         planned=row.planned_count,  # pyright: ignore[reportAttributeAccessIssue]  # queryset annotation
         attended=attended,
+        attended_on_linked=attended_on_linked,
     )

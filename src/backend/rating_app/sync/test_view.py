@@ -158,3 +158,19 @@ def test_a_dropped_course_says_whether_saz_cancelled_or_removed_it():
     assert view_of("not_held").note == (
         "У САЗ: «Курс не відбувся». Застосування знімає записи студентів з ІНП"
     )
+
+
+def test_a_course_saz_replaced_says_so():
+    after = {
+        "saz_code": "100001",
+        "title": "Тестова дисципліна А",
+        "status": "replaced",
+        "attended": 0,
+        "semester": {"term": "FALL", "year": 2026},
+        "display": {"course": COURSE},
+    }
+
+    view = change_view(_change("cancelled_offering", "removed", {"attended": 28}, after))
+
+    assert view.note is not None
+    assert view.note.startswith("САЗ замінив картку новою")

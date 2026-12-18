@@ -28,3 +28,6 @@ MAX_NAME = 255
 # `cancelled_offering.after.status` for an offering САЗ no longer lists; one САЗ
 # marks «Курс не відбувся» carries UKMA Data's own `not_held`.
 REMOVED_STATUS = "removed"
+# … and for an unlinked offering whose every student also attends a linked
+# offering of the same course that year: САЗ gave the card a new code.
+REPLACED_STATUS = "replaced"

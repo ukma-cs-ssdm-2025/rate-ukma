@@ -5,7 +5,7 @@ changes in one or a few statements, so the first ``link`` group (~29k rows) is
 not 29k saves. ``removed_*`` writes nothing to the catalog: the apply's
 ``applied`` state is the acknowledgement that a person saw it (D7).
 ``cancelled_offering`` is the one removal that writes: it drops the enrollments
-of an offering САЗ marks «Курс не відбувся» or no longer lists.
+of an offering САЗ marks «Курс не відбувся», no longer lists, or replaced.
 """
 
 from __future__ import annotations

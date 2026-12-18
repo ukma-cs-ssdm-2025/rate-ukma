@@ -128,3 +128,13 @@ Extends the 2026-12-10 update: `cancelled_offering` also covers an offering СА
 - **Unchanged.** Apply, the stale check, never-auto and revert are the 2026-12-10 ones; past years are left alone.
 
 Considered: a separate kind (rejected: a migration for the never-auto constraint and a second copy of the apply and revert for the same write); making `removed_offering` itself drop enrollments (rejected: it would become never-auto for every removal, most of which have no students).
+
+## Update 2026-12-19: A Card САЗ Replaced Drops Its Enrollments Even When UKMA Data Never Listed It
+
+Extends the 2026-12-18 update. That path needs UKMA Data to list the old code as removed, and on live it has never proposed a `removed_offering`: UKMA Data never listed 365281 at all, so it is "a code UKMA Data never listed", which is not a removal. On 2026-12-18 live held five unlinked offerings of 2026/27 in the same state (two coursework and thesis cards and three history and ecology cards), with 174 attended enrollments of 135 students, and every one of those students also attended a linked offering of the same course in the same academic year.
+
+- **Proposal.** The nightly read also proposes `cancelled_offering` with `after.status` `replaced` for an unlinked offering of the current academic year or later that UKMA Data does not match, that students attend, and whose every attending student also attends a linked offering of the same course in the same academic year. The snapshot counts those students per unlinked offering in one grouped query (`attended_on_linked`). An offering already proposed as `removed` is not proposed twice.
+- **Why "every".** A student who attends only the unlinked card may really be on it (UKMA Data skips cards with no term or no credits), so one such student keeps the whole offering out. Two linked offerings of one course for one student are left alone: both are real САЗ cards, and only UKMA Data's enrollment lists can tell which one the student is on (item 10).
+- **Unchanged.** Apply, the stale check, never-auto and revert are the 2026-12-10 ones; the console and /data say what САЗ did in the note.
+
+Considered: hiding the duplicate in the ІНП without a decision (rejected for the reason the 2026-12-10 update gives); a one-off script on live (rejected: no hand edits on prod, and the proposal survives every later sync because it reads only Rate UKMA's own rows).

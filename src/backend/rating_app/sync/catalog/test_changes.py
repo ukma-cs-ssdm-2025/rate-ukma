@@ -290,6 +290,7 @@ def _ru_offering(
     ratings: int = 0,
     planned: int = 0,
     attended: int = 0,
+    attended_on_linked: int = 0,
 ) -> RuOffering:
     return RuOffering(
         id=offering_id,
@@ -310,6 +311,7 @@ def _ru_offering(
         ratings=ratings,
         planned=planned,
         attended=attended,
+        attended_on_linked=attended_on_linked,
     )
 
 
@@ -855,6 +857,49 @@ def test_an_attended_offering_saz_removed_this_year_or_later_is_cancelled():
         "ru-past",
         "ru-unlinked",
     ]
+
+
+def test_an_unlinked_offering_whose_students_all_attend_a_linked_one_is_replaced():
+    ud = _ud_snapshot(
+        departments=[_ud_department()],
+        courses=[_ud_course()],
+        offerings=[
+            _ud_offering("ud-new", saz_code="100001"),
+            _ud_offering("ud-listed", saz_code="100006"),
+            _ud_offering("ud-gone", saz_code="100007", removed_at="2026-02-02T00:00:00Z"),
+        ],
+    )
+    ru = _ru_snapshot(
+        departments=[_ru_department()],
+        courses=[_ru_course()],
+        offerings=[
+            _ru_offering("ru-new", code="100001", ukma_data_id="ud-new", attended=29),
+            _ru_offering("ru-old", code="100002", attended=28, attended_on_linked=28),
+            _ru_offering("ru-partly", code="100003", attended=5, attended_on_linked=4),
+            _ru_offering("ru-past", code="100004", year=2024, attended=30, attended_on_linked=30),
+            _ru_offering("ru-empty", code="100005"),
+            _ru_offering("ru-listed", code="100006", attended=3, attended_on_linked=3),
+            _ru_offering("ru-gone", code="100007", attended=2, attended_on_linked=2),
+        ],
+    )
+
+    drafts = _by_kind(_propose(ud, ru, academic_year=2025)[0], "cancelled_offering")
+
+    assert [(draft.key, draft.after["status"]) for draft in drafts] == [
+        ("ru-gone", "removed"),
+        ("ru-old", "replaced"),
+    ]
+    replaced = drafts[1]
+    assert replaced.ukma_data_id is None
+    assert replaced.before == {"attended": 28}
+    assert replaced.after == {
+        "saz_code": "100002",
+        "title": "Курс",
+        "status": "replaced",
+        "attended": 0,
+        "semester": {"year": 2025, "term": "FALL"},
+    }
+    PAYLOADS["cancelled_offering"].model_validate({**replaced.after, "display": replaced.display})
 
 
 def _complete_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
