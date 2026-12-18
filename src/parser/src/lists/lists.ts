@@ -233,8 +233,12 @@ export const Enrollment = Schema.Struct({
 		description: "One programme record of the student (`spr_...`)",
 	}),
 	student: EnrollmentStudent,
-	kind: Schema.Literals(["compulsory", "prof_oriented", "elective"]),
-	status: Schema.Literals(["enrolled", "unenrolled"]),
+	kind: Schema.Literals(["compulsory", "prof_oriented", "elective"]).annotate({
+		identifier: "EnrollmentKind",
+	}),
+	status: Schema.Literals(["enrolled", "unenrolled"]).annotate({
+		identifier: "EnrollmentStatus",
+	}),
 	isStudentActive: Schema.Boolean,
 	isForced: Schema.Boolean,
 	groupNo: Schema.NullOr(Schema.Int),

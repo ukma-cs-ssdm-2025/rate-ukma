@@ -1623,19 +1623,10 @@
 						"$ref": "#/components/schemas/EnrollmentStudent"
 					},
 					"kind": {
-						"type": "string",
-						"enum": [
-							"compulsory",
-							"prof_oriented",
-							"elective"
-						]
+						"$ref": "#/components/schemas/EnrollmentKind"
 					},
 					"status": {
-						"type": "string",
-						"enum": [
-							"enrolled",
-							"unenrolled"
-						]
+						"$ref": "#/components/schemas/EnrollmentStatus"
 					},
 					"isStudentActive": {
 						"type": "boolean"
@@ -1689,6 +1680,21 @@
 					"removedAt"
 				],
 				"additionalProperties": false
+			},
+			"EnrollmentStatus": {
+				"type": "string",
+				"enum": [
+					"enrolled",
+					"unenrolled"
+				]
+			},
+			"EnrollmentKind": {
+				"type": "string",
+				"enum": [
+					"compulsory",
+					"prof_oriented",
+					"elective"
+				]
 			},
 			"EnrollmentStudent": {
 				"type": "object",
