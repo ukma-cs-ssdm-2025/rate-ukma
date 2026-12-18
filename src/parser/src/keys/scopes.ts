@@ -9,6 +9,7 @@ export const SCOPES = [
 	"review:read",
 	"review:decide",
 	"instructors:read",
+	"students:read",
 ] as const;
 
 export const Scope = Schema.Literals(SCOPES);

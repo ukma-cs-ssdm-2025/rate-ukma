@@ -135,6 +135,7 @@ describe("key commands", () => {
 					"review:read",
 					"review:decide",
 					"instructors:read",
+					"students:read",
 				]);
 			}),
 		);

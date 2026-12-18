@@ -24,6 +24,7 @@ import {
 	AuthLive,
 	CatalogApiHandlers,
 	InstructorApiHandlers,
+	StudentApiHandlers,
 	ReviewApiHandlers,
 	SystemApiHandlers,
 } from "./http.ts";
@@ -148,6 +149,7 @@ const seed = Effect.gen(function* () {
 const TestLive = Layer.mergeAll(
 	CatalogApiHandlers,
 	InstructorApiHandlers,
+	StudentApiHandlers,
 	ReviewApiHandlers,
 	// serve's router stays out of the context, where HttpApiTest would add the
 	// routes to it a second time.
@@ -187,6 +189,7 @@ const clientAs = Effect.fnUntraced(function* (scopes: ReadonlyArray<Scope>) {
 	const client = yield* HttpApiTest.groups(Api, [
 		"catalog",
 		"instructors",
+		"students",
 		"review",
 	]).pipe(
 		Effect.provide(
@@ -939,6 +942,152 @@ layer(TestLive, { timeout: 30_000, excludeTestServices: true })(
 					assert.deepStrictEqual(audit, [
 						{ targetId: "rev_case", relatedId: "stu_case" },
 					]);
+				}),
+		);
+	},
+);
+
+// Its own database: the students it adds would change the totals other
+// list tests count.
+layer(TestLive, { timeout: 30_000, excludeTestServices: true })(
+	"enrollments endpoint",
+	(it) => {
+		it.effect(
+			"serves enrollments with their students, removed ones included, only to a key with students:read",
+			() =>
+				Effect.gen(function* () {
+					const sql = yield* SqlClient.SqlClient;
+					const changes = yield* ChangeLog;
+					const next = sql`nextval('change_no_seq')`;
+
+					yield* changes.withTurn(
+						Effect.gen(function* () {
+							const [snapshot] = yield* sql<{ readonly id: bigint }>`
+								SELECT id FROM page_snapshots LIMIT 1
+							`;
+
+							const snapshotId = snapshot?.id ?? 0n;
+
+							for (const [n, email, key, name] of [
+								[
+									"1",
+									"o.vyhadana@example.edu",
+									"олена",
+									"Вигадана Олена Петрівна",
+								],
+								["2", null, null, "Уявний Іван Іванович"],
+							] as const) {
+								yield* sql`
+									INSERT INTO students (
+										id, email, first_name_key, full_name, snapshot_id, change_no
+									)
+									VALUES (
+										${`stu_${n}`}, ${email}, ${key}, ${name}, ${snapshotId}, ${next}
+									)
+								`;
+								yield* sql`
+									INSERT INTO student_programmes (
+										id, saz_cdoc, student_id, spec_name, programme_id,
+										snapshot_id, change_no
+									)
+									VALUES (
+										${`spr_${n}`}, ${`9900${n}`}, ${`stu_${n}`}, 'Уявна інженерія',
+										'prg_one', ${snapshotId}, ${next}
+									)
+								`;
+							}
+
+							for (const [n, offering, forced] of [
+								["1", "off_930001", false],
+								["2", "off_930001", true],
+								["3", "off_930003", false],
+							] as const) {
+								yield* sql`
+									INSERT INTO enrollments (
+										id, offering_id, student_programme_id, kind, status,
+										is_student_active, is_forced, grade, change_no
+									)
+									VALUES (
+										${`enr_${n}`}, ${offering}, ${n === "2" ? "spr_2" : "spr_1"},
+										'elective', 'enrolled', true, ${forced}, 2, ${next}
+									)
+								`;
+							}
+
+							yield* sql`
+								UPDATE enrollments
+								SET removed_at = '2031-10-01T00:00:00Z', change_no = ${next}
+								WHERE id = 'enr_1'
+							`;
+						}),
+					);
+
+					const catalog = yield* clientAs(["catalog:read", "instructors:read"]);
+
+					const denied = yield* Effect.flip(
+						catalog.client.students.enrollments({
+							query: { ...FROM_START, year: 0 },
+						}),
+					);
+
+					assert.strictEqual(denied._tag, "Forbidden");
+
+					const reader = yield* clientAs(["students:read"]);
+
+					const first = yield* reader.client.students.enrollments({
+						query: { after: 0, limit: 2, year: 2031 },
+					});
+
+					const rest = yield* reader.client.students.enrollments({
+						query: { after: first.cursor, limit: 2, year: 2031 },
+					});
+
+					assert.isTrue(first.hasMore);
+					assert.isFalse(rest.hasMore);
+					assert.deepStrictEqual(
+						[...first.items, ...rest.items].map(
+							({ id, sazCode, isForced, removedAt }) => [
+								id,
+								sazCode,
+								isForced,
+								removedAt?.toISOString() ?? null,
+							],
+						),
+						[
+							["enr_2", "930001", true, null],
+							["enr_3", "930003", false, null],
+							["enr_1", "930001", false, "2031-10-01T00:00:00.000Z"],
+						],
+					);
+					assert.deepStrictEqual(rest.items[0]?.student, {
+						id: "stu_1",
+						email: "o.vyhadana@example.edu",
+						firstNameKey: "олена",
+						fullName: "Вигадана Олена Петрівна",
+						programme: "Уявна інженерія",
+					});
+					assert.strictEqual(first.items[0]?.programmeRecordId, "spr_2");
+					assert.isNull(first.items[0]?.student.email);
+
+					const otherYear = yield* reader.client.students.enrollments({
+						query: { ...FROM_START, year: 2030 },
+					});
+
+					assert.deepStrictEqual(otherYear.items, []);
+
+					const [audit] = yield* sql<{ readonly rows: number }>`
+						SELECT row_count AS rows FROM audit_log
+						WHERE key_id = ${reader.keyId} AND action = 'request'
+						ORDER BY id LIMIT 1
+					`;
+
+					assert.strictEqual(audit?.rows, 2);
+
+					const catalogDenied = yield* Effect.flip(
+						reader.client.catalog.offerings({ query: FROM_START }),
+					);
+
+					assert.strictEqual(catalogDenied._tag, "Forbidden");
 				}),
 		);
 	},

@@ -80,6 +80,19 @@ export const InstructorApiHandlers = HttpApiBuilder.group(
 		}),
 );
 
+export const StudentApiHandlers = HttpApiBuilder.group(
+	Api,
+	"students",
+	(handlers) =>
+		Effect.gen(function* () {
+			const lists = yield* ListReader;
+
+			return handlers.handle("enrollments", ({ query }) =>
+				served(lists.enrollments(query)),
+			);
+		}),
+);
+
 export const ReviewApiHandlers = HttpApiBuilder.group(
 	Api,
 	"review",
@@ -131,6 +144,7 @@ export const ApiRoutes = HttpApiBuilder.layer(Api).pipe(
 		KeyApiHandlers,
 		CatalogApiHandlers,
 		InstructorApiHandlers,
+		StudentApiHandlers,
 		ReviewApiHandlers,
 	]),
 	Layer.provide([
