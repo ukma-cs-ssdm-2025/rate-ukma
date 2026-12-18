@@ -38,6 +38,17 @@ def test_get_by_email_picks_newest_unlinked_student_when_email_is_reused(
 
 @pytest.mark.django_db
 @pytest.mark.integration
+def test_get_by_email_ignores_letter_case(repo, student_factory):
+    student = student_factory(email="O.Shevchenko@ukma.edu.ua", first_name="Олена")
+
+    result = repo.get_by_email("o.shevchenko@ukma.edu.ua", "Олена", "Шевченко")
+
+    assert result is not None
+    assert result.id == student.id
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
 def test_get_by_email_returns_none_when_no_unlinked_student(repo):
     assert repo.get_by_email("nobody@ukma.edu.ua") is None
 

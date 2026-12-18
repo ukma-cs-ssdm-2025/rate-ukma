@@ -7,7 +7,7 @@ import structlog
 
 from rateukma.caching.instances import redis_cache_manager
 from rateukma.caching.patterns import FEED_NAMESPACE
-from rating_app.ioc_container.services import feed_service, feed_update_service
+from rating_app.ioc_container.services import feed_service, feed_update_service, student_service
 from rating_app.models import FeedEvent, FeedPost, SignIn
 
 logger = structlog.get_logger(__name__)
@@ -41,3 +41,16 @@ def record_sign_in(sender, user, **kwargs) -> None:
             SignIn.objects.create(user=user)
     except DatabaseError:
         logger.exception("sign_in_record_failed", user_id=user.pk)
+
+
+# Signup links a student only if the student was already imported, so an
+# account that missed it then is linked again at its next sign-in.
+@receiver(user_logged_in)
+def link_student_on_sign_in(sender, user, **kwargs) -> None:
+    if getattr(user, "student_profile", None) is not None:
+        return
+    try:
+        with transaction.atomic():
+            student_service().link_user_to_student(user)
+    except DatabaseError:
+        logger.exception("student_link_on_sign_in_failed", user_id=user.pk)
