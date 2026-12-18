@@ -113,7 +113,7 @@
 		"oxlint": "1.94.0",
 		"tsrs": "0.25.0-ts7.1.0-beta",
 		"typescript": "^7.0.2",
-		"vite": "^8.3.5",
+		"vite": "^8.4.4",
 		"vitest": "^4.1.10",
 		"web-vitals": "^6.1.0"
 	}
