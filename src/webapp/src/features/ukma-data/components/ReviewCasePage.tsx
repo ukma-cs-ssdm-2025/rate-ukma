@@ -128,7 +128,8 @@ function CaseBody({
 export function ReviewCasePage({ caseId }: Readonly<{ caseId: string }>) {
 	const { source, reviewCase, order } = useCaseLookup(caseId);
 	const status = useUkmaDataStatusRetrieve(NO_RETRY);
-	const decideEnabled = status.data?.scopes.includes("review:decide") ?? false;
+	const decideEnabled =
+		status.isSuccess && status.data.scopes.includes("review:decide");
 	if (source.error) {
 		return (
 			<UkmaDataError

@@ -163,9 +163,7 @@ describe("/data/cases", () => {
 			.reply(() => [
 				200,
 				casePage(
-					mock.history.post.length >= 2
-						? [third]
-						: [studentCase, second, third],
+					mock.history.post.length >= 2 ? [] : [studentCase, second, third],
 				),
 			]);
 		mock

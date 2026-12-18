@@ -39,7 +39,6 @@ import { formatCount } from "../syncFormat";
 import { invalidateCaseQueries, NO_RETRY } from "../syncQueries";
 import { Guarded } from "./CaseActions";
 import { DataSegments } from "./DataBits";
-import { ResultLine } from "./ResultLine";
 import type { ActionResult } from "./ResultLine";
 
 const ALL = "all";
@@ -265,9 +264,11 @@ function GroupCard({ group, decideEnabled, onResult }: Readonly<GroupProps>) {
 export function ReviewCaseTable({
 	cases,
 	decideEnabled,
+	onResult,
 }: Readonly<{
 	cases: readonly UkmaDataReviewCase[];
 	decideEnabled: boolean;
+	onResult: (result: ActionResult) => void;
 }>) {
 	const studentIds = cases
 		.filter((item) => item.kind === "student_match")
@@ -277,10 +278,9 @@ export function ReviewCaseTable({
 			getUkmaDataStudentCaseRetrieveQueryOptions(caseId, NO_RETRY),
 		),
 	});
-	const [result, setResult] = useState<ActionResult | null>(null);
 	const summaries = new Map<string, StudentSummary>();
 	for (const query of found) {
-		if (query.data) {
+		if (query.data && !query.isError) {
 			summaries.set(query.data.id, studentSummary(query.data));
 		}
 	}
@@ -288,7 +288,6 @@ export function ReviewCaseTable({
 	const groups = groupCases(cases, summaries);
 	return (
 		<div aria-label="Справи UKMA Data" role="region" className="space-y-4">
-			<ResultLine result={result} />
 			{failed.length > 0 ? (
 				<div
 					role="alert"
@@ -314,7 +313,7 @@ export function ReviewCaseTable({
 					key={group.key}
 					group={group}
 					decideEnabled={decideEnabled}
-					onResult={setResult}
+					onResult={onResult}
 				/>
 			))}
 		</div>

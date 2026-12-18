@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { Button } from "@/components/ui/Button";
 import {
 	Empty,
@@ -26,6 +28,8 @@ import {
 	useCaseFilterParams,
 } from "./ReviewCaseList";
 import { KeyCheckError } from "./CaseActions";
+import { ResultLine } from "./ResultLine";
+import type { ActionResult } from "./ResultLine";
 import { DataSection } from "./Term";
 import { UkmaDataError } from "./UkmaDataError";
 import { NO_RETRY } from "../syncQueries";
@@ -34,7 +38,9 @@ export function ReviewCasesPage() {
 	const [filters, setParams] = useCaseFilterParams();
 	const cases = useUkmaDataReviewCasesList(caseListParams(filters), NO_RETRY);
 	const status = useUkmaDataStatusRetrieve(NO_RETRY);
-	const decideEnabled = status.data?.scopes.includes("review:decide") ?? false;
+	const decideEnabled =
+		status.isSuccess && status.data.scopes.includes("review:decide");
+	const [result, setResult] = useState<ActionResult | null>(null);
 	const matching = sortCases(filterCases(cases.data?.items ?? [], filters));
 	const { rows, page, totalPages } = pageSlice(matching, filters.page);
 	return (
@@ -50,6 +56,7 @@ export function ReviewCasesPage() {
 					retrying={status.isFetching}
 					onRetry={() => void status.refetch()}
 				/>
+				<ResultLine result={result} />
 				{cases.isLoading ? <Skeleton className="h-64 rounded-xl" /> : null}
 				{cases.error ? (
 					<UkmaDataError
@@ -79,7 +86,11 @@ export function ReviewCasesPage() {
 								? `${openCasesLine(cases.data.total)}.`
 								: `Справ за фільтром: ${formatCount(cases.data.total)}.`}
 						</p>
-						<ReviewCaseTable cases={rows} decideEnabled={decideEnabled} />
+						<ReviewCaseTable
+							cases={rows}
+							decideEnabled={decideEnabled}
+							onResult={setResult}
+						/>
 						{totalPages > 1 ? (
 							<div className="flex flex-wrap items-center justify-between gap-2 text-sm">
 								<span className="text-muted-foreground">
