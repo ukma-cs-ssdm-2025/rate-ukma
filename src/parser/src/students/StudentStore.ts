@@ -391,7 +391,7 @@ export class StudentStore extends Context.Service<
 							// the record's offerings that list that name give it, with this
 							// batch's applied lists in place of their stored enrollments. A record
 							// whose cards name both levels links only a name of one level.
-							yield* track(
+							const renamedProgrammes = yield* track(
 								"student_programmes",
 								sql`
 									UPDATE student_programmes sp
@@ -450,7 +450,7 @@ export class StudentStore extends Context.Service<
 								GROUP BY s.id
 							) p`;
 
-							yield* track(
+							const changedStudents = yield* track(
 								"students",
 								sql`
 									UPDATE students s
@@ -470,6 +470,35 @@ export class StudentStore extends Context.Service<
 								FROM ${persons}
 								WHERE s.id = p."studentId" AND s.snapshot_id < p."snapshotId"
 							`;
+
+							// An enrollment row carries its student's identity and programme
+							// inline (ADR-0027), so a change to either numbers the student's
+							// enrollments too: a reader after a change number must see it.
+							const ids = (
+								written: ReadonlyArray<{ readonly rowId: string }>,
+							) => JSON.stringify(written.map(({ rowId }) => rowId));
+
+							yield* track(
+								"enrollments",
+								sql`
+									UPDATE enrollments e SET change_no = nextval('change_no_seq')
+									FROM student_programmes sp
+									WHERE e.student_programme_id = sp.id
+										AND (
+											sp.id IN (SELECT jsonb_array_elements_text(${ids(renamedProgrammes)}::jsonb))
+											OR sp.student_id IN (
+												SELECT jsonb_array_elements_text(${ids(changedStudents)}::jsonb)
+											)
+										)
+									RETURNING e.id, e.change_no, 'change' AS action
+								`,
+							).pipe(
+								Effect.when(
+									Effect.succeed(
+										renamedProgrammes.length + changedStudents.length > 0,
+									),
+								),
+							);
 
 							const flagged = placed.filter(({ flagged }) => flagged);
 

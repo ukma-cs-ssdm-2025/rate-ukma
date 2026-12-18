@@ -380,6 +380,8 @@ describe("student tracking", () => {
 						[...changed.changes],
 						[
 							{ table: "students", action: "change", rows: 1 },
+							// The new email re-numbers the student's enrollment (ADR-0027).
+							{ table: "enrollments", action: "change", rows: 1 },
 							{ table: "student_programmes", action: "remove", rows: 1 },
 							{ table: "students", action: "remove", rows: 1 },
 							{ table: "enrollments", action: "remove", rows: 1 },
@@ -410,6 +412,7 @@ describe("student tracking", () => {
 						[...restored.changes],
 						[
 							{ table: "students", action: "change", rows: 1 },
+							{ table: "enrollments", action: "change", rows: 1 },
 							{ table: "enrollments", action: "restore", rows: 1 },
 							{ table: "student_programmes", action: "restore", rows: 1 },
 							{ table: "students", action: "restore", rows: 1 },
@@ -817,6 +820,33 @@ describe("student tracking", () => {
 						(yield* personOf("651001"))?.email,
 						"m.new@example.edu",
 					);
+				}),
+		);
+
+		it.effect(
+			"numbers a student's enrollments again when the student's email changes (ADR-0027)",
+			() =>
+				Effect.gen(function* () {
+					yield* offerings("994101", "994102");
+					yield* list("994101", studentsPage(studentEntry({ cdoc: 652101 })));
+					yield* list("994102", studentsPage(studentEntry({ cdoc: 652101 })));
+					yield* parseStudents("crawl");
+					const [before] = yield* enrollmentsOf("994102");
+
+					yield* list(
+						"994101",
+						studentsPage(
+							studentEntry({ cdoc: 652101, email: "n.zrazok@example.edu" }),
+						),
+					);
+					yield* parseStudents("crawl");
+
+					// 994102's list did not change, yet its row carries the new email.
+					const [after] = yield* enrollmentsOf("994102");
+					assert.isAbove(Number(after?.changeNo), Number(before?.changeNo));
+					assert.deepInclude(yield* personOf("652101"), {
+						email: "n.zrazok@example.edu",
+					});
 				}),
 		);
 
