@@ -116,3 +116,15 @@ Amends item 7: a `removed` change is still never applied to the catalog, but the
 - **Revert.** Revertible: the revert gives each enrollment in `after.dropped` its old status back. It is blocked, like every revert, when the record changed after the apply; here that means a student is attending the offering again.
 
 Considered: deleting the enrollments (rejected: not revertible, and a rating may hang on the same student and offering); hiding `not_held` offerings in the ІНП without a decision (rejected: the owner wants to see every change first, and САЗ's label is sometimes wrong for a course that did run); an enrollments endpoint in UKMA Data with a full enrollment sync (the right end state, item 10, but a parser API change and a much larger sync).
+
+## Update 2026-12-18: A Course That Left САЗ Drops Its Enrollments Too
+
+Extends the 2026-12-10 update: `cancelled_offering` also covers an offering САЗ no longer lists.
+
+САЗ sometimes replaces a card: for 2026/27, «Кваліфікаційна робота» of Прикладна математика had two cards, 365281 (fall, spring and summer, 15 credits each) and 365288 (summer, 14 credits), and the scraper enrolled the same 28 students on both. САЗ no longer lists 365281, and for a card that left САЗ the sync proposes only `removed_offering`, which acknowledges (item 7). The enrollments stayed, so each of those students saw the thesis four times in the ІНП, at 59 credits. The same pattern holds for other coursework and thesis cards.
+
+- **Proposal.** The nightly read also proposes `cancelled_offering` for an offering it would report as `removed_offering` (linked to a removed or missing UKMA Data offering, or unlinked with a code UKMA Data lists only as removed) when it belongs to the current academic year or later and students still attend it. `after.status` is `removed` instead of `not_held`; the console and /data say «Семестр зник з САЗ» for it.
+- **Both changes stay.** `removed_offering` is still proposed for the same offering and still writes nothing. The two are decided apart, so acknowledging what left САЗ never drops enrollments by itself.
+- **Unchanged.** Apply, the stale check, never-auto and revert are the 2026-12-10 ones; past years are left alone.
+
+Considered: a separate kind (rejected: a migration for the never-auto constraint and a second copy of the apply and revert for the same write); making `removed_offering` itself drop enrollments (rejected: it would become never-auto for every removal, most of which have no students).

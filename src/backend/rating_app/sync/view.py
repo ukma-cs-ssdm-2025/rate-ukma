@@ -18,6 +18,7 @@ from django.db.models import QuerySet
 from rating_app.models import SyncChange
 from rating_app.sync import fields as field_pairs
 from rating_app.sync.console import change_title
+from rating_app.sync.constants import REMOVED_STATUS
 from rating_app.sync.json_values import as_dict, as_list, as_text
 from rating_app.sync.review import LINK_KINDS, link_course_is_exact
 
@@ -206,6 +207,8 @@ def _note(change: SyncChange, after: Mapping[str, Any]) -> str | None:
             return "Новий семестр наявної дисципліни"
         return "Семестр нової дисципліни"
     if change.kind == "cancelled_offering":
+        if after.get("status") == REMOVED_STATUS:
+            return "Семестр зник з САЗ. Застосування знімає записи студентів з ІНП"
         return "У САЗ: «Курс не відбувся». Застосування знімає записи студентів з ІНП"
     return NEW_NOTES.get(change.kind)
 

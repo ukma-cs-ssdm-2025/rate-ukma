@@ -60,7 +60,7 @@ python manage.py catalog_sync show --group change --rated --limit 50
 python manage.py catalog_sync show --q "Тестова дисципліна А"
 ```
 
-Groups: `new`, `link`, `change`, `mapping`, `removed`, `other` (`removed` also holds `cancelled_offering`: a course САЗ marks «Курс не відбувся» that students still attend); `status` lists only those that have waiting changes. Each line gives the id, the record, its ratings, and every changed field as old → new. Narrow with `--kind`, `--rated`/`--unrated`, `--q` or `--ids 48121,48122`.
+Groups: `new`, `link`, `change`, `mapping`, `removed`, `other` (`removed` also holds `cancelled_offering`: a course of this academic year or later that САЗ marks «Курс не відбувся» or no longer lists, and that students still attend; such a course also has its own `removed_offering`); `status` lists only those that have waiting changes. Each line gives the id, the record, its ratings, and every changed field as old → new. Narrow with `--kind`, `--rated`/`--unrated`, `--q` or `--ids 48121,48122`.
 
 ### 4. Dry run
 

@@ -259,7 +259,7 @@ def _kind_labels() -> dict[str, str]:
         "merge_courses": "Об'єднання дисциплін",
         "removed_course": "Дисципліни, що зникли з САЗ",
         "removed_offering": "Семестри дисциплін, що зникли з САЗ",
-        "cancelled_offering": "Курси, що не відбулися",
+        "cancelled_offering": "Курси, що не відбулися або зникли з САЗ",
     }
 
 

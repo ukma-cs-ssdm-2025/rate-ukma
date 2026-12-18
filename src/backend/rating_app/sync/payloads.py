@@ -196,7 +196,8 @@ class DroppedEnrollment(SyncPayload):
 
 
 class CancelledOfferingPayload(Payload):
-    """САЗ marks the offering «Курс не відбувся»: no student attends it.
+    """САЗ marks the offering «Курс не відбувся» (`status` `not_held`) or no
+    longer lists it (`removed`): no student attends it.
 
     `attended` is the count the apply leaves (0); `before` holds the count the
     run saw. `dropped` is filled by the apply with each enrollment it set to
