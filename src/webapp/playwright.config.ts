@@ -4,7 +4,7 @@ const isCI = process.env.CI === "true";
 const timeoutMs = 30_000;
 
 const authenticatedProject = {
-	dependencies: ["login"],
+	dependencies: ["leftover-ratings"],
 	testIgnore: ["**/login.spec.ts", "**/logout.spec.ts"],
 	use: {
 		storageState: "playwright/.auth/microsoft.json",
@@ -35,6 +35,12 @@ export default defineConfig({
 			name: "login",
 			testMatch: "**/login.spec.ts",
 			use: { ...devices["Desktop Chrome"] },
+		},
+		{
+			name: "leftover-ratings",
+			dependencies: ["login"],
+			testMatch: "**/leftover-ratings.setup.ts",
+			use: { ...authenticatedProject.use, ...devices["Desktop Chrome"] },
 		},
 		{
 			name: "chromium-auth",

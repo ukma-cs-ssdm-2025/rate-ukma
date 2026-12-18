@@ -10,10 +10,17 @@ import { testIds } from "@/lib/test-ids";
 import { CourseDetailsPage } from "../courses/course-details.page";
 import { CoursePlanControls } from "../personal-plan/course-plan.component";
 import { MyRatingsPage } from "../ratings/my-ratings.page";
+import { setFeatureFlagOverride } from "../shared/feature-flags";
+import { deleteRatingViaApi, isRatingCreateResponse } from "./rating-api";
 import { RatingModal } from "../shared/rating-modal.component";
+import type { RateFlow } from "../shared/rating-modal.component";
 
 export interface RatingCleanup {
 	markCreated(): void;
+}
+
+interface Options {
+	rateFlow: RateFlow | undefined;
 }
 
 interface Fixtures {
@@ -24,17 +31,58 @@ interface Fixtures {
 	courseWithoutRatings: CourseList;
 	coursePlan: CoursePlanControls;
 	unplannedCourse: CourseList;
+	rateFlowOverride: void;
+	createdRatingsSweep: void;
 }
 
-export const test = base.extend<Fixtures>({
+export const test = base.extend<Fixtures & Options>({
+	rateFlow: [undefined, { option: true }],
+	rateFlowOverride: [
+		async ({ page, rateFlow }, use) => {
+			if (rateFlow) {
+				await setFeatureFlagOverride(page, "fe_rate_flow", rateFlow === "on");
+			}
+			await use();
+		},
+		{ auto: true },
+	],
+	createdRatingsSweep: [
+		async ({ page }, use) => {
+			const created: Promise<void>[] = [];
+			const sweep: (() => Promise<void>)[] = [];
+			page.on("response", (response) => {
+				if (!isRatingCreateResponse(response) || !response.ok()) {
+					return;
+				}
+				created.push(
+					response.json().then((body: { id?: string }) => {
+						const url = new URL(response.url());
+						const courseId = url.pathname.split("/")[4];
+						if (body.id) {
+							const ratingId = body.id;
+							sweep.push(() =>
+								deleteRatingViaApi(page, url.origin, courseId, ratingId),
+							);
+						}
+					}),
+				);
+			});
+			await use();
+			await Promise.allSettled(created);
+			for (const remove of sweep) {
+				await remove();
+			}
+		},
+		{ auto: true, timeout: 30_000 },
+	],
 	coursePage: async ({ page }, use) => {
 		await use(new CourseDetailsPage(page));
 	},
 	myRatingsPage: async ({ page }, use) => {
 		await use(new MyRatingsPage(page));
 	},
-	ratingModal: async ({ page }, use) => {
-		await use(new RatingModal(page));
+	ratingModal: async ({ page, rateFlow }, use) => {
+		await use(new RatingModal(page, rateFlow));
 	},
 	courseWithoutRatings: async ({ request }, use) => {
 		const coursesPage = async (page: number) => {

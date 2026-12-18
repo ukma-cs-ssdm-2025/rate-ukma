@@ -3,6 +3,9 @@ import type { Locator, Page } from "@playwright/test";
 
 import { testIds } from "@/lib/test-ids";
 
+export const RATE_FLOWS = ["on", "off"] as const;
+export type RateFlow = (typeof RATE_FLOWS)[number];
+
 export interface RatingData {
 	difficulty: number;
 	usefulness: number;
@@ -24,7 +27,10 @@ export class RatingModal {
 	private readonly instructorList: Locator;
 	private readonly instructorSearchInput: Locator;
 
-	constructor(page: Page) {
+	constructor(
+		page: Page,
+		private readonly rateFlow?: RateFlow,
+	) {
 		this.page = page;
 		this.modal = page.getByTestId(testIds.rating.modal);
 		this.difficultyStars = page.getByTestId(testIds.rating.difficultySlider);
@@ -204,6 +210,33 @@ export class RatingModal {
 		await this.setDifficultyRating(data.difficulty);
 		await this.setUsefulnessRating(data.usefulness);
 		await this.setComment(data.comment);
+	}
+
+	async saveNewRating(): Promise<void> {
+		await this.submitRating();
+		await this.expectSaved();
+	}
+
+	async expectSaved(): Promise<void> {
+		if (this.rateFlow === "off") {
+			await expect(this.page.getByText("Оцінку успішно додано")).toBeVisible();
+			await this.waitForHidden();
+			return;
+		}
+		if (this.rateFlow === "on") {
+			await this.waitForHidden();
+			const thanks = this.page.getByTestId("rating-saved-modal");
+			await expect(thanks).toBeVisible();
+			await expect(
+				thanks.getByRole("heading", { name: "Дякуємо за оцінку!" }),
+			).toBeVisible();
+			await thanks.getByRole("button", { name: /^(Не зараз|Готово)$/ }).click();
+			await expect(thanks).toBeHidden();
+			return;
+		}
+		throw new Error(
+			"A new rating's save depends on fe_rate_flow: set the rateFlow option",
+		);
 	}
 
 	async submitCompleteRating(data: RatingData): Promise<void> {
