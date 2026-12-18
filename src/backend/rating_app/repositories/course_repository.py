@@ -385,12 +385,10 @@ class CourseRepository(
             return None
 
         matching_semesters = Semester.objects.filter(semester_q)
-        has_matching_term = Exists(
-            CourseOfferingTerm.objects.filter(
-                offering_id=OuterRef("pk"), semester__in=matching_semesters
-            )
-        )
-        return Q(semester__in=matching_semesters) | has_matching_term
+        terms = CourseOfferingTerm.objects.filter(offering_id=OuterRef("pk"))
+        has_matching_term = Exists(terms.filter(semester__in=matching_semesters))
+        termless_in_matching_semester = ~Exists(terms) & Q(semester__in=matching_semesters)
+        return has_matching_term | termless_in_matching_semester
 
     def _build_academic_year_q(self, academic_year: str) -> Q | None:
         parsed = self._parse_academic_year(academic_year)

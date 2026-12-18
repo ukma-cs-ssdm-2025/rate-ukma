@@ -226,6 +226,25 @@ def test_filter_by_both_terms_returns_a_multi_term_course_once(
 
 @pytest.mark.django_db
 @pytest.mark.integration
+def test_filter_by_term_ignores_the_offering_semester_when_terms_disagree(
+    repo, semester_factory, course_factory, course_offering_factory, course_offering_term_factory
+):
+    # Terms are the source of truth; the offering's own semester only counts
+    # for an offering with no term rows.
+    fall = semester_factory(term=SemesterTerm.FALL, year=2026)
+    spring = semester_factory(term=SemesterTerm.SPRING, year=2027)
+    offering = course_offering_factory(course=course_factory(), semester=fall)
+    course_offering_term_factory(offering=offering, semester=spring)
+
+    result = repo.filter(
+        CourseFilterCriteriaInternal(semester_year="2026–2027", semester_terms=[SemesterTerm.FALL])
+    )
+
+    assert result == []
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
 def test_filter_by_term_ignores_a_term_from_another_academic_year(
     repo, semester_factory, course_factory, offering_with_terms
 ):
