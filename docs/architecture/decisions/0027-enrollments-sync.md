@@ -115,7 +115,7 @@ components:
 ### 4. Rollout
 
 1. **Parser PR:** scope migration, endpoint, list SQL, wire schema, regenerated `openapi.json` and tests against Postgres. It deploys to UKMA Data live through its own pipeline. Nothing reads the endpoint yet.
-2. **New key.** Scopes are fixed when a key is made, so we issue a new Rate UKMA key with `catalog:read`, `instructors:read`, `review:read` and `students:read`. We store it in the backend's secret and revoke the old key after the deploy.
+2. **New key.** Scopes are fixed when a key is made, so each environment gets a new Rate UKMA key with the scopes its old key holds plus `students:read`: on live that is `catalog:read`, `instructors:read`, `review:read` and `review:decide` (ADR-0022); staging keeps its own set without `review:decide`. We store it in that environment's backend secret and revoke the old key after the deploy.
 3. **Backend PR:** `Student.ukma_data_id` migration, the source, kinds and handlers, the regenerated `ukma_data_api.py`, and tests. The job is registered behind a server-only waffle switch, `enrollments_sync`, off by default (`docs/feature-flags.md`).
 4. **Staging first.** Turn the switch on against the staging key. Compare the first run's counts with a SELECT simulation, as was done for `replaced`. Approve one offering and check its ІНП.
 5. **Live.** Turn the switch on and review the first run per offering. Start with 367003 after the merge.
@@ -124,7 +124,7 @@ components:
 
 - **Stop.** Turn the `enrollments_sync` switch off. Proposed changes stay unapplied and can be rejected in bulk.
 - **Undo.** Revert applied changes per batch from the console. Each revert writes back the old status recorded in `before`.
-- **Cut access.** Revoke the key or drop `students:read` from it. The endpoint and scope stay in UKMA Data, and nothing else reads them.
+- **Cut access.** A key's scopes cannot be changed, and the backend key also carries the catalog, instructor and review scopes. So issue and deploy a replacement with the old scopes minus `students:read`, then revoke the key that has it. The endpoint and scope stay in UKMA Data, and nothing else reads them.
 - **Schema.** `Student.ukma_data_id` is nullable and only added, so the backend can roll back one version without a down migration (expand, then contract).
 
 ### 6. Privacy
