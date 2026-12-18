@@ -225,6 +225,7 @@ export class ListReader extends Context.Service<
 								) AS student,
 								e.kind, e.status, e.is_student_active AS "isStudentActive",
 								e.is_forced AS "isForced", e.group_no AS "groupNo",
+								e.grade AS "studyYear",
 								e.change_no AS "changeNo", e.removed_at AS "removedAt"
 							FROM enrollments e
 							JOIN offerings o ON o.id = e.offering_id

@@ -238,6 +238,9 @@ export const Enrollment = Schema.Struct({
 	isStudentActive: Schema.Boolean,
 	isForced: Schema.Boolean,
 	groupNo: Schema.NullOr(Schema.Int),
+	studyYear: Schema.Int.annotate({
+		description: "The student's year of study when САЗ listed them",
+	}),
 	changeNo,
 	removedAt,
 }).annotate({ identifier: "Enrollment" });

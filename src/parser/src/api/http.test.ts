@@ -1067,6 +1067,7 @@ layer(TestLive, { timeout: 30_000, excludeTestServices: true })(
 						programme: "Уявна інженерія",
 					});
 					assert.strictEqual(first.items[0]?.programmeRecordId, "spr_2");
+					assert.strictEqual(first.items[0]?.studyYear, 2);
 					assert.isNull(first.items[0]?.student.email);
 
 					const otherYear = yield* reader.client.students.enrollments({

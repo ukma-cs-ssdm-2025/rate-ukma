@@ -1653,6 +1653,10 @@
 							}
 						]
 					},
+					"studyYear": {
+						"type": "integer",
+						"description": "The student's year of study when САЗ listed them"
+					},
 					"changeNo": {
 						"type": "integer"
 					},
@@ -1680,6 +1684,7 @@
 					"isStudentActive",
 					"isForced",
 					"groupNo",
+					"studyYear",
 					"changeNo",
 					"removedAt"
 				],
