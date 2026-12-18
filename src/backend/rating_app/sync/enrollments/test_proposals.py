@@ -328,3 +328,21 @@ def test_compared_counts_attended_rows_of_the_offerings_read_only():
     result = propose_enrollment_changes([_row("u1")], ru)
 
     assert result.compared == 1
+
+
+def test_a_linked_student_absent_from_the_list_is_dropped_despite_a_twin():
+    # Two linked site students share an email and first name; only one is listed.
+    ru = _ru(
+        students=(
+            _student("s1", ud_id="u1", email="twin@example.test"),
+            _student("s2", ud_id="u2", email="twin@example.test"),
+        ),
+        rows={
+            ("ru-off", "s1"): RuEnrollmentRow(id="en1", status="ENROLLED"),
+            ("ru-off", "s2"): RuEnrollmentRow(id="en2", status="ENROLLED"),
+        },
+    )
+
+    result = propose_enrollment_changes([_row("u1", email="twin@example.test")], ru)
+
+    assert _kinds(result) == [("dropped_enrollment", "en2")]

@@ -23,7 +23,7 @@ from rating_app.models import (
 from rating_app.models.choices import EnrollmentStatus
 from rating_app.sync import apply, decisions
 from rating_app.sync import revert as revert_service
-from rating_app.sync.apply import apply_by_policy, approve
+from rating_app.sync.apply import apply_by_policy, approve, reject
 from rating_app.sync.handlers import ChangeStaleError
 from rating_app.sync.handlers.enrollments import (
     apply_dropped_enrollment,
@@ -358,4 +358,35 @@ def test_the_console_approves_one_offering_whole(
     assert states == {"900001": {SyncChangeState.APPLIED}, "900002": {SyncChangeState.PROPOSED}}
     assert set(Enrollment.objects.filter(offering=first).values_list("status", flat=True)) == {
         "DROPPED"
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_rejecting_one_list_keeps_the_student_change_another_list_needs(
+    make_change, user, course_offering_factory
+):
+    first, second = course_offering_factory(), course_offering_factory()
+    student = make_change("new_student", "u1", after={"ukma_data_id": "u1"})
+    needs = [{"kind": "new_student", "key": "u1"}]
+    rejected = make_change(
+        "new_enrollment",
+        f"{first.pk}:u1",
+        after=_enrollment_after(first, "u1", EnrollmentStatus.ENROLLED),
+        requires=needs,
+    )
+    kept = make_change(
+        "new_enrollment",
+        f"{second.pk}:u1",
+        after=_enrollment_after(second, "u1", EnrollmentStatus.ENROLLED),
+        requires=needs,
+    )
+
+    reject([rejected.pk], user)
+
+    states = {c.pk: SyncChange.objects.get(pk=c.pk).state for c in (student, rejected, kept)}
+    assert states == {
+        student.pk: SyncChangeState.PROPOSED,
+        rejected.pk: SyncChangeState.REJECTED,
+        kept.pk: SyncChangeState.PROPOSED,
     }

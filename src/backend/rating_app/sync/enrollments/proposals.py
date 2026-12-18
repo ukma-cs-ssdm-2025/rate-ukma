@@ -154,7 +154,11 @@ def propose_enrollment_changes(
                 result.skipped[SITE_STUDENT_WITHOUT_EMAIL].add(student_id)
                 continue
             # One UKMA Data could not resolve is not dropped for being unresolved.
-            if student is not None and (student.email, student.first_name_key) in listed_identities:
+            if (
+                student is not None
+                and student.ukma_data_id is None
+                and (student.email, student.first_name_key) in listed_identities
+            ):
                 continue
             result.drafts.append(
                 ChangeDraft(

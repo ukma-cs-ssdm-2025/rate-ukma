@@ -59,8 +59,11 @@ class FakeUkmaData:
         *,
         scopes: tuple[str, ...] = ("catalog:read", "students:read"),
         statuses: tuple[datetime.datetime, ...] = (DATA_UPDATED_AT,),
+        late: tuple[ud.Enrollment, ...] = (),
     ) -> None:
         self.rows = rows
+        # Rows a list batch commits after the read reached the end of their year.
+        self.late = late
         self.scopes = scopes
         self.statuses = statuses
         self.status_calls = 0
@@ -84,6 +87,10 @@ class FakeUkmaData:
         after = params.after or 0
         rows = [r for r in self.rows if r.academic_year == year and r.change_no > after]
         window = sorted(rows, key=lambda r: r.change_no)[:1]
+        if len(rows) <= len(window):
+            landed = tuple(r for r in self.late if r.academic_year == year)
+            self.rows += landed
+            self.late = tuple(r for r in self.late if r not in landed)
         return ud.EnrollmentPage(
             items=window,
             cursor=window[-1].change_no if window else after,
@@ -200,3 +207,12 @@ def test_the_mass_drop_guard_counts_only_the_offerings_read(
 
     run = SyncRun.objects.get()
     assert (run.status, run.error) == (SyncRunStatus.FAILED, "mass_drop")
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_fails_when_a_list_batch_lands_after_the_read(offering):
+    run_command(FakeUkmaData((_row("u1"),), late=(_row("u2", change_no=9),)))
+
+    run = SyncRun.objects.get()
+    assert (run.status, run.error) == (SyncRunStatus.FAILED, "data_changed")

@@ -309,7 +309,7 @@ def reject(
         if not _is_current(run):
             return _refuse(approval, "run_not_current")
         proposed = [change for change in changes if change.state == SyncChangeState.PROPOSED]
-        units = _expand_units(proposed, run)
+        units = _expand_units(proposed, run, with_students=False)
         if not proposed:
             return _refuse(approval, "no_proposed_changes")
 
@@ -1125,7 +1125,9 @@ def _supersede_as_dependency_rejected(rows: list[SyncChange], now: datetime) -> 
 _STUDENT_KINDS = frozenset({"link_student", "new_student"})
 
 
-def _expand_units(selected: list[SyncChange], run: SyncRun) -> list[_Unit]:
+def _expand_units(
+    selected: list[SyncChange], run: SyncRun, *, with_students: bool = True
+) -> list[_Unit]:
     """Group the selection into units: an offering's teacher changes and their teachers.
 
     Selecting a link takes its offering's whole unit; selecting a teacher takes
@@ -1185,7 +1187,7 @@ def _expand_units(selected: list[SyncChange], run: SyncRun) -> list[_Unit]:
             # offering's list never leaves its new students behind.
             members = [change] + [
                 student
-                for entry in change.requires
+                for entry in (change.requires if with_students else [])
                 if (pair := _requirement_pair(entry)) is not None
                 and (student := students.get(pair)) is not None
                 and student.pk not in claimed

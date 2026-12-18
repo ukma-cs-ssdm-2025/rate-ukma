@@ -50,9 +50,19 @@ def record_enrollments_run(run: SyncRun, reader: EnrollmentReader) -> SyncRun:
     academic_year = current_academic_year_start()
     before = reader.get_status().data_updated_at
     rows: list[ud.Enrollment] = []
+    cursors: dict[int, int] = {}
     for year in (academic_year, academic_year + 1):
-        rows.extend(read_year(reader, year))
-    if reader.get_status().data_updated_at != before:
+        year_rows = read_year(reader, year)
+        rows.extend(year_rows)
+        cursors[year] = max((row.change_no for row in year_rows), default=0)
+    # UKMA Data numbers each list batch after every earlier one is visible, so a
+    # read to the end of each year is one consistent state. A batch committed
+    # after a year was read would show past its cursor: then the two years, or
+    # the run and the crawl, disagree, and the run fails instead of guessing.
+    if reader.get_status().data_updated_at != before or any(
+        reader.list_enrollments(UkmaDataPageParams(after=cursor, limit=1), year=year).items
+        for year, cursor in cursors.items()
+    ):
         raise EnrollmentDataChangedError()
 
     ru = load_enrollment_snapshot(academic_year)
