@@ -1,21 +1,45 @@
+import { useId, useState } from "react";
+
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { parseAsInteger, parseAsStringEnum, useQueryStates } from "nuqs";
 
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import type { UkmaDataReviewCase } from "@/lib/api/generated";
+import {
+	getUkmaDataStudentCaseRetrieveQueryOptions,
+	useUkmaDataReviewCaseDecide,
+} from "@/lib/api/generated";
+import {
+	caseActionError,
+	groupDecideConfirm,
+	groupDecideLabel,
+	groupResultText,
+} from "../caseActions";
 import {
 	caseDetail,
 	caseKinds,
 	caseStatuses,
 	caseTitle,
 	formatDateTime,
+	groupCases,
 	KIND_SEGMENTS,
 	receivedText,
 	STATUS_LABELS,
 	STATUS_SEGMENTS,
 	waitedFor,
 } from "../reviewCases";
+import type { CaseGroup } from "../reviewCases";
+import { SAME_PERSON_VERDICTS, studentSummary } from "../studentCase";
+import type { StudentSummary } from "../studentCase";
+import { formatCount } from "../syncFormat";
+import { invalidateCaseQueries, NO_RETRY } from "../syncQueries";
+import { Guarded } from "./CaseActions";
 import { DataSegments } from "./DataBits";
+import { ResultLine } from "./ResultLine";
+import type { ActionResult } from "./ResultLine";
 
 const ALL = "all";
 
@@ -91,7 +115,13 @@ export function useCaseSearch() {
 	return { kind, status, page };
 }
 
-function CaseRow({ reviewCase }: Readonly<{ reviewCase: UkmaDataReviewCase }>) {
+function CaseRow({
+	reviewCase,
+	summary,
+}: Readonly<{
+	reviewCase: UkmaDataReviewCase;
+	summary: StudentSummary | undefined;
+}>) {
 	const search = useCaseSearch();
 	return (
 		<li className="relative flex flex-col gap-1.5 px-4 py-3 text-sm hover:bg-muted/50 sm:grid sm:grid-cols-[minmax(0,1fr)_8rem_9rem] sm:items-start sm:gap-x-4 sm:px-5">
@@ -102,9 +132,11 @@ function CaseRow({ reviewCase }: Readonly<{ reviewCase: UkmaDataReviewCase }>) {
 					search={search}
 					className="font-medium break-words after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
 				>
-					{caseTitle(reviewCase)}
+					{summary?.title ?? caseTitle(reviewCase)}
 				</Link>
-				<p className="text-muted-foreground">{caseDetail(reviewCase)}</p>
+				<p className="text-muted-foreground">
+					{summary?.detail ?? caseDetail(reviewCase)}
+				</p>
 			</div>
 			<p className="text-muted-foreground">
 				<span title={formatDateTime(reviewCase.opened_at)}>
@@ -125,24 +157,141 @@ function CaseRow({ reviewCase }: Readonly<{ reviewCase: UkmaDataReviewCase }>) {
 	);
 }
 
-export function ReviewCaseTable({
-	cases,
-}: Readonly<{ cases: readonly UkmaDataReviewCase[] }>) {
+function GroupDecide({
+	group,
+	decideEnabled,
+}: Readonly<{ group: CaseGroup; decideEnabled: boolean }>) {
+	const queryClient = useQueryClient();
+	const decide = useUkmaDataReviewCaseDecide();
+	const [confirming, setConfirming] = useState(false);
+	const [running, setRunning] = useState(false);
+	const [result, setResult] = useState<ActionResult | null>(null);
+	const open = group.items.filter((item) => item.reviewCase.status === "open");
+	if (
+		group.verdict === null ||
+		!SAME_PERSON_VERDICTS.has(group.verdict) ||
+		(open.length === 0 && result === null)
+	) {
+		return null;
+	}
+	const run = async () => {
+		setConfirming(false);
+		setRunning(true);
+		let done = 0;
+		let failure: string | null = null;
+		for (const { reviewCase } of open) {
+			try {
+				await decide.mutateAsync({ caseId: reviewCase.id });
+				done += 1;
+			} catch (error) {
+				failure = caseActionError(error);
+				break;
+			}
+		}
+		setResult({
+			ok: failure === null,
+			text: groupResultText(done, open.length, failure),
+		});
+		setRunning(false);
+		invalidateCaseQueries(queryClient);
+	};
+	const confirm = groupDecideConfirm(
+		open.map((item) => item.summary?.title ?? item.reviewCase.id),
+	);
 	return (
-		<div className="overflow-hidden rounded-xl border bg-card">
-			<div
-				aria-hidden="true"
-				className="hidden border-b px-5 py-2 text-sm text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1fr)_8rem_9rem] sm:gap-x-4"
-			>
-				<span>Справа</span>
-				<span>Відкрито</span>
-				<span className="text-right">Стан</span>
+		<div className="flex flex-col items-start gap-2 sm:items-end">
+			{open.length > 0 ? (
+				<Guarded enabled={decideEnabled}>
+					<Button
+						size="sm"
+						disabled={!decideEnabled || running}
+						onClick={() => setConfirming(true)}
+					>
+						{groupDecideLabel(open.length)}
+					</Button>
+				</Guarded>
+			) : null}
+			<ResultLine className="max-w-80 sm:text-right" result={result} />
+			<ConfirmDialog
+				open={confirming}
+				onOpenChange={setConfirming}
+				onConfirm={() => void run()}
+				title={confirm.title}
+				description={confirm.description}
+				confirmText="Закрити справи"
+			/>
+		</div>
+	);
+}
+
+function GroupCard({
+	group,
+	decideEnabled,
+}: Readonly<{ group: CaseGroup; decideEnabled: boolean }>) {
+	const headingId = useId();
+	return (
+		<section
+			aria-labelledby={headingId}
+			className="overflow-hidden rounded-xl border bg-card"
+		>
+			<div className="flex flex-col gap-3 border-b bg-muted/30 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:px-5">
+				<div className="min-w-0 space-y-1">
+					<h3 id={headingId} className="font-medium">
+						{group.label}{" "}
+						<span className="font-normal text-muted-foreground">
+							· {formatCount(group.items.length)}
+						</span>
+					</h3>
+					{group.advice ? (
+						<p className="text-sm text-muted-foreground">{group.advice}</p>
+					) : null}
+				</div>
+				<GroupDecide group={group} decideEnabled={decideEnabled} />
 			</div>
-			<ul aria-label="Справи UKMA Data" className="divide-y">
-				{cases.map((reviewCase) => (
-					<CaseRow key={reviewCase.id} reviewCase={reviewCase} />
+			<ul aria-label={group.label} className="divide-y">
+				{group.items.map(({ reviewCase, summary }) => (
+					<CaseRow
+						key={reviewCase.id}
+						reviewCase={reviewCase}
+						summary={summary}
+					/>
 				))}
 			</ul>
+		</section>
+	);
+}
+
+export function ReviewCaseTable({
+	cases,
+	decideEnabled,
+}: Readonly<{
+	cases: readonly UkmaDataReviewCase[];
+	decideEnabled: boolean;
+}>) {
+	const studentIds = cases
+		.filter((item) => item.kind === "student_match")
+		.map((item) => item.id);
+	const found = useQueries({
+		queries: studentIds.map((caseId) =>
+			getUkmaDataStudentCaseRetrieveQueryOptions(caseId, NO_RETRY),
+		),
+	});
+	const summaries = new Map<string, StudentSummary>();
+	for (const query of found) {
+		if (query.data) {
+			summaries.set(query.data.id, studentSummary(query.data));
+		}
+	}
+	const groups = groupCases(cases, summaries);
+	return (
+		<div aria-label="Справи UKMA Data" role="region" className="space-y-4">
+			{groups.map((group) => (
+				<GroupCard
+					key={group.key}
+					group={group}
+					decideEnabled={decideEnabled}
+				/>
+			))}
 		</div>
 	);
 }

@@ -38,7 +38,7 @@ type Pending =
 	| { kind: "decide"; reviewCase: UkmaDataReviewCase }
 	| { kind: "merge"; reviewCase: UkmaDataReviewCase; into: string };
 
-function Guarded({
+export function Guarded({
 	enabled,
 	children,
 }: Readonly<{ enabled: boolean; children: ReactNode }>) {

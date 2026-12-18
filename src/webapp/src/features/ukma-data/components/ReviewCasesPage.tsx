@@ -34,6 +34,7 @@ export function ReviewCasesPage() {
 	const [filters, setParams] = useCaseFilterParams();
 	const cases = useUkmaDataReviewCasesList(caseListParams(filters), NO_RETRY);
 	const status = useUkmaDataStatusRetrieve(NO_RETRY);
+	const decideEnabled = status.data?.scopes.includes("review:decide") ?? false;
 	const matching = sortCases(filterCases(cases.data?.items ?? [], filters));
 	const { rows, page, totalPages } = pageSlice(matching, filters.page);
 	return (
@@ -78,7 +79,7 @@ export function ReviewCasesPage() {
 								? `${openCasesLine(cases.data.total)}.`
 								: `Справ за фільтром: ${formatCount(cases.data.total)}.`}
 						</p>
-						<ReviewCaseTable cases={rows} />
+						<ReviewCaseTable cases={rows} decideEnabled={decideEnabled} />
 						{totalPages > 1 ? (
 							<div className="flex flex-wrap items-center justify-between gap-2 text-sm">
 								<span className="text-muted-foreground">

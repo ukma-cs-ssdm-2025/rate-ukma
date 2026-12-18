@@ -257,7 +257,26 @@ Review cases are the records UKMA Data could not match on its own; course merges
 
 **What can be undone.** A merge is undone by an unmerge. A `same_person` decision has no documented undo: say so to the owner before the write. The only decision a case takes is `same_person` («Це та сама людина»): the new record is the student it joined. If the owner says the two are different people, there is no command for it; leave the case open and note it for the owner.
 
-**Which path.** If /data shows the buttons enabled (on live; see «On /data»), decide there: the page records who decided. Otherwise use the parser shell. `cases list` and `cases show` exist only in the shell.
+**Which path.** On live, decide from the backend console (`catalog_sync cases` and `case-decide`, below) or from /data (see «On /data»): both record who decided in «Журнал». The parser shell records no person; use it only when the backend cannot reach UKMA Data.
+
+**Which cases are safe.** Each student case gets a verdict from the record and the one student it joined (UKMA Data joined them on the same email and first name, ADR-0013):
+
+- «Інше лише прізвище» (`surname`): the same patronymic, another surname. A surname change: close as the same person.
+- «Те саме ПІБ, інша програма» (`same_name`): close as the same person.
+- «Інше ім'я чи по батькові» (`other_name`): maybe two people on one email. Leave it open and tell the owner; no decision splits them yet.
+- «Кілька схожих студентів» (`several`) and «Бракує даних для порівняння» (`unknown`): open the case and compare by hand; ask the owner.
+
+### From the backend console
+
+Like the rest of this runbook: `--by` is the superuser the decision is recorded for, and without `--yes` nothing is sent. UKMA Data has no dry run, so the dry run reads each case and checks the key's `review:decide`. The output has student names: run it interactively and never paste it into an issue or PR.
+
+```bash
+python manage.py catalog_sync cases                                    # open student cases, each with its verdict
+python manage.py catalog_sync case-decide <rev_…> <rev_…> --by <username>        # dry run
+python manage.py catalog_sync case-decide <rev_…> <rev_…> --by <username> --yes  # close as the same person
+```
+
+`case-decide` skips a case that is no longer open and a case whose verdict is not `surname` or `same_name`; decide those on /data after the owner's call. A refusal prints its code and the next case goes on; an unavailable UKMA Data stops the run with how many it closed (check `cases` before repeating).
 
 ### From the parser shell
 
@@ -286,7 +305,7 @@ For a `course_match` case the shell has no candidate view: take both course ids 
 
 The buttons work only when the server's UKMA Data key (`UKMA_DATA_API_KEY`, the same key the lists use) has the `review:decide` scope. Live's key has it; staging's has only `review:read`, so on staging the buttons stay disabled with «Тут лише перегляд: рішення змінюють спільні дані САЗ», and the backend refuses every decision before calling UKMA Data. Never give the staging key `review:decide`, and do not read, print, copy or paste a key's value. If the buttons are disabled on live, tell the owner the live key seems to have lost `review:decide`.
 
-1. Open /data → «Справи». Each open case is a row with its names; the list has no buttons. A row opens the case with its details and buttons: «Це та сама людина» for a `student_match` case, «Об'єднати з «Назва»» per candidate for a `course_match` case (the candidate is the discipline that stays). Cases of other kinds say they can be decided only in UKMA Data's own staff section for now. A `student_match` case shows the САЗ record next to the student it joined (and any other similar student): first name, surname, programme, study year and status, read live from UKMA Data, with the fields that differ from the record highlighted. Decide from that table; names are not stored on our side.
+1. Open /data → «Справи». Cases come in groups: student cases by verdict (see «Which cases are safe»), the rest by kind. A student row shows the names (for a surname change, «Старе → Нове Ім'я По батькові») and both programmes with the study year. A group whose verdict is the same person has «Закрити всі N: це ті самі люди»: its confirm lists every name, and the cases close one by one, stopping at the first failure («Закрито K з N.»). Other rows have no buttons. A row opens the case with its details and buttons: «Це та сама людина» for a `student_match` case, «Об'єднати з «Назва»» per candidate for a `course_match` case (the candidate is the discipline that stays). Cases of other kinds say they can be decided only in UKMA Data's own staff section for now. A `student_match` case shows the САЗ record next to the student it joined (and any other similar student): first name, surname, programme, study year and status, read live from UKMA Data, with the fields that differ from the record highlighted. Decide from that table; names are not stored on our side.
 2. Press the button. The confirm names the case or both courses and says that the change affects the shared САЗ data. It is the only check before the write: read it to the owner and press the confirm only on their ok.
 3. The row shows the result: «✓ …» when done, or UKMA Data's reason. The case moves to «Стан: Вирішені» with the badge «Вирішено».
 4. Every attempt that reaches UKMA Data appears in «Журнал і правила» → «Журнал» as «Рішення в UKMA Data» with who, what, and any refusal or error. A done merge has «Роз'єднати» there.

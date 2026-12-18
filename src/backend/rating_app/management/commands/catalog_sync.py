@@ -2,7 +2,8 @@
 
 `status`, `show` and `log` read; `apply`, `reject`, `revert`, `answer` and
 `policy` run as a dry run unless `--yes` is given, and `--by <username>` names the
-superuser the decision is recorded for. Runbook: docs/runbooks/catalog-sync-console.md.
+superuser the decision is recorded for. `cases` and `case-decide` read and close
+UKMA Data's student cases the same way. Runbook: docs/runbooks/catalog-sync-console.md.
 """
 
 from __future__ import annotations
@@ -22,6 +23,18 @@ from django.utils import timezone
 import structlog
 import waffle
 
+from rating_app.application_schemas import ukma_data_api as ud
+from rating_app.application_schemas.ukma_data_params import (
+    UKMA_DATA_MAX_PAGE_SIZE,
+    UkmaDataReviewCaseParams,
+)
+from rating_app.exception.ukma_data_exceptions import (
+    UkmaDataDecisionNotFoundError,
+    UkmaDataDecisionRefusedError,
+    UkmaDataForbiddenError,
+    UkmaDataNotConfiguredError,
+    UkmaDataUnavailableError,
+)
 from rating_app.models import (
     SyncApproval,
     SyncApprovalOutcome,
@@ -32,7 +45,18 @@ from rating_app.models import (
     SyncRunStatus,
     SyncSource,
 )
-from rating_app.sync import answers, decisions, journal, policies, questions, review, selection
+from rating_app.models.sync import UkmaDataDecisionAction
+from rating_app.services.ukma_data_service import UkmaDataService
+from rating_app.sync import (
+    answers,
+    case_decisions,
+    decisions,
+    journal,
+    policies,
+    questions,
+    review,
+    selection,
+)
 from rating_app.sync import console as text
 from rating_app.sync.constants import SWITCH_NAME
 from rating_app.sync.kinds import KIND_BY_NAME, KINDS, NEVER_AUTO_KINDS
@@ -85,6 +109,14 @@ class Command(BaseCommand):
         log.add_argument("--limit", type=int, default=20)
         log.add_argument("--json", action="store_true")
 
+        sub.add_parser("cases", help="Open UKMA Data student cases with a verdict each")
+
+        case_decide = sub.add_parser(
+            "case-decide", help="Close student cases as the same person (dry run unless --yes)"
+        )
+        case_decide.add_argument("case_ids", nargs="+", help="rev_… ids from `cases`")
+        self._write_args(case_decide)
+
         policy = sub.add_parser("policy", help="List policies, or set one kind")
         policy.add_argument("kind", nargs="?")
         policy.add_argument("mode", nargs="?", choices=["auto", "needs_approval"])
@@ -116,8 +148,21 @@ class Command(BaseCommand):
             "log": self._log,
             "answer": self._answer,
             "policy": self._policy,
+            "cases": self._cases,
+            "case-decide": self._case_decide,
         }
-        handlers[action](options)
+        try:
+            handlers[action](options)
+        except UkmaDataNotConfiguredError as exc:
+            raise CommandError("UKMA Data не налаштовано: немає UKMA_DATA_URL чи ключа.") from exc
+        except UkmaDataForbiddenError as exc:
+            raise CommandError(
+                f"Ключ UKMA Data цього сервера не має доступу: {exc.detail}"
+            ) from exc
+        except UkmaDataUnavailableError as exc:
+            raise CommandError(
+                f"UKMA Data не відповіла ({exc.detail}). Нічого не змінено."
+            ) from exc
 
     def _say(self, *lines: str) -> None:
         for line in lines:
@@ -418,6 +463,89 @@ class Command(BaseCommand):
             )
             label = text.POLICY_LABELS.get(item["kind"], item["kind"])
             self._say(f"{label:<32}{mode:<20}{item['kind']:<22}{who}"[: text.WIDTH].rstrip())
+
+    def _cases(self, options: dict[str, Any]) -> None:
+        service = UkmaDataService()
+        page = service.list_review_cases(
+            UkmaDataReviewCaseParams(
+                limit=UKMA_DATA_MAX_PAGE_SIZE, status="open", kind="student_match"
+            )
+        )
+        self._say(f"Відкриті справи студентів: {text.number(page.total)}.")
+        for item in page.items:
+            self._say(*_case_lines(service.get_student_case(item.id)))
+
+    def _case_decide(self, options: dict[str, Any]) -> None:
+        user = _decider(options)
+        service = UkmaDataService()
+        if not case_decisions.can_decide(service):
+            raise CommandError("Ключ UKMA Data цього сервера не має review:decide: лише перегляд.")
+        open_cases: list[ud.StudentCase] = []
+        for case_id in options["case_ids"]:
+            try:
+                found = service.get_student_case(case_id)
+            except UkmaDataDecisionNotFoundError as exc:
+                raise CommandError(f"UKMA Data не знає справи {case_id}.") from exc
+            if found.status != ud.Status.open:
+                self._say(f"{case_id}: уже не чекає рішення ({found.status}), пропускаю.")
+                continue
+            self._say(*_case_lines(found))
+            if case_decisions.student_verdict(found) not in case_decisions.SAME_PERSON_VERDICTS:
+                self._say(f"{case_id}: рекомендації «та сама людина» немає, пропускаю.")
+                continue
+            open_cases.append(found)
+        verb = "Закриваю" if options["yes"] else "Закрило б"
+        self._say(
+            f"{verb} як «та сама людина»: {text.number(len(open_cases))}, "
+            f"від імені {user.username}. Запис лишається в студента, до якого приєднаний."
+        )
+        if not options["yes"]:
+            self._say(DRY_RUN, TO_WRITE)
+            return
+        done = 0
+        for found in open_cases:
+            try:
+                row = case_decisions.attempt(
+                    service,
+                    user,
+                    UkmaDataDecisionAction.DECIDE_CASE,
+                    found.id,
+                    "",
+                    lambda case_id=found.id: service.decide_case(case_id),
+                )
+            except UkmaDataDecisionRefusedError as exc:
+                self._say(f"{found.id}: UKMA Data відмовила ({exc.reason}).")
+                continue
+            except UkmaDataDecisionNotFoundError:
+                self._say(f"{found.id}: UKMA Data не знає цієї справи.")
+                continue
+            except UkmaDataUnavailableError as exc:
+                raise CommandError(
+                    f"{found.id}: UKMA Data не відповіла, рішення могло й не записатися. "
+                    f"Закрито до того: {done}. Перевірте `cases`, перш ніж повторювати."
+                ) from exc
+            done += 1
+            self._say(f"{found.id}: закрито, рішення #{row.pk} у журналі.")
+        self._say(f"Закрито {text.number(done)} з {text.number(len(open_cases))}.")
+
+
+def _person_text(person: ud.CasePerson | ud.CasePerson1) -> str:
+    name = " ".join(
+        part for part in (person.last_name, person.first_name, person.middle_name) if part
+    )
+    year = "" if person.study_year is None else f", {person.study_year} рік"
+    status = "" if person.status is None else f", {person.status}"
+    return f"{name} ({person.programme or 'без програми'}{year}{status})"
+
+
+def _case_lines(found: ud.StudentCase) -> list[str]:
+    """PII: names. Run interactively only, never paste into an issue or PR (runbook)."""
+    verdict = case_decisions.student_verdict(found)
+    return [
+        f"{found.id}  {case_decisions.VERDICT_TEXT[verdict]}",
+        f"  новий запис: {_person_text(found.record)}",
+        *(f"  студент:     {_person_text(person)}" for person in found.candidates),
+    ]
 
 
 def _failure_text(result: decisions.DecisionResult) -> str:

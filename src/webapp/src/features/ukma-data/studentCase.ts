@@ -136,3 +136,113 @@ export function studentComparison(
 		summary: summaryText(rows, found.joined_student_id !== null),
 	};
 }
+
+export type StudentVerdict =
+	| "surname"
+	| "same_name"
+	| "other_name"
+	| "several"
+	| "unknown";
+
+export const SAME_PERSON_VERDICTS: ReadonlySet<StudentVerdict> = new Set([
+	"surname",
+	"same_name",
+]);
+
+export const VERDICT_TEXT = {
+	surname: {
+		label: "Інше лише прізвище",
+		advice:
+			"Ім'я, по батькові й пошта ті самі: схоже, людина змінила прізвище. Рекомендація: це та сама людина.",
+	},
+	same_name: {
+		label: "Те саме ПІБ, інша програма",
+		advice: "Ім'я, прізвище й пошта ті самі. Рекомендація: це та сама людина.",
+	},
+	other_name: {
+		label: "Інше ім'я чи по батькові",
+		advice:
+			"Можливо, це різні люди з однією поштою. Не закривайте справу: розділити їх звідси поки не можна.",
+	},
+	several: {
+		label: "Кілька схожих студентів",
+		advice: "Відкрийте справу й порівняйте кожного.",
+	},
+	unknown: {
+		label: "Бракує даних для порівняння",
+		advice: "У САЗ немає по батькові. Відкрийте справу й порівняйте.",
+	},
+} satisfies Record<StudentVerdict, { label: string; advice: string }>;
+
+const sameText = (
+	left: string | null | undefined,
+	right: string | null | undefined,
+) => normalized(left ?? "") === normalized(right ?? "");
+
+export function studentVerdict(found: UkmaDataStudentCase): StudentVerdict {
+	const [other, ...rest] = found.candidates;
+	if (other === undefined || rest.length > 0) {
+		return "several";
+	}
+	const { record } = found;
+	if (!record.middle_name || !other.middle_name) {
+		return "unknown";
+	}
+	if (
+		!sameText(record.first_name, other.first_name) ||
+		!sameText(record.middle_name, other.middle_name)
+	) {
+		return "other_name";
+	}
+	return sameText(record.last_name, other.last_name) ? "same_name" : "surname";
+}
+
+const fullName = (person: CasePerson): string =>
+	[person.last_name, person.first_name, person.middle_name]
+		.filter(Boolean)
+		.join(" ");
+
+const studyText = (person: CasePerson): string =>
+	[
+		person.programme ?? "програма невідома",
+		person.study_year === null ? null : `${person.study_year} рік`,
+	]
+		.filter(Boolean)
+		.join(", ");
+
+export interface StudentSummary {
+	verdict: StudentVerdict;
+	title: string;
+	detail: string;
+}
+
+function pairTitle(
+	verdict: StudentVerdict,
+	record: CasePerson,
+	other: CasePerson,
+): string {
+	if (verdict === "same_name") {
+		return fullName(record);
+	}
+	if (verdict === "surname") {
+		const given = [record.first_name, record.middle_name]
+			.filter(Boolean)
+			.join(" ");
+		return `${other.last_name} → ${record.last_name} ${given}`;
+	}
+	return `${fullName(other)} / ${fullName(record)}`;
+}
+
+export function studentSummary(found: UkmaDataStudentCase): StudentSummary {
+	const verdict = studentVerdict(found);
+	const { record } = found;
+	const [other] = orderedCandidates(found);
+	if (other === undefined) {
+		return { verdict, title: fullName(record), detail: studyText(record) };
+	}
+	return {
+		verdict,
+		title: pairTitle(verdict, record, other),
+		detail: `${studyText(other)} → ${studyText(record)}`,
+	};
+}
