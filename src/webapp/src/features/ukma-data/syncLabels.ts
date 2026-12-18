@@ -94,7 +94,7 @@ export const KIND_LABELS = {
 	merge_courses: "Об'єднання дисциплін",
 	removed_course: "Дисципліна зникла з САЗ",
 	removed_offering: "Семестр зник з САЗ",
-	cancelled_offering: "Курс не відбувся",
+	cancelled_offering: "Курс не відбувся або зник з САЗ",
 } satisfies Record<SyncKind, string>;
 
 export const KIND_TAB_LABELS = {
@@ -119,7 +119,7 @@ export const KIND_TAB_LABELS = {
 	merge_courses: "Об'єднання",
 	removed_course: "Дисципліни",
 	removed_offering: "Семестри дисциплін",
-	cancelled_offering: "Курси, що не відбулися",
+	cancelled_offering: "Не відбулися або зникли",
 } satisfies Record<SyncKind, string>;
 
 export const SKIP_REASONS = [

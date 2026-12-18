@@ -62,11 +62,12 @@ class StudentRepository(IDomainOrmRepository[StudentDTO, Student]):
 
         UKMA reuses emails across students years apart, so only students whose
         first name the account carries qualify, and the most recent program start wins.
+        The letter case is ignored: САЗ and Microsoft spell one address differently.
         """
         candidates = [
             student
             for student in self._build_base_queryset()
-            .filter(email=email, user__isnull=True)
+            .filter(email__iexact=email, user__isnull=True)
             .order_by(F("program_start_academic_year_start").desc(nulls_last=True), "id")
             if account_name_matches(student.first_name, account_first_name, account_last_name)
         ]
