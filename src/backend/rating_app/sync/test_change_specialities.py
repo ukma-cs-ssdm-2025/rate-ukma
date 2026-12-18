@@ -8,6 +8,7 @@ import pytest
 
 from rating_app.models import (
     CourseOfferingSpeciality,
+    Speciality,
     SyncApprovalOutcome,
     SyncChangeState,
     SyncPolicyMode,
@@ -156,3 +157,18 @@ def test_a_speciality_removed_since_the_run_makes_the_change_stale(admin, offeri
     removal.refresh_from_db()
     assert removal.state == SyncChangeState.SUPERSEDED
     assert _names(offering) == {SE}
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_revert_fails_whole_when_the_removed_speciality_was_renamed(admin, offering, removal):
+    result = _apply(removal, admin)
+    assert result.approval_id is not None
+    Speciality.objects.filter(name=SE).update(name="Інша назва")
+
+    reverted = decisions.revert(result.approval_id, admin, dry_run=False)
+
+    assert reverted.outcome == SyncApprovalOutcome.FAILED
+    removal.refresh_from_db()
+    assert removal.state == SyncChangeState.APPLIED
+    assert _names(offering) == {CS}

@@ -143,6 +143,8 @@ def value_pairs(after: Mapping[str, Any], before: Mapping[str, Any]) -> list[Fie
     for name, value in after.items():
         if name == "display":
             continue
+        if name == "saz_code" and "specialities_removed" in after:
+            continue  # names the card; a speciality removal never edits the code
         if name == "terms":
             pairs |= _term_pairs(value, before.get("terms"))
         elif name == "semester":

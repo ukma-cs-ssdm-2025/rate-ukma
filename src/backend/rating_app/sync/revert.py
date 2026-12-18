@@ -597,13 +597,15 @@ def _restore_removed_specialities(offering_id: uuid.UUID, change: SyncChange) ->
     speciality_ids = dict(
         Speciality.objects.filter(name__in={name for name, _ in removed}).values_list("name", "id")
     )
+    if len(speciality_ids) != len({name for name, _ in removed}):
+        # A speciality renamed or deleted since: fail the whole revert, never half.
+        raise ValueError(f"revert_speciality_missing:{change.pk}")
     CourseOfferingSpeciality.objects.bulk_create(
         [
             CourseOfferingSpeciality(
                 offering_id=offering_id, speciality_id=speciality_ids[name], type_kind=kind
             )
             for name, kind in sorted(removed)
-            if name in speciality_ids
         ],
         ignore_conflicts=True,
     )

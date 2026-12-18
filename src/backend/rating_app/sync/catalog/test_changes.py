@@ -725,9 +725,9 @@ def test_a_speciality_ukma_data_knows_but_does_not_list_is_proposed_for_removal(
 
     assert draft.target_id == "ru-offering"
     assert semester_year(draft.after) is not None
-    assert ("specialities", "Інженерія програмного забезпечення", "") in value_pairs(
-        draft.after, draft.before
-    )
+    assert value_pairs(draft.after, draft.before) == [
+        ("specialities", "Інженерія програмного забезпечення", "")
+    ]
     assert draft.after["specialities_removed"] == [
         {"name": "Інженерія програмного забезпечення", "kind": "COMPULSORY"}
     ]
