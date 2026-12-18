@@ -48,6 +48,9 @@ KINDS: tuple[SyncKind, ...] = (
     SyncKind("new_offering", CATALOG, NEW, 40),
     SyncKind("link_offering", CATALOG, LINK, 41),
     SyncKind("change_offering", CATALOG, CHANGE, 42),
+    # A speciality row САЗ does not list: older scrapes wrote rows no sync took
+    # back. Removing one can take a mandatory course out of a student's plan.
+    SyncKind("change_specialities", CATALOG, CHANGE, 43, never_auto=True),
     SyncKind("teacher_created", TEACHERS, NEW, 50),
     SyncKind("teacher_link_added", TEACHERS, CHANGE, 51),
     SyncKind("teacher_link_removed", TEACHERS, CHANGE, 52),
@@ -85,6 +88,7 @@ KIND_LISTS: dict[str, tuple[str, ...]] = {
     "new_offering": ("offerings",),
     "link_offering": ("offerings",),
     "change_offering": ("offerings",),
+    "change_specialities": ("offerings",),
     "teacher_created": (),
     "teacher_link_added": (),
     "teacher_link_removed": (),

@@ -138,3 +138,13 @@ Extends the 2026-12-18 update. That path needs UKMA Data to list the old code as
 - **Unchanged.** Apply, the stale check, never-auto and revert are the 2026-12-10 ones; the console and /data say what САЗ did in the note.
 
 Considered: hiding the duplicate in the ІНП without a decision (rejected for the reason the 2026-12-10 update gives); a one-off script on live (rejected: no hand edits on prod, and the proposal survives every later sync because it reads only Rate UKMA's own rows).
+
+## Update 2026-12-19: A Speciality САЗ Does Not List Is Proposed for Removal
+
+The catalog read only ever added speciality rows to an offering (`specialities_added` in `change_offering`). A row an older scrape wrote stayed forever, even when САЗ no longer lists that programme on the card. 367003 is the reported case: САЗ lists «Комп'ютерні науки» only, but the site held a second compulsory row for «Інженерія програмного забезпечення». The course page showed both, and the ІНП counts compulsory rows as mandatory courses (`_mandatory_courses`).
+
+- **Proposal.** The kind `change_specialities` (group `change`, one per linked offering) removes the rows whose name is a programme UKMA Data knows but does not list on that card. Two cases prove nothing, so they are never proposed: a name UKMA Data has no programme for (an old or renamed programme), and a card where UKMA Data lists no programme at all (it may not have parsed them). On 2026-12-19, of 615 linked offerings with a row UKMA Data does not list, 377 have no programme in UKMA Data and 243 rows name a programme it does not know; 6 rows pass the rule.
+- **Never automatic.** A removed compulsory row takes the course out of the mandatory list of every student of that speciality, so a person approves each one.
+- **Stale check and revert.** `before` holds the offering's rows at the read. A row added since keeps the change fresh; a row removed since makes it stale. A revert writes the removed rows back with their kind, and is blocked once a row the apply kept is gone.
+
+Considered: removing every row UKMA Data does not list (rejected: 620 old rows hang on names or cards UKMA Data cannot speak for); a one-off delete on live (rejected: no hand edits on prod, and a proposal survives every later sync).

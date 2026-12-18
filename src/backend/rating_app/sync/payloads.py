@@ -158,6 +158,15 @@ class ChangeOfferingPayload(Payload):
     specialities_added: list[SpecialityPayload] | None = None
 
 
+class ChangeSpecialitiesPayload(Payload):
+    """Speciality rows to remove from a linked offering: names UKMA Data knows
+    but does not list on this card, while it lists at least one other."""
+
+    saz_code: str
+    semester: SemesterPayload
+    specialities_removed: list[SpecialityPayload]
+
+
 class MergeCourseEntry(SyncPayload):
     id: str
     title: str
@@ -295,6 +304,7 @@ PAYLOADS: dict[str, type[BaseModel]] = {
     "new_offering": NewOfferingPayload,
     "link_offering": UkmaDataIdPayload,
     "change_offering": ChangeOfferingPayload,
+    "change_specialities": ChangeSpecialitiesPayload,
     "teacher_created": TeacherCreatedPayload,
     "teacher_link_added": TeacherLinkAddedPayload,
     "teacher_link_removed": TeacherLinkRemovedPayload,
