@@ -54,7 +54,7 @@ test.describe("Personal plan (US-5.1, US-5.10a)", () => {
 			courseLink.click(),
 		]);
 
-		await expect(coursePage).toHaveURL(new RegExp(`${href}$`));
+		await expect(coursePage).toHaveURL(new RegExp(`${href}/?$`));
 		await expect(dialog).toBeVisible();
 	});
 });
