@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+
 import { Button } from "@/components/ui/Button";
 import { formatDecimalValue } from "@/features/courses/courseFormatting";
 import { getDifficultyTone, getUsefulnessTone } from "@/lib/score-tone";
@@ -62,7 +64,15 @@ export function CatalogCourseRow({
 				)}
 			/>
 			<div className="flex min-w-0 grow basis-60 flex-col gap-0.5">
-				<span className="text-sm font-medium">{course.title}</span>
+				<Link
+					to="/courses/$courseId"
+					params={{ courseId: course.id }}
+					target="_blank"
+					rel="noopener"
+					className="w-fit text-sm font-medium hover:text-primary hover:underline"
+				>
+					{course.title}
+				</Link>
 				<span className="text-xs text-muted-foreground">
 					{[
 						facultyName,
