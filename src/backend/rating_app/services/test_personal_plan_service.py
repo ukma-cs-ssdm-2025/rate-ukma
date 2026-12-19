@@ -6,6 +6,7 @@ import pytest
 from freezegun import freeze_time
 
 from rating_app.application_schemas.personal_plan import (
+    CourseAttendance,
     MandatoryCourse,
     OfferingTermLoad,
     PlanCoursePutParams,
@@ -82,6 +83,8 @@ def plan_repo():
     repo.get_taken_courses.return_value = []
     repo.get_planned_courses.return_value = []
     repo.get_mandatory_courses.return_value = []
+    repo.get_speciality_attendance.return_value = []
+    repo.get_offerings_with_enrollments.side_effect = set
     repo.get_planned_course.return_value = None
     return repo
 
@@ -185,13 +188,13 @@ def test_get_plan_uses_cohort_curriculum_for_years_already_reached(get_plan, pla
     cohort = _make_course()
     newer = _make_course()
     plan_repo.get_mandatory_courses.return_value = [
-        _make_mandatory(newer, _compulsory_offering(2024), study_year=1),
-        _make_mandatory(cohort, _compulsory_offering(2023), study_year=1),
+        _make_mandatory(newer, _compulsory_offering(2025), study_year=2),
+        _make_mandatory(cohort, _compulsory_offering(2024), study_year=2),
     ]
 
     plan = get_plan(_make_student(program_start=2023))
 
-    assert [c.course_id for c in _semester(plan, 1, SemesterTerm.FALL).main] == [cohort.course_id]
+    assert [c.course_id for c in _semester(plan, 2, SemesterTerm.FALL).main] == [cohort.course_id]
 
 
 @freeze_time(TODAY)
@@ -223,6 +226,100 @@ def test_get_plan_lists_course_once_when_mandatory_in_two_offerings(get_plan, pl
 
     planned = [c for year in plan.plan_years for semester in year.semesters for c in semester.main]
     assert [c.credits for c in planned] == [Decimal("5.0")]
+
+
+@freeze_time(TODAY)
+def test_get_plan_leaves_out_mandatory_course_of_a_semester_that_is_over(get_plan, plan_repo):
+    missed = _make_course()
+    plan_repo.get_mandatory_courses.return_value = [
+        _make_mandatory(missed, _compulsory_offering(2023), study_year=1)
+    ]
+
+    plan = get_plan(_make_student(program_start=2023))
+
+    assert _semester(plan, 1, SemesterTerm.FALL).main == []
+
+
+@freeze_time(TODAY)
+def test_get_plan_keeps_taken_mandatory_course_of_a_semester_that_is_over(get_plan, plan_repo):
+    offering = _compulsory_offering(2023)
+    course = _make_course(offering)
+    plan_repo.get_taken_courses.return_value = [TakenCourse(course=course, offering=offering)]
+    plan_repo.get_mandatory_courses.return_value = [_make_mandatory(course, offering, study_year=1)]
+
+    plan = get_plan(_make_student(program_start=2023))
+
+    assert [c.course_id for c in _semester(plan, 1, SemesterTerm.FALL).main] == [course.course_id]
+
+
+@freeze_time(TODAY)
+def test_get_plan_keeps_mandatory_course_of_the_current_semester(get_plan, plan_repo):
+    course = _make_course()
+    plan_repo.get_mandatory_courses.return_value = [
+        _make_mandatory(course, _compulsory_offering(2024), study_year=2)
+    ]
+
+    plan = get_plan(_make_student(program_start=2023))
+
+    assert [c.course_id for c in _semester(plan, 2, SemesterTerm.FALL).main] == [course.course_id]
+
+
+def _earlier_cohort(course: PlanCourseSource, size: int, took: int) -> list[CourseAttendance]:
+    """A cohort that started in 2022, of which `took` students took the course in 2023."""
+    first_year = uuid.uuid4()
+    other = uuid.uuid4()
+    rows = []
+    for index in range(size):
+        student_id = uuid.uuid4()
+        second_year = course.course_id if index < took else other
+        rows += [
+            CourseAttendance(student_id=student_id, course_id=first_year, academic_year_start=2022),
+            CourseAttendance(
+                student_id=student_id, course_id=second_year, academic_year_start=2023
+            ),
+        ]
+    return rows
+
+
+@pytest.mark.parametrize(
+    ("cohort_size", "took", "in_plan"),
+    [
+        pytest.param(20, 18, True, id="most of the speciality took it"),
+        pytest.param(20, 0, False, id="nobody of the speciality took it"),
+        pytest.param(20, 2, False, id="a tenth of the speciality took it"),
+        pytest.param(0, 0, True, id="new programme with no history"),
+        pytest.param(5, 0, True, id="history too small to judge"),
+    ],
+)
+@freeze_time(TODAY)
+def test_get_plan_adds_future_mandatory_course_by_how_many_earlier_cohorts_took(
+    get_plan, plan_repo, cohort_size, took, in_plan
+):
+    course = _make_course()
+    plan_repo.get_mandatory_courses.return_value = [
+        _make_mandatory(course, _compulsory_offering(2023), study_year=2)
+    ]
+    plan_repo.get_speciality_attendance.return_value = _earlier_cohort(course, cohort_size, took)
+
+    plan = get_plan(_make_student(program_start=2024))
+
+    planned = [c.course_id for c in _semester(plan, 2, SemesterTerm.FALL).main]
+    assert planned == ([course.course_id] if in_plan else [])
+
+
+@freeze_time(TODAY)
+def test_get_plan_ignores_compulsory_offering_that_never_ran(get_plan, plan_repo):
+    course = _make_course()
+    plan_repo.get_mandatory_courses.return_value = [
+        _make_mandatory(course, _compulsory_offering(2023), study_year=2)
+    ]
+    plan_repo.get_speciality_attendance.return_value = _earlier_cohort(course, 20, 0)
+    plan_repo.get_offerings_with_enrollments.side_effect = None
+    plan_repo.get_offerings_with_enrollments.return_value = set()
+
+    plan = get_plan(_make_student(program_start=2024))
+
+    assert [c.course_id for c in _semester(plan, 2, SemesterTerm.FALL).main] == [course.course_id]
 
 
 def _place(service, plan_repo, course: PlanCourseSource) -> uuid.UUID:

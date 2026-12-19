@@ -1,8 +1,9 @@
 import uuid
 
-from django.db.models import Prefetch, QuerySet
+from django.db.models import Case, F, Prefetch, QuerySet, Value, When
 
 from rating_app.application_schemas.personal_plan import (
+    CourseAttendance,
     MandatoryCourse,
     PlanCoursePutParams,
     PlanCourseSource,
@@ -70,6 +71,42 @@ class PersonalPlanRepository:
             for offering in offerings.select_related("course__department__faculty")
             if offering.study_year is not None
         ]
+
+    def get_speciality_attendance(
+        self, speciality_id: uuid.UUID, education_level: EducationLevel | None
+    ) -> list[CourseAttendance]:
+        """Which course each student of the speciality attended in which academic year."""
+        enrollments = Enrollment.objects.filter(
+            student__speciality_id=speciality_id, status__in=ATTENDED_ENROLLMENT_STATUSES
+        )
+        if education_level:
+            enrollments = enrollments.filter(student__education_level=education_level)
+        rows = (
+            enrollments.annotate(
+                academic_year_start=Case(
+                    When(
+                        offering__semester__term=SemesterTerm.FALL,
+                        then=F("offering__semester__year"),
+                    ),
+                    default=F("offering__semester__year") - Value(1),
+                )
+            )
+            .values_list("student_id", "offering__course_id", "academic_year_start")
+            .distinct()
+        )
+        return [
+            CourseAttendance(student_id=student_id, course_id=course_id, academic_year_start=year)
+            for student_id, course_id, year in rows
+        ]
+
+    def get_offerings_with_enrollments(self, offering_ids: list[uuid.UUID]) -> set[uuid.UUID]:
+        return set(
+            Enrollment.objects.filter(
+                offering_id__in=offering_ids, status__in=ATTENDED_ENROLLMENT_STATUSES
+            )
+            .values_list("offering_id", flat=True)
+            .distinct()
+        )
 
     def get_planned_courses(self, student_id: uuid.UUID) -> list[PlannedCourseEntry]:
         planned = self._build_planned_queryset().filter(student_id=student_id)

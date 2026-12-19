@@ -18,7 +18,7 @@ This document serves as the central index and log for all significant **Architec
 * [ADR-0009](0009-feature-flags.md) - Feature Flags with django-waffle
 * [ADR-0010](0010-feed-event-table.md) - Feed Sources via a Materialised `feed_event` Table
 * [ADR-0011](0011-saz-data-service.md) - САЗ Data Through a Separate UKMA Data Service
-* [ADR-0012](0012-inp-plan-storage.md) - ІНП Plan Stored in the Backend as One Record per Planned Course
+* [ADR-0012](0012-inp-plan-storage.md) - ІНП Plan Stored in the Backend as One Record per Planned Course (updated 2026-12-19: mandatory courses follow what the student and their speciality took)
 * [ADR-0013](0013-student-identity.md) - A Student Is Matched by Programme Record and First Name, Not by Email
 * [ADR-0014](0014-parser-observability.md) - UKMA Data Observability with Grafana Alloy and Grafana Cloud
 * [ADR-0015](0015-parser-single-live-environment.md) - One Live Environment for UKMA Data, Promoted from Staging
