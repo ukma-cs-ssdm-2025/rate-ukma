@@ -278,8 +278,9 @@ def test_speciality_filter_matches_the_fall_term_of_a_fall_and_spring_offering(
         offering=offering, speciality=speciality, type_kind="COMPULSORY"
     )
     url = (
-        f"/api/v1/courses/?speciality={speciality.id}&type_kind=COMPULSORY"
-        "&semester_year=2026–2027&semester_terms=FALL"
+        reverse("course-list")
+        + f"?speciality={speciality.id}&type_kind=COMPULSORY"
+        + "&semester_year=2026–2027&semester_terms=FALL"
     )
 
     # Act
