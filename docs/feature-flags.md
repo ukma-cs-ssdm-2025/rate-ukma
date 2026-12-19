@@ -199,9 +199,9 @@ convenience affordance, **not** a security boundary.
 
 **From the browser console** (helpers exposed on `window`):
 ```js
-featureFlags.set("fe_feed", true)   // force on,  then reload
-featureFlags.set("fe_feed", false)  // force off, then reload
-featureFlags.clear("fe_feed")        // back to the server value
+featureFlags.set("fe_rate_flow", true)   // force on,  then reload
+featureFlags.set("fe_rate_flow", false)  // force off, then reload
+featureFlags.clear("fe_rate_flow")        // back to the server value
 featureFlags.clearAll()                                // drop all overrides
 featureFlags.list()                                    // inspect current overrides
 ```
@@ -210,12 +210,12 @@ featureFlags.list()                                    // inspect current overri
 ```ts
 import { setFeatureFlagOverride } from "../shared/feature-flags";
 
-await setFeatureFlagOverride(page, "fe_feed", true);
+await setFeatureFlagOverride(page, "fe_rate_flow", true);
 await page.goto(...);
 ```
 Cover both variants by setting the flag on in one case and off in another (see
-`src/webapp/src/features/feed/components/FeedStrip.test.tsx` for the `fe_feed`
-on/off pair).
+`src/webapp/src/features/instructors/components/CourseInstructors.test.tsx` for
+the `fe_course_instructors` on/off pair).
 
 ## Test
 
@@ -235,9 +235,9 @@ not check it.
 - **Frontend** — pass `flags` to `renderWithProviders`, which seeds the
   `FeatureFlagsContext` directly (no network, no mock):
   ```tsx
-  render(<FeedStrip />, { flags: { fe_feed: true } });
+  render(<CourseInstructors courseId="c-1" />, { flags: { fe_course_instructors: true } });
   ```
-  Default is all-off. Test **both** states (see `FeedStrip.test.tsx`). For
+  Default is all-off. Test **both** states (see `CourseInstructors.test.tsx`). For
   hook/provider internals, mirror
   `src/webapp/src/lib/feature-flags/FeatureFlagsContext.test.tsx`.
 

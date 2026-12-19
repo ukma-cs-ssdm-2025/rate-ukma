@@ -13,7 +13,7 @@ import type { FeatureFlagName } from "./useFeatureFlag";
 
 const FLAGS_QUERY_KEY = ["/api/v1/flags/"];
 const mockUseFlagsList = vi.fn();
-const FE_EXAMPLE: FeatureFlagName = "fe_feed";
+const FE_EXAMPLE: FeatureFlagName = "fe_rate_flow";
 
 const { authState } = vi.hoisted(() => ({
 	authState: {

@@ -20,15 +20,10 @@ export interface UseFeedReturn {
 interface UseFeedOptions {
 	limit?: number;
 	infinite?: boolean;
-	enabled?: boolean;
 }
 
 export function useFeed(options: UseFeedOptions = {}): UseFeedReturn {
-	const {
-		limit = DEFAULT_PAGE_SIZE,
-		infinite = true,
-		enabled = true,
-	} = options;
+	const { limit = DEFAULT_PAGE_SIZE, infinite = true } = options;
 	const params = { limit };
 
 	const {
@@ -44,7 +39,6 @@ export function useFeed(options: UseFeedOptions = {}): UseFeedReturn {
 		query: {
 			initialPageParam: undefined,
 			getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
-			enabled,
 		},
 	});
 

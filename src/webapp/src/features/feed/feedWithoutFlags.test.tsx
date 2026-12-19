@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FeedStrip } from "@/features/feed/components/FeedStrip";
 import { FeedPage } from "@/features/feed/components/FeedPage";
-import { renderWithProviders, screen, waitFor } from "@/test-utils/render";
+import { renderWithProviders, waitFor } from "@/test-utils/render";
 
 const { fetcherMock } = vi.hoisted(() => ({
 	fetcherMock: vi.fn(),
@@ -24,27 +24,20 @@ vi.mock("@tanstack/react-router", async () => ({
 	Link: (await import("@/test-utils/router")).MockLink,
 }));
 
-describe("feed flag gating", () => {
+describe("feed requests before the feature flags load", () => {
 	beforeEach(() => {
 		fetcherMock.mockReset();
 		fetcherMock.mockResolvedValue({ items: [], next_cursor: null });
 	});
 
-	it("issues no request from the strip when the feed flag is off", async () => {
-		renderWithProviders(<FeedStrip />, { flags: { fe_feed: false } });
+	it("starts the strip's feed request while the flags are pending", async () => {
+		renderWithProviders(<FeedStrip />, { flagsReady: false });
 
-		await waitFor(() => expect(fetcherMock).not.toHaveBeenCalled());
+		await waitFor(() => expect(fetcherMock).toHaveBeenCalled());
 	});
 
-	it("issues no request from the feed route when the feed flag is off", async () => {
-		renderWithProviders(<FeedPage />, { flags: { fe_feed: false } });
-
-		expect(screen.getByText("Стрічка наразі недоступна.")).toBeInTheDocument();
-		await waitFor(() => expect(fetcherMock).not.toHaveBeenCalled());
-	});
-
-	it("requests the feed once the flag is on", async () => {
-		renderWithProviders(<FeedPage />, { flags: { fe_feed: true } });
+	it("starts the feed page's request while the flags are pending", async () => {
+		renderWithProviders(<FeedPage />, { flagsReady: false });
 
 		await waitFor(() => expect(fetcherMock).toHaveBeenCalled());
 	});

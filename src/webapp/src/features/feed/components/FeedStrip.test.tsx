@@ -34,14 +34,16 @@ vi.mock("@tanstack/react-router", async () => ({
 }));
 
 describe("FeedStrip", () => {
-	it("renders nothing when the feed flag is off", () => {
-		renderWithProviders(<FeedStrip />, { flags: { fe_feed: false } });
+	it("renders before the feature flags have loaded", () => {
+		renderWithProviders(<FeedStrip />, { flagsReady: false });
 
-		expect(screen.queryByText("Стрічка оновлень")).not.toBeInTheDocument();
+		expect(
+			screen.getByRole("region", { name: "Стрічка оновлень" }),
+		).toBeInTheDocument();
 	});
 
-	it("renders the feed and links to /feed when the flag is on", () => {
-		renderWithProviders(<FeedStrip />, { flags: { fe_feed: true } });
+	it("renders the feed and links to /feed", () => {
+		renderWithProviders(<FeedStrip />);
 
 		expect(screen.getByText("Стрічка оновлень")).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: /Уся стрічка/ })).toHaveAttribute(
@@ -54,7 +56,7 @@ describe("FeedStrip", () => {
 	});
 
 	it("orders pinned content ahead of unpinned content", () => {
-		renderWithProviders(<FeedStrip />, { flags: { fe_feed: true } });
+		renderWithProviders(<FeedStrip />);
 
 		const pinned = screen.getByText("Хакатон факультету інформатики");
 		const unpinned = screen.getByText("Реєстрація на вибіркові відкрита");
@@ -66,7 +68,7 @@ describe("FeedStrip", () => {
 	});
 
 	it("disables both arrows when nothing overflows", () => {
-		renderWithProviders(<FeedStrip />, { flags: { fe_feed: true } });
+		renderWithProviders(<FeedStrip />);
 
 		expect(screen.getByRole("button", { name: "Попередні" })).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Наступні" })).toBeDisabled();
