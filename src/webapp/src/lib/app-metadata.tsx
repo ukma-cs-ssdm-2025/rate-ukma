@@ -28,10 +28,10 @@ export function buildCourseOgDescription(course: {
 		parts.push(`${course.ratings_count} відгуків`);
 	}
 	if (course.avg_difficulty != null) {
-		parts.push(`складність ${course.avg_difficulty.toFixed(1)}/10`);
+		parts.push(`складність ${course.avg_difficulty.toFixed(1)}/5`);
 	}
 	if (course.avg_usefulness != null) {
-		parts.push(`корисність ${course.avg_usefulness.toFixed(1)}/10`);
+		parts.push(`корисність ${course.avg_usefulness.toFixed(1)}/5`);
 	}
 	return parts.length > 0 ? parts.join(" · ") : DEFAULT_PAGE_DESCRIPTION;
 }
