@@ -256,6 +256,41 @@ def test_type_kind_matches_a_spring_offering_in_the_filtered_year(
 
 @pytest.mark.django_db
 @pytest.mark.integration
+def test_speciality_filter_matches_the_fall_term_of_a_fall_and_spring_offering(
+    token_client,
+    course_factory,
+    course_offering_factory,
+    course_offering_term_factory,
+    course_offering_speciality_factory,
+    semester_factory,
+    speciality_factory,
+):
+    # Arrange: the offering's own semester is spring, its fall term is a term row (#735)
+    speciality = speciality_factory()
+    course = course_factory()
+    fall = semester_factory(year=2026, term="FALL")
+    spring = semester_factory(year=2027, term="SPRING")
+    offering = course_offering_factory(course=course, semester=spring)
+    course_offering_term_factory(offering=offering, semester=fall)
+    course_offering_term_factory(offering=offering, semester=spring)
+    course_offering_speciality_factory(
+        offering=offering, speciality=speciality, type_kind="COMPULSORY"
+    )
+    url = (
+        f"/api/v1/courses/?speciality={speciality.id}&type_kind=COMPULSORY"
+        "&semester_year=2026–2027&semester_terms=FALL"
+    )
+
+    # Act
+    response = token_client.get(url)
+
+    # Assert
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()["items"]] == [str(course.id)]
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
 def test_non_existent_course_retrieve(course_factory, token_client):
     # Arrange
     course_factory.create_batch(10)

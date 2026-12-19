@@ -43,6 +43,7 @@ from rating_app.models import (
     CourseOfferingTerm,
     Department,
     Rating,
+    Semester,
 )
 from rating_app.models.choices import SemesterTerm
 from rating_app.pagination import GenericQuerysetPaginator, PaginationFilters, PaginationResult
@@ -316,14 +317,9 @@ class CourseRepository(
         offering_query = self._base_offering_subquery()
         has_offering_filter = False
 
-        if filters.semester_year:
-            academic_year_q = self._build_academic_year_q(filters.semester_year)
-            if academic_year_q is not None:
-                offering_query = offering_query.filter(academic_year_q)
-                has_offering_filter = True
-
-        if filters.semester_terms:
-            offering_query = offering_query.filter(semester__term__in=filters.semester_terms)
+        runs_in_filtered_semesters = self._runs_in_filtered_semesters_q(filters)
+        if runs_in_filtered_semesters is not None:
+            offering_query = offering_query.filter(runs_in_filtered_semesters)
             has_offering_filter = True
 
         if filters.instructor:
@@ -371,15 +367,40 @@ class CourseRepository(
         title_q = Q(title__icontains=search_str)
         return courses.filter(title_q | code_q)
 
+    def _runs_in_filtered_semesters_q(
+        self, filters: CourseFilterCriteriaInternal
+    ) -> Q | Exists | None:
+        """Match an offering when any of its terms falls in the filtered semesters.
+
+        `CourseOffering.semester` holds only the last term, so a fall+spring
+        course would match only spring (#735). The offering's own semester stays
+        as a fallback for offerings that have no term rows.
+        """
+        semester_q = Q()
+        if filters.semester_year:
+            academic_year_q = self._build_academic_year_q(filters.semester_year)
+            if academic_year_q is not None:
+                semester_q &= academic_year_q
+        if filters.semester_terms:
+            semester_q &= Q(term__in=filters.semester_terms)
+        if not semester_q:
+            return None
+
+        matching_semesters = Semester.objects.filter(semester_q)
+        terms = CourseOfferingTerm.objects.filter(offering_id=OuterRef("pk"))
+        has_matching_term = Exists(terms.filter(semester__in=matching_semesters))
+        termless_in_matching_semester = ~Exists(terms) & Q(semester__in=matching_semesters)
+        return has_matching_term | termless_in_matching_semester
+
     def _build_academic_year_q(self, academic_year: str) -> Q | None:
         parsed = self._parse_academic_year(academic_year)
         if not parsed:
             return None
 
         start_year, end_year = parsed
-        return Q(semester__year=start_year, semester__term=SemesterTerm.FALL) | Q(
-            semester__year=end_year,
-            semester__term__in=[SemesterTerm.SPRING, SemesterTerm.SUMMER],
+        return Q(year=start_year, term=SemesterTerm.FALL) | Q(
+            year=end_year,
+            term__in=[SemesterTerm.SPRING, SemesterTerm.SUMMER],
         )
 
     def _parse_academic_year(self, academic_year: str) -> tuple[int, int] | None:
@@ -430,12 +451,11 @@ class CourseRepository(
         self, filters: CourseFilterCriteriaInternal
     ) -> QuerySet[CourseOfferingSpeciality]:
         links = CourseOfferingSpeciality.objects.filter(offering__course_id=OuterRef("pk"))
-        if filters.semester_year:
-            academic_year_q = self._build_academic_year_q(filters.semester_year)
-            if academic_year_q is not None:
-                links = links.filter(offering__in=CourseOffering.objects.filter(academic_year_q))
-        if filters.semester_terms:
-            links = links.filter(offering__semester__term__in=filters.semester_terms)
+        runs_in_filtered_semesters = self._runs_in_filtered_semesters_q(filters)
+        if runs_in_filtered_semesters is not None:
+            links = links.filter(
+                offering__in=CourseOffering.objects.filter(runs_in_filtered_semesters)
+            )
         return links
 
     def _apply_range_filters(
