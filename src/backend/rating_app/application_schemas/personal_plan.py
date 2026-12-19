@@ -6,7 +6,13 @@ from decimal import Decimal
 from pydantic import BaseModel, Field
 from pydantic.alias_generators import to_snake
 
-from rating_app.models.choices import CourseTypeKind, PlanSlot, PlanYearStatus, SemesterTerm
+from rating_app.models.choices import (
+    CourseTypeKind,
+    EducationLevel,
+    PlanSlot,
+    PlanYearStatus,
+    SemesterTerm,
+)
 
 
 @dataclass(frozen=True)
@@ -32,6 +38,7 @@ class PlanCourseSource:
     title: str
     faculty_name: str
     offerings: tuple[PlanOffering, ...]
+    education_level: EducationLevel | None = None
 
 
 @dataclass(frozen=True)
