@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { PlanYear, YearStatusEnum } from "@/lib/api/generated";
 import { testIds } from "@/lib/test-ids";
+import type { YearWarning } from "../hooks/useDismissedYearWarnings";
 import type { PlanActions } from "../hooks/usePlanActions";
 import { PlanYearSection } from "./PlanYearSection";
 
@@ -54,7 +55,11 @@ function yearWith(
 	};
 }
 
-function renderYear(year: PlanYear, onDismissWarning = vi.fn()) {
+function renderYear(
+	year: PlanYear,
+	warning: YearWarning | null,
+	onDismissWarning = vi.fn(),
+) {
 	render(
 		<PlanYearSection
 			year={year}
@@ -63,22 +68,22 @@ function renderYear(year: PlanYear, onDismissWarning = vi.fn()) {
 			showBackups
 			actions={actions}
 			onAddCourse={vi.fn()}
-			warningDismissed={false}
+			warning={warning}
 			onDismissWarning={onDismissWarning}
 		/>,
 	);
 }
 
 describe("PlanYearSection yearly credits (US-6.1)", () => {
-	it("shows no warning inside the 58–62 range", () => {
-		renderYear(yearWith("60"));
+	it("shows no warning when the year has none", () => {
+		renderYear(yearWith("60"), null);
 
 		expect(screen.queryByTestId(testIds.personalPlan.limitWarning)).toBeNull();
 	});
 
 	it("explains the warning on click and lets the student dismiss it", async () => {
 		const onDismissWarning = vi.fn();
-		renderYear(yearWith("50"), onDismissWarning);
+		renderYear(yearWith("50"), "below", onDismissWarning);
 
 		await userEvent.click(
 			screen.getByTestId(testIds.personalPlan.limitWarning),
@@ -94,7 +99,7 @@ describe("PlanYearSection yearly credits (US-6.1)", () => {
 	});
 
 	it("warns that САЗ won't take more courses above 62", async () => {
-		renderYear(yearWith("64"));
+		renderYear(yearWith("64"), "above");
 
 		await userEvent.click(
 			screen.getByTestId(testIds.personalPlan.limitWarning),
@@ -107,7 +112,7 @@ describe("PlanYearSection yearly credits (US-6.1)", () => {
 	});
 
 	it("does not judge a year that is already done", () => {
-		renderYear(yearWith("12", "done"));
+		renderYear(yearWith("12", "done"), null);
 
 		expect(screen.queryByTestId(testIds.personalPlan.limitWarning)).toBeNull();
 		expect(screen.queryByText(/норма/)).toBeNull();

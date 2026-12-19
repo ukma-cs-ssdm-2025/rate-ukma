@@ -61,6 +61,18 @@ describe("credit sums (US-5.9, US-5.2)", () => {
 
 describe("checkYearCredits (US-6.1)", () => {
 	it.each([58, 62])("accepts %s credits as inside 58–62", (credits) => {
-		expect(checkYearCredits(credits)).toBe("within");
+		expect(checkYearCredits(credits, 200)).toBe("within");
+	});
+
+	it("does not ask for more credits in a year once the plan has 240", () => {
+		expect(checkYearCredits(56, 240)).toBe("within");
+	});
+
+	it("keeps the below warning while the plan is short of 240", () => {
+		expect(checkYearCredits(56, 230)).toBe("below");
+	});
+
+	it("still warns above 62 when the plan has 240", () => {
+		expect(checkYearCredits(64, 240)).toBe("above");
 	});
 });

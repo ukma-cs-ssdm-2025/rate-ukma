@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { localStorageAdapter } from "@/lib/storage";
 import type { PlanYear } from "@/lib/api/generated";
+import type { YearCreditsCheck } from "../planRules";
 import { checkYearCredits, yearCredits } from "../planRules";
 
 function storageKey(userId: number | undefined): string {
@@ -15,12 +16,18 @@ function readDismissed(key: string): string[] {
 		: [];
 }
 
-export function yearWarningKey(year: PlanYear): string | null {
+export type YearWarning = Exclude<YearCreditsCheck, "within">;
+
+function yearWarning(year: PlanYear, planCredits: number): YearWarning | null {
 	if (year.year_status === "done") {
 		return null;
 	}
-	const check = checkYearCredits(yearCredits(year));
-	return check === "within" ? null : `${year.study_year ?? 0}:${check}`;
+	const check = checkYearCredits(yearCredits(year), planCredits);
+	return check === "within" ? null : check;
+}
+
+function warningKey(year: PlanYear, warning: YearWarning): string {
+	return `${year.study_year ?? 0}:${warning}`;
 }
 
 export function useDismissedYearWarnings(
@@ -42,19 +49,27 @@ export function useDismissedYearWarnings(
 		setStored({ key, dismissed: next });
 	};
 
+	const planCredits = years.reduce((sum, year) => sum + yearCredits(year), 0);
+
 	const isDismissed = (year: PlanYear) => {
-		const warning = yearWarningKey(year);
-		return warning !== null && dismissed.includes(warning);
+		const warning = yearWarning(year, planCredits);
+		return warning !== null && dismissed.includes(warningKey(year, warning));
 	};
 
 	const dismiss = (year: PlanYear) => {
-		const warning = yearWarningKey(year);
-		if (warning !== null && !dismissed.includes(warning)) {
-			save([...dismissed, warning]);
+		const warning = yearWarning(year, planCredits);
+		if (warning === null) {
+			return;
+		}
+		const entry = warningKey(year, warning);
+		if (!dismissed.includes(entry)) {
+			save([...dismissed, entry]);
 		}
 	};
 
 	return {
+		warningFor: (year: PlanYear) =>
+			isDismissed(year) ? null : yearWarning(year, planCredits),
 		isDismissed,
 		dismiss,
 		hiddenCount: years.filter(isDismissed).length,

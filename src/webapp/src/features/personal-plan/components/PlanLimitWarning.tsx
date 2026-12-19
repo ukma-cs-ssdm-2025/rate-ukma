@@ -10,7 +10,7 @@ import {
 	PopoverTrigger,
 } from "@/components/ui/Popover";
 import { testIds } from "@/lib/test-ids";
-import { checkYearCredits, PLAN_LIMITS } from "../planRules";
+import { PLAN_LIMITS } from "../planRules";
 
 const WARNING_TEXT = {
 	below: {
@@ -100,16 +100,12 @@ function useHoverOpen() {
 }
 
 export function YearCreditsWarning({
-	credits,
+	check,
 	onDismiss,
-}: Readonly<{ credits: number; onDismiss: () => void }>) {
-	const check = checkYearCredits(credits);
+}: Readonly<{ check: keyof typeof WARNING_TEXT; onDismiss: () => void }>) {
 	const { open, setOpen, openOnClick, hoverHandlers, contentFocus } =
 		useHoverOpen();
 
-	if (check === "within") {
-		return null;
-	}
 	const text = WARNING_TEXT[check];
 
 	return (
