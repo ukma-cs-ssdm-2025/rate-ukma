@@ -33,6 +33,8 @@ describe("mockTargetProblem", () => {
 		["@/environment", inFlags],
 		["./networkError", inLibApi],
 		["../generated", inLibApi],
+		["@/lib/api/generated/../networkError", inFlags],
+		["@/lib/api/generated/../../auth/useAuth", inFlags],
 	])("rejects our own module: %s from %s", (specifier, file) => {
 		expect(mockTargetProblem(specifier, file)).toBeDefined();
 	});
@@ -40,25 +42,42 @@ describe("mockTargetProblem", () => {
 
 describe("no-mock-own-modules", () => {
 	const literal = (value: string): Node => ({ type: "Literal", value });
-	const viMock = (target: Node): Node => ({
+	const viMock = (
+		target: Node,
+		object = "vi",
+		property: Node = { type: "Identifier", name: "mock" },
+	): Node => ({
 		type: "CallExpression",
 		callee: {
 			type: "MemberExpression",
-			object: { type: "Identifier", name: "vi" },
-			property: { type: "Identifier", name: "mock" },
+			object: { type: "Identifier", name: object },
+			property,
 		},
 		arguments: [target],
 	});
-	const reported = (call: Node) => {
+	const reported = (call: Node, imports: Node[] = []) => {
 		const messages: string[] = [];
-		plugin.rules["no-mock-own-modules"]
-			.create({
-				filename: "/repo/src/webapp/src/features/x.test.tsx",
-				report: ({ message }) => messages.push(message),
-			})
-			.CallExpression(call);
+		const visitor = plugin.rules["no-mock-own-modules"].create({
+			filename: "/repo/src/webapp/src/features/x.test.tsx",
+			report: ({ message }) => messages.push(message),
+		});
+		for (const declaration of imports) {
+			visitor.ImportDeclaration(declaration);
+		}
+		visitor.CallExpression(call);
 		return messages.length;
 	};
+	const importVi = (source: string, local: string): Node => ({
+		type: "ImportDeclaration",
+		source: literal(source),
+		specifiers: [
+			{
+				type: "ImportSpecifier",
+				imported: { type: "Identifier", name: "vi" },
+				local: { type: "Identifier", name: local },
+			},
+		],
+	});
 
 	it.each([
 		["a string", literal("./RatingModal")],
@@ -76,5 +95,23 @@ describe("no-mock-own-modules", () => {
 			source: literal("@/lib/api/generated"),
 		};
 		expect(reported(viMock(target))).toBe(0);
+	});
+
+	it("reports vi.mock written as a computed member", () => {
+		const call = viMock(literal("./RatingModal"), "vi", literal("mock"));
+		expect(reported(call)).toBe(1);
+	});
+
+	it("reports vi.doMock through a renamed vitest import", () => {
+		const call = viMock(literal("./RatingModal"), "vitestVi", {
+			type: "Identifier",
+			name: "doMock",
+		});
+		expect(reported(call, [importVi("vitest", "vitestVi")])).toBe(1);
+	});
+
+	it("ignores a mock function imported from another package", () => {
+		const call = viMock(literal("./RatingModal"), "other");
+		expect(reported(call, [importVi("not-vitest", "other")])).toBe(0);
 	});
 });

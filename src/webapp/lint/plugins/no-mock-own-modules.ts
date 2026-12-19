@@ -10,6 +10,9 @@ const NOT_ALLOWED =
 	"Feed data at the HTTP edge (authorizedFetcher in lib/api/apiClient or a generated query hook), not by mocking our own module. A child that does network or animation the test can't run: `oxlint-disable-next-line rate-ukma-tests/no-mock-own-modules -- <why>`.";
 
 function asAlias(specifier: string, filename: string): string {
+	if (specifier.startsWith("@/")) {
+		return `@/${posix.normalize(specifier.slice("@/".length))}`;
+	}
 	if (!RELATIVE.test(specifier)) {
 		return specifier;
 	}
@@ -43,20 +46,44 @@ export type Node = {
 	value?: unknown;
 	arguments?: Node[];
 	source?: Node;
+	specifiers?: Node[];
+	imported?: Node;
+	local?: Node;
 };
 type Context = {
 	filename: string;
 	report(descriptor: { node: Node; message: string }): void;
 };
 
-function isViMock(callee: Node | undefined): boolean {
+function memberName(property: Node | undefined): string | undefined {
+	if (property?.type === "Identifier") {
+		return property.name;
+	}
+	return property?.type === "Literal" && typeof property.value === "string"
+		? property.value
+		: undefined;
+}
+
+function isViMock(callee: Node | undefined, viNames: Set<string>): boolean {
 	return (
 		callee?.type === "MemberExpression" &&
 		callee.object?.type === "Identifier" &&
-		callee.object.name === "vi" &&
-		callee.property?.type === "Identifier" &&
-		MOCK_CALLS.has(callee.property.name ?? "")
+		viNames.has(callee.object.name ?? "") &&
+		MOCK_CALLS.has(memberName(callee.property) ?? "")
 	);
+}
+
+function importedVi(node: Node): string[] {
+	if (node.source?.value !== "vitest") {
+		return [];
+	}
+	return (node.specifiers ?? [])
+		.filter(
+			(specifier) =>
+				specifier.type === "ImportSpecifier" &&
+				memberName(specifier.imported) === "vi",
+		)
+		.map((specifier) => specifier.local?.name ?? "vi");
 }
 
 function mockedLiteral(target: Node | undefined): Node | undefined {
@@ -71,10 +98,19 @@ export default {
 	rules: {
 		"no-mock-own-modules": {
 			create(context: Context) {
+				const viNames = new Set(["vi"]);
 				return {
+					ImportDeclaration(node: Node) {
+						for (const name of importedVi(node)) {
+							viNames.add(name);
+						}
+					},
 					CallExpression(node: Node) {
 						const target = mockedLiteral(node.arguments?.[0]);
-						if (!isViMock(node.callee) || typeof target?.value !== "string") {
+						if (
+							!isViMock(node.callee, viNames) ||
+							typeof target?.value !== "string"
+						) {
 							return;
 						}
 						const message = mockTargetProblem(target.value, context.filename);
