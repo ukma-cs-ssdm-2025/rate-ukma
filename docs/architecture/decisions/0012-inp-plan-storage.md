@@ -45,3 +45,18 @@ We will store the ІНП in the backend as one plan per student, made of one rec
    - Pros: one read and one write per plan; close to the current frontend shape.
    - Cons: no link to catalog courses, so a course changed by the sync can silently break the plan; rules move into application code; two open tabs can overwrite each other.
    - Rejection Reason: moves the rules and data freshness into fragile application code.
+
+## Update 2026-12-19: Mandatory Courses Follow What the Student and Their Speciality Took
+
+САЗ marks some courses compulsory for a whole speciality when only part of it takes them, such as «Українська мова (для іноземних студентів)» for both Філологія programmes. Adding every compulsory course the student had not taken gave 74 graduating philologists of the 2023 cohort 251 credits instead of 240. The САЗ data is right, so the planner rule changes, not the sync:
+
+- **A semester that is over shows only what the student took.** A compulsory course whose first semester has ended and that the student did not take is not added. The current semester is not over.
+- **A future compulsory course is added unless almost nobody of the speciality took it.** For each compulsory course, the cohort is the speciality's students (of the same education level) who were in the course's study year in a past academic year when it was compulsory; a student's first study year is the first one they attended anything in. A course fewer than 15% of that cohort took is not added (`MIN_COMPULSORY_UPTAKE`). On live in December 2026 the courses below it had 0–10% uptake and the lowest course above it 23%, most over 90%.
+- **No history keeps the course.** A cohort under 10 students (`MIN_UPTAKE_COHORT`), such as a new programme, and an offering nobody enrolled in (one that did not run, often a new curriculum's later year) are not evidence, so those courses stay.
+
+The uptake is computed per speciality and education level and cached for a day, versioned by the plans namespace that every sync bumps.
+
+* ✅ Plan totals match what students actually took and what their programme takes: the planner no longer pads the past or the future with another programme's courses.
+* ⚠️ A course the speciality's cohorts took under another card has 0% uptake on this card and drops out; the card they took still shows.
+* ⚠️ A course that ran but none of the speciality's earlier cohorts took is not added even when its title looks core, for example «Міжнародні організації та глобалізація» for Міжнародні відносини bachelors. In December 2026 no current student had such a course in a future semester.
+* ❌ A course hidden this way can be added by the student as a free pick, but is not locked as mandatory.

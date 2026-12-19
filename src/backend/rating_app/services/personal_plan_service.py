@@ -9,6 +9,7 @@ from rateukma.caching.cache_manager import ICacheManager
 from rateukma.caching.decorators import rcached
 from rateukma.caching.patterns import PLANS_NAMESPACE, student_plan_namespace
 from rating_app.application_schemas.personal_plan import (
+    CourseAttendance,
     MandatoryCourse,
     OfferingTermLoad,
     PersonalPlan,
@@ -32,13 +33,27 @@ from rating_app.exception.personal_plan_exceptions import (
     PlannedCourseNotFoundError,
     PlanSemesterUnavailableError,
 )
-from rating_app.models.choices import CourseTypeKind, PlanSlot, PlanYearStatus, SemesterTerm
+from rating_app.models.choices import (
+    CourseTypeKind,
+    EducationLevel,
+    PlanSlot,
+    PlanYearStatus,
+    SemesterTerm,
+)
 from rating_app.repositories import PersonalPlanRepository, StudentRepository
 from rating_app.services.semester_service import SemesterService
 
 logger = structlog.get_logger(__name__)
 
 SemesterKey = tuple[int, SemesterTerm]
+
+# САЗ lists some courses as compulsory for a whole speciality when only part of it takes
+# them, such as Ukrainian for foreign students. On live in December 2026 such courses had
+# 0-10% of the speciality's cohort enrolled, the next course up 23%, and most over 90%.
+# 15% sits in that gap, so a course below it stays off the plan's future semesters.
+MIN_COMPULSORY_UPTAKE = 0.15
+# A smaller cohort is not yet history (a new programme), so its courses all stay.
+MIN_UPTAKE_COHORT = 10
 
 
 class PersonalPlanService:
@@ -160,12 +175,81 @@ class PersonalPlanService:
         if any(item.course.course_id == course_id for item in mandatory):
             raise CourseIsMandatoryError()
 
+    @rcached(ttl=86400, versioned_by=PLANS_NAMESPACE)
+    def get_rarely_taken_compulsory(
+        self, speciality_id: uuid.UUID, education_level: EducationLevel | None
+    ) -> list[uuid.UUID]:
+        """
+        Compulsory courses of the speciality that almost none of its earlier cohorts took.
+        A cohort is the speciality's students in the course's study year in a past
+        academic year it was compulsory; a student's first study year is the first
+        one they attended anything in. A cohort member counts as having taken the course
+        whenever they took it, so taking it a year late is not read as skipping it.
+        """
+        cohorts, took = self._cohorts(
+            self.personal_plan_repository.get_speciality_attendance(speciality_id, education_level)
+        )
+        rare = []
+        for course_id, keys in self._past_compulsory_years(speciality_id, education_level).items():
+            cohort = set().union(*(cohorts.get(key, set()) for key in keys))
+            if len(cohort) < MIN_UPTAKE_COHORT:
+                continue
+            if len(cohort & took[course_id]) < MIN_COMPULSORY_UPTAKE * len(cohort):
+                rare.append(course_id)
+        return rare
+
+    def _cohorts(
+        self, attendance: list[CourseAttendance]
+    ) -> tuple[dict[tuple[int, int], set[uuid.UUID]], dict[uuid.UUID, set[uuid.UUID]]]:
+        """Students by (academic year, their study year in it), and by course they took."""
+        first_year: dict[uuid.UUID, int] = {}
+        for row in attendance:
+            first_year[row.student_id] = min(
+                row.academic_year_start, first_year.get(row.student_id, row.academic_year_start)
+            )
+        cohorts: dict[tuple[int, int], set[uuid.UUID]] = defaultdict(set)
+        took: dict[uuid.UUID, set[uuid.UUID]] = defaultdict(set)
+        for row in attendance:
+            study_year = row.academic_year_start - first_year[row.student_id] + 1
+            cohorts[(row.academic_year_start, study_year)].add(row.student_id)
+            took[row.course_id].add(row.student_id)
+        return cohorts, took
+
+    def _past_compulsory_years(
+        self, speciality_id: uuid.UUID, education_level: EducationLevel | None
+    ) -> dict[uuid.UUID, set[tuple[int, int]]]:
+        """
+        Each course's (academic year, study year) pairs in which it was compulsory in the past.
+        An offering nobody enrolled in did not run, often a new curriculum's later
+        year before any cohort reached it, so it says nothing about the course.
+        """
+        current_start = self.semester_service.get_current_academic_year_start()
+        past = [
+            item
+            for item in self.personal_plan_repository.get_mandatory_courses(
+                speciality_id, education_level
+            )
+            if self._offering_year_start(item.offering) < current_start
+        ]
+        ran = self.personal_plan_repository.get_offerings_with_enrollments(
+            [item.offering.id for item in past]
+        )
+        years: dict[uuid.UUID, set[tuple[int, int]]] = defaultdict(set)
+        for item in past:
+            if item.offering.id in ran:
+                years[item.course.course_id].add(
+                    (self._offering_year_start(item.offering), item.study_year)
+                )
+        return years
+
     def _mandatory_courses(
         self, student: Student, timeline: PlanTimeline, taken: list[TakenCourse]
     ) -> list[MandatoryCourse]:
         """
-        The programme's mandatory courses the student has not taken.
+        The programme's mandatory courses the student has not taken and still can.
         The curriculum changes every year, so each study year uses its own list.
+        A semester that is over shows only what the student took, and a course almost
+        nobody of the speciality took is not added (see MIN_COMPULSORY_UPTAKE).
         """
         by_study_year: dict[int, list[MandatoryCourse]] = defaultdict(list)
         for item in self.personal_plan_repository.get_mandatory_courses(
@@ -185,7 +269,24 @@ class PersonalPlanService:
         for item in not_taken:
             course_id = item.course.course_id
             by_course[course_id] = self._newer_mandatory(by_course.get(course_id), item)
-        return list(by_course.values())
+
+        rare = set(self.get_rarely_taken_compulsory(student.speciality_id, student.education_level))
+        return [
+            item
+            for course_id, item in by_course.items()
+            if course_id not in rare and not self._runs_in_a_past_semester(timeline, item)
+        ]
+
+    def _runs_in_a_past_semester(self, timeline: PlanTimeline, item: MandatoryCourse) -> bool:
+        semesters = self._course_semesters(item.offering, item.study_year, item.offering.term)
+        return any(self._is_over(timeline, year, term) for (year, term), _ in semesters)
+
+    def _is_over(self, timeline: PlanTimeline, study_year: int, term: SemesterTerm) -> bool:
+        status = self._year_status(timeline, study_year)
+        if status != PlanYearStatus.CURRENT:
+            return status == PlanYearStatus.DONE
+        current_term = self.semester_service.get_current_term()
+        return self.PLAN_TERMS.index(term) < self.PLAN_TERMS.index(current_term)
 
     def _study_year_curriculum(
         self, timeline: PlanTimeline, study_year: int, items: list[MandatoryCourse]

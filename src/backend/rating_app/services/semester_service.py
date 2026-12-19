@@ -55,14 +55,7 @@ class SemesterService:
 
     def get_current(self) -> Semester:
         now = datetime.now()
-        month = now.month
-        if month >= self.ACADEMIC_YEAR_START_MONTH:
-            term = SemesterTerm.FALL
-        elif month < 5:
-            term = SemesterTerm.SPRING
-        else:
-            term = SemesterTerm.SUMMER
-
+        term = self.get_current_term()
         year = now.year
 
         try:
@@ -71,6 +64,14 @@ class SemesterService:
             raise SemesterDoesNotExistError(
                 f"Current semester ({now.year} {now.strftime('%B')})"
             ) from exc
+
+    def get_current_term(self) -> SemesterTerm:
+        month = datetime.now().month
+        if month >= self.ACADEMIC_YEAR_START_MONTH:
+            return SemesterTerm.FALL
+        if month < 5:
+            return SemesterTerm.SPRING
+        return SemesterTerm.SUMMER
 
     def get_academic_year_start(self, year: int, term: SemesterTerm) -> int:
         return year if term == SemesterTerm.FALL else year - 1

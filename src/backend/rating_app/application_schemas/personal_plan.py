@@ -48,6 +48,15 @@ class MandatoryCourse:
 
 
 @dataclass(frozen=True)
+class CourseAttendance:
+    """A student of the speciality attended the course in that academic year."""
+
+    student_id: uuid.UUID
+    course_id: uuid.UUID
+    academic_year_start: int
+
+
+@dataclass(frozen=True)
 class PlannedCourseEntry:
     course: PlanCourseSource
     offering: PlanOffering
