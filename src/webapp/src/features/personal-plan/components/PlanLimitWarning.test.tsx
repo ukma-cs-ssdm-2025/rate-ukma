@@ -8,7 +8,7 @@ import { YearCreditsWarning } from "./PlanLimitWarning";
 const DISMISS = { name: "Не показувати для цього року" };
 
 function renderWarning() {
-	render(<YearCreditsWarning credits={50} onDismiss={vi.fn()} />);
+	render(<YearCreditsWarning check="below" onDismiss={vi.fn()} />);
 	return screen.getByTestId(testIds.personalPlan.limitWarning);
 }
 

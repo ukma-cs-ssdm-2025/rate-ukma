@@ -11,6 +11,7 @@ import { formatAcademicYearLabel } from "@/features/courses/courseFormatting";
 import { testIds } from "@/lib/test-ids";
 import type { PlanYear, SemesterTermEnum } from "@/lib/api/generated";
 import type { PlanActions } from "../hooks/usePlanActions";
+import type { YearWarning } from "../hooks/useDismissedYearWarnings";
 import { yearCredits } from "../planRules";
 import { YearCreditsWarning } from "./PlanLimitWarning";
 import { PlanLoad } from "./PlanLoad";
@@ -23,7 +24,7 @@ interface PlanYearSectionProps {
 	readonly showBackups: boolean;
 	readonly actions: PlanActions;
 	readonly onAddCourse: (studyYear: number, term: SemesterTermEnum) => void;
-	readonly warningDismissed: boolean;
+	readonly warning: YearWarning | null;
 	readonly onDismissWarning: () => void;
 }
 
@@ -34,7 +35,7 @@ export function PlanYearSection({
 	showBackups,
 	actions,
 	onAddCourse,
-	warningDismissed,
+	warning,
 	onDismissWarning,
 }: PlanYearSectionProps) {
 	const studyYear = year.study_year ?? 0;
@@ -67,10 +68,10 @@ export function PlanYearSection({
 						</CollapsibleTrigger>
 						<span className="flex items-center gap-2">
 							{editable ? (
-								warningDismissed ? null : (
+								warning === null ? null : (
 									<span className="relative z-10 flex">
 										<YearCreditsWarning
-											credits={credits}
+											check={warning}
 											onDismiss={onDismissWarning}
 										/>
 									</span>

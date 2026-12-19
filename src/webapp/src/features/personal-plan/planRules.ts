@@ -11,8 +11,14 @@ export const PLAN_LIMITS = {
 
 export type YearCreditsCheck = "within" | "below" | "above";
 
-export function checkYearCredits(credits: number): YearCreditsCheck {
-	if (credits < PLAN_LIMITS.minYearCredits) {
+export function checkYearCredits(
+	credits: number,
+	planCredits: number,
+): YearCreditsCheck {
+	if (
+		credits < PLAN_LIMITS.minYearCredits &&
+		planCredits < PLAN_LIMITS.totalCredits
+	) {
 		return "below";
 	}
 	if (credits > PLAN_LIMITS.maxYearCredits) {

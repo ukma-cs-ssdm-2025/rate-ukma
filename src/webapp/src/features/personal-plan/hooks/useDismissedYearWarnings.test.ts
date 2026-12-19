@@ -76,6 +76,84 @@ describe("useDismissedYearWarnings", () => {
 	});
 });
 
+describe("useDismissedYearWarnings when the plan is full", () => {
+	beforeEach(() => {
+		localStorage.clear();
+	});
+
+	it("shows no below warning for a 56-credit year once the plan has 240", () => {
+		const years = [
+			yearWith(1, "62"),
+			yearWith(2, "62"),
+			yearWith(3, "60"),
+			yearWith(4, "56"),
+		];
+		const { result } = renderHook(() => useDismissedYearWarnings(1, years));
+
+		expect(result.current.warningFor(years[3])).toBeNull();
+		expect(result.current.hiddenCount).toBe(0);
+	});
+
+	it("keeps the below warning for a 56-credit year while the plan has 230", () => {
+		const years = [
+			yearWith(1, "62"),
+			yearWith(2, "62"),
+			yearWith(3, "50"),
+			yearWith(4, "56"),
+		];
+		const { result } = renderHook(() => useDismissedYearWarnings(1, years));
+
+		expect(result.current.warningFor(years[3])).toBe("below");
+	});
+
+	it("keeps the above warning when the plan has 240", () => {
+		const years = [
+			yearWith(1, "64"),
+			yearWith(2, "60"),
+			yearWith(3, "60"),
+			yearWith(4, "56"),
+		];
+		const { result } = renderHook(() => useDismissedYearWarnings(1, years));
+
+		expect(result.current.warningFor(years[0])).toBe("above");
+		expect(result.current.warningFor(years[3])).toBeNull();
+	});
+
+	it("stops counting a dismissed below warning once the plan reaches 240", () => {
+		const fourth = yearWith(4, "56");
+		const { result, rerender } = renderHook(
+			({ years }) => useDismissedYearWarnings(1, years),
+			{
+				initialProps: {
+					years: [
+						yearWith(1, "62"),
+						yearWith(2, "62"),
+						yearWith(3, "50"),
+						fourth,
+					],
+				},
+			},
+		);
+
+		act(() => result.current.dismiss(fourth));
+		expect(result.current.hiddenCount).toBe(1);
+
+		rerender({
+			years: [yearWith(1, "62"), yearWith(2, "62"), yearWith(3, "60"), fourth],
+		});
+		expect(result.current.hiddenCount).toBe(0);
+	});
+
+	it("hides a dismissed warning from the year header", () => {
+		const year = yearWith(2, "50");
+		const { result } = renderHook(() => useDismissedYearWarnings(1, [year]));
+
+		expect(result.current.warningFor(year)).toBe("below");
+		act(() => result.current.dismiss(year));
+		expect(result.current.warningFor(year)).toBeNull();
+	});
+});
+
 describe("useDismissedYearWarnings per user", () => {
 	beforeEach(() => {
 		localStorage.clear();

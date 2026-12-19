@@ -124,7 +124,7 @@ function PersonalPlan() {
 						}
 						showBackups={showBackups}
 						actions={plan.actions}
-						warningDismissed={warnings.isDismissed(year)}
+						warning={warnings.warningFor(year)}
 						onDismissWarning={() => warnings.dismiss(year)}
 						onAddCourse={(studyYear, term) =>
 							setAddTarget({ study_year: studyYear, semester_term: term })
