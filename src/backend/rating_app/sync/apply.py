@@ -1286,7 +1286,9 @@ def _leave_for_a_person(change: SyncChange) -> bool:
     """Whether a catalog change's Rate UKMA row has ratings or plans now (D13).
 
     Teacher changes only add or remove teacher links, as the teacher sync always
-    has on rated offerings, so D13 does not hold them back.
+    has on rated offerings, so D13 does not hold them back. A cancelled offering
+    writes only enrollments, so a plan does not hold it back; a rating does, as
+    a sign the course ran after all.
     """
     if change.source != SyncSource.CATALOG or not change.target_id:
         return False
@@ -1296,6 +1298,8 @@ def _leave_for_a_person(change: SyncChange) -> bool:
         return False
     if Rating.objects.filter(course_offering_id=target).exists():
         return True
+    if change.kind == "cancelled_offering":
+        return False
     if PlannedCourse.objects.filter(offering_id=target).exists():
         return True
     if not Course.objects.filter(pk=target).exists():

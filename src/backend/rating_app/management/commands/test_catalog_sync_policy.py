@@ -70,6 +70,18 @@ def test_policy_refuses_auto_for_a_never_auto_kind(run_catalog_sync, admin):
 
 @pytest.mark.django_db
 @pytest.mark.integration
+def test_policy_sets_cancelled_offering_to_auto(run_catalog_sync, admin):
+    run_catalog_sync("policy", "cancelled_offering", "auto", "--by", admin.username, "--yes")
+
+    assert SyncPolicy.objects.get(kind="cancelled_offering").mode == SyncPolicyMode.AUTO
+    out = run_catalog_sync("policy")
+    line = next(line for line in out.splitlines() if "cancelled_offering" in line)
+    assert "авто" in line
+    assert "лише вручну" not in line
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
 def test_policy_yes_requires_by(run_catalog_sync):
     with pytest.raises(CommandError, match="Вкажіть --by"):
         run_catalog_sync("policy", "change_course", "auto", "--yes")

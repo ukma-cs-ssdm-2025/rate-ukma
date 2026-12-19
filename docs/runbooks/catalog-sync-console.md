@@ -32,7 +32,8 @@ You already have a shell where `python manage.py` runs for the backend (or `node
 - `--by <username>` is required for `apply`, `reject`, `answer` and `policy <kind> <mode>`, dry run included.
 - Use the same selection flags for the dry run and for `--yes`. If the nightly read ran in between, run the dry run again.
 - Change ids (`#48121`) are printed by `show` and the dry run, and shown on /data. `status` prints only counts.
-- Mapping questions, changes that move ratings between courses, and `cancelled_offering` (it drops students' enrollments) are «лише вручну»: no policy can make them `auto`.
+- Mapping questions, changes that move ratings between courses, `change_specialities` and every enrollments kind are «лише вручну»: no policy can make them `auto`. `catalog_sync policy` marks each one.
+- `cancelled_offering` is `auto` on live: САЗ's «Курс не відбувся» is authoritative, the apply only sets enrollments to `DROPPED`, and a decision can be reverted (ADR-0022, update 2026-12-19). The nightly read applies it; only a change on a rated offering, or one gone stale, waits for a person.
 - `revert` is a write command like the rest: dry run first, show the owner, then `--yes`.
 - Output is Ukrainian. `status`, `show`, `log` and `policy` take `--json` for machine reading.
 
@@ -81,7 +82,7 @@ Example output (invented data):
 
 Every `apply` and `reject` needs a selection: `--group`, `--ids`, or `--kind` with `--group`. `--ids` takes no `--kind`, `--q` or `--rated`; with `--group`, every id must be in that group, or the command refuses. To apply everything that waits, go group by group in this order: `link`, `new`, `change`, `removed`, `other`, with steps 4–6 for each. A change whose required row does not exist yet is counted under «чекають» and stays proposed; it applies with a later group or the next night. Group `mapping` is answered, not applied wholesale: see [Mapping Questions](#mapping-questions).
 
-`--group removed` acknowledges what left САЗ and also applies every waiting `cancelled_offering`, which drops students' enrollments. Split it with `--group removed --kind removed_course`, `--kind removed_offering` and `--kind cancelled_offering`, and show the owner the cancelled courses on their own.
+`--group removed` acknowledges what left САЗ and also applies every waiting `cancelled_offering`, which drops students' enrollments. With the kind `auto`, the ones still waiting are on rated offerings or stale; split them out with `--kind cancelled_offering` and show the owner those on their own.
 
 Read the counts per kind, every listed change, and the «Не увійде:» lines (after `--yes`: «Не увійшло:»). They name the changes the selection leaves out and why: waiting on another change, out of date («неактуальна»), already applied or rejected, a question with no answer yet, or skipped this time because the row on the site changed or the selection was narrowed. Use `--limit 0` to list every change, `--exclude 48122,48123` to leave some out.
 

@@ -148,3 +148,14 @@ The catalog read only ever added speciality rows to an offering (`specialities_a
 - **Stale check and revert.** `before` holds the offering's rows at the read. A row added since keeps the change fresh; a row removed since makes it stale. A revert writes the removed rows back with their kind, and is blocked once a row the apply kept is gone.
 
 Considered: removing every row UKMA Data does not list (rejected: 620 old rows hang on names or cards UKMA Data cannot speak for); a one-off delete on live (rejected: no hand edits on prod, and a proposal survives every later sync).
+
+## Update 2026-12-19: A Cancelled Course Applies Automatically
+
+Amends the "Never automatic" item of the 2026-12-10 update. On 2026-12-19 the owner decided САЗ's «Курс не відбувся» mark is reliable enough to act on without a review, which drops the 2026-12-10 reason for a person ("САЗ's label is sometimes wrong for a course that did run"). The 16 `not_held` changes waiting that day were applied by hand first.
+
+- **Policy.** `cancelled_offering` leaves the never-auto set, so its policy can be `auto`, and on live it is: each nightly read then applies its `not_held`, `removed` and `replaced` changes with no person in the loop. Migration 0056 rebuilds the check constraint without it.
+- **Why it is safe.** САЗ's mark is authoritative; the apply only sets enrollments to `DROPPED` and deletes nothing; and every applied decision can be reverted, which gives each enrollment its old status back.
+- **Checks kept.** The auto path runs the same stale pre-pass and handler as a person's apply: a count that changed since the read makes the change stale, and a `replaced` change is still re-checked under the row locks, so it is skipped once a student no longer attends a linked offering of the course.
+- **Ratings and plans (D13).** A plan no longer holds a `cancelled_offering` back from `auto`: the change writes only enrollments, and a plan is no sign the course ran. A rating on the offering still leaves the change for a person, as a sign the course ran after all.
+- **Drops stay with a person elsewhere.** Dropping enrollments no longer makes a kind never-auto by itself; `SyncKind.drops_enrollments` is gone, and `dropped_enrollment` is never-auto through `never_auto`, for the partial-crawl reason in ADR-0027.
+- **Revert.** A reverted change comes back with the next read and would apply again; set the kind to `needs_approval` first, as for every `auto` kind.
