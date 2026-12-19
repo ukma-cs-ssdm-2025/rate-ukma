@@ -264,6 +264,21 @@ def test_get_plan_keeps_mandatory_course_of_the_current_semester(get_plan, plan_
     assert [c.course_id for c in _semester(plan, 2, SemesterTerm.FALL).main] == [course.course_id]
 
 
+@freeze_time("2025-03-15")
+def test_get_plan_leaves_out_fall_mandatory_course_once_spring_starts(get_plan, plan_repo):
+    fall = _make_course()
+    spring = _make_course()
+    plan_repo.get_mandatory_courses.return_value = [
+        _make_mandatory(fall, _compulsory_offering(2024), study_year=1),
+        _make_mandatory(spring, _make_offering(2025, SemesterTerm.SPRING), study_year=1),
+    ]
+
+    plan = get_plan(_make_student(program_start=2024))
+
+    assert _semester(plan, 1, SemesterTerm.FALL).main == []
+    assert [c.course_id for c in _semester(plan, 1, SemesterTerm.SPRING).main] == [spring.course_id]
+
+
 def _earlier_cohort(course: PlanCourseSource, size: int, took: int) -> list[CourseAttendance]:
     """A cohort that started in 2022, of which `took` students took the course in 2023."""
     first_year = uuid.uuid4()
