@@ -20,7 +20,6 @@ from rating_app.sync import apply, decisions, policies
 from rating_app.sync import revert as revert_service
 from rating_app.sync.handlers import ChangeStaleError, handler_for
 from rating_app.sync.kinds import KIND_BY_NAME, NEVER_AUTO_KINDS
-from rating_app.sync.policies import NeverAutoKindError
 from rating_app.sync.snapshot import load_rate_ukma_snapshot
 
 ENROLLED = EnrollmentStatus.ENROLLED
@@ -98,15 +97,66 @@ def _apply(change, user):
     return decisions.approve([change.pk], user, dry_run=False, group="removed")
 
 
-def test_cancelled_offering_always_needs_a_person():
-    assert "cancelled_offering" in NEVER_AUTO_KINDS
+def test_cancelled_offering_is_not_never_auto():
+    assert "cancelled_offering" not in NEVER_AUTO_KINDS
 
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_cancelled_offering_cannot_be_set_to_auto(admin):
-    with pytest.raises(NeverAutoKindError):
-        policies.set_mode("cancelled_offering", SyncPolicyMode.AUTO, admin)
+def test_cancelled_offering_can_be_set_to_auto(admin):
+    policy = policies.set_mode("cancelled_offering", SyncPolicyMode.AUTO, admin)
+
+    assert policy is not None
+    assert policy.mode == SyncPolicyMode.AUTO
+
+
+@pytest.fixture
+def auto_policy(admin):
+    policies.set_mode("cancelled_offering", SyncPolicyMode.AUTO, admin)
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_auto_applies_a_not_held_change(auto_policy, enrollments, cancelled):
+    change = cancelled(attended=3)
+
+    approval = apply.apply_by_policy(change.run, lock_held=True)
+
+    assert approval is not None
+    assert approval.user is None
+    assert approval.counts["enrollments_dropped"] == 3
+    assert set(_statuses(enrollments).values()) == {DROPPED}
+    change.refresh_from_db()
+    assert change.state == SyncChangeState.APPLIED
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_auto_applies_a_change_whose_offering_is_in_a_plan(
+    auto_policy, offering, enrollments, cancelled, planned_course_factory
+):
+    planned_course_factory(offering=offering)
+    change = cancelled(attended=3)
+
+    assert apply.apply_by_policy(change.run, lock_held=True) is not None
+
+    change.refresh_from_db()
+    assert change.state == SyncChangeState.APPLIED
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_auto_leaves_a_rated_offering_for_a_person(
+    auto_policy, offering, enrollments, cancelled, rating_factory
+):
+    rating_factory(course_offering=offering)
+    change = cancelled(attended=3)
+
+    assert apply.apply_by_policy(change.run, lock_held=True) is None
+
+    change.refresh_from_db()
+    assert change.state == SyncChangeState.PROPOSED
+    assert _statuses(enrollments)[enrollments[0].pk] == ENROLLED
 
 
 @pytest.mark.django_db
@@ -309,3 +359,58 @@ def test_a_replaced_card_goes_stale_once_its_linked_card_moved_course(replaced, 
         registered.apply(change)
 
     assert Enrollment.objects.get(pk=on_old.pk).status == ENROLLED
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_auto_applies_a_replaced_change(auto_policy, replaced):
+    change, _, on_old = replaced
+
+    assert apply.apply_by_policy(change.run, lock_held=True) is not None
+
+    assert Enrollment.objects.get(pk=on_old.pk).status == DROPPED
+    change.refresh_from_db()
+    assert change.state == SyncChangeState.APPLIED
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_auto_skips_a_replaced_change_whose_student_left_the_linked_card(
+    auto_policy, replaced, course_factory
+):
+    change, linked, on_old = replaced
+    linked.course = course_factory()
+    linked.save(update_fields=["course"])
+
+    apply.apply_by_policy(change.run, lock_held=True)
+
+    assert Enrollment.objects.get(pk=on_old.pk).status == ENROLLED
+    change.refresh_from_db()
+    assert change.state != SyncChangeState.APPLIED
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_auto_applies_cancellations_in_their_own_approval(
+    admin, auto_policy, offering, enrollments, cancelled, sync_change_factory
+):
+    change = cancelled(attended=3)
+    policies.set_mode("removed_offering", SyncPolicyMode.AUTO, admin)
+    removed = KIND_BY_NAME["removed_offering"]
+    other = sync_change_factory(
+        run=change.run,
+        source=removed.source,
+        group=removed.group,
+        kind="removed_offering",
+        key="other-offering",
+        waiting_on=[],
+    )
+
+    approval = apply.apply_by_policy(change.run, lock_held=True)
+
+    assert approval is not None
+    change.refresh_from_db()
+    other.refresh_from_db()
+    assert change.state == other.state == SyncChangeState.APPLIED
+    assert change.approval_id == approval.pk
+    assert other.approval_id != approval.pk

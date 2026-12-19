@@ -351,8 +351,9 @@ def apply_by_policy(run: SyncRun, *, lock_held: bool = False) -> SyncApproval | 
 
     A unit applies only when every kind in it is ``auto``. A catalog change whose
     row has ratings or plans now is left proposed for a person (D13). Never-auto
-    kinds are refused in code as well as by the check constraint. Returns
-    ``None`` when there is nothing to apply or the lock is held.
+    kinds are refused in code as well as by the check constraint. Cancellations
+    apply in an approval of their own. Returns the last approval, or ``None``
+    when there is nothing to apply or the lock is held.
     """
     sweep_interrupted_approvals()
     with _source_lock(run.source, held=lock_held) as held:
@@ -399,14 +400,30 @@ def apply_by_policy(run: SyncRun, *, lock_held: bool = False) -> SyncApproval | 
         if not eligible:
             return None
 
-        approval = _start_approval(
-            run,
-            [change.pk for change in _unit_members(eligible)],
-            user=None,
-            action=SyncApprovalAction.APPLY,
-            scope=SyncApprovalScope.KIND,
-        )
-        return _run_apply(approval, run, eligible)
+        # Cancellations get their own approval: a revert is refused whole when
+        # its approval holds a kind that cannot be reverted, such as `new_*`.
+        approval = None
+        for batch in _split_cancellations(eligible):
+            approval = _start_approval(
+                run,
+                [change.pk for change in _unit_members(batch)],
+                user=None,
+                action=SyncApprovalAction.APPLY,
+                scope=SyncApprovalScope.KIND,
+            )
+            approval = _run_apply(approval, run, batch)
+        return approval
+
+
+def _split_cancellations(units: list[_Unit]) -> list[list[_Unit]]:
+    def cancels(unit: _Unit) -> bool:
+        return any(change.kind == "cancelled_offering" for change in unit.changes)
+
+    batches = [
+        [unit for unit in units if not cancels(unit)],
+        [unit for unit in units if cancels(unit)],
+    ]
+    return [batch for batch in batches if batch]
 
 
 def _run_apply(
@@ -1286,7 +1303,9 @@ def _leave_for_a_person(change: SyncChange) -> bool:
     """Whether a catalog change's Rate UKMA row has ratings or plans now (D13).
 
     Teacher changes only add or remove teacher links, as the teacher sync always
-    has on rated offerings, so D13 does not hold them back.
+    has on rated offerings, so D13 does not hold them back. A cancelled offering
+    writes only enrollments, so a plan does not hold it back; a rating does, as
+    a sign the course ran after all.
     """
     if change.source != SyncSource.CATALOG or not change.target_id:
         return False
@@ -1296,6 +1315,8 @@ def _leave_for_a_person(change: SyncChange) -> bool:
         return False
     if Rating.objects.filter(course_offering_id=target).exists():
         return True
+    if change.kind == "cancelled_offering":
+        return False
     if PlannedCourse.objects.filter(offering_id=target).exists():
         return True
     if not Course.objects.filter(pk=target).exists():
