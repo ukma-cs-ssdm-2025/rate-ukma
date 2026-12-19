@@ -387,3 +387,30 @@ def test_auto_skips_a_replaced_change_whose_student_left_the_linked_card(
     assert Enrollment.objects.get(pk=on_old.pk).status == ENROLLED
     change.refresh_from_db()
     assert change.state != SyncChangeState.APPLIED
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_auto_applies_cancellations_in_their_own_approval(
+    admin, auto_policy, offering, enrollments, cancelled, sync_change_factory
+):
+    change = cancelled(attended=3)
+    policies.set_mode("removed_offering", SyncPolicyMode.AUTO, admin)
+    removed = KIND_BY_NAME["removed_offering"]
+    other = sync_change_factory(
+        run=change.run,
+        source=removed.source,
+        group=removed.group,
+        kind="removed_offering",
+        key="other-offering",
+        waiting_on=[],
+    )
+
+    approval = apply.apply_by_policy(change.run, lock_held=True)
+
+    assert approval is not None
+    change.refresh_from_db()
+    other.refresh_from_db()
+    assert change.state == other.state == SyncChangeState.APPLIED
+    assert change.approval_id == approval.pk
+    assert other.approval_id != approval.pk
