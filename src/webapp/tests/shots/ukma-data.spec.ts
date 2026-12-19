@@ -19,7 +19,7 @@ async function shot(page: Page, name: string) {
 }
 
 const updated = "2030-09-01T07:00:00Z";
-const page = <T>(items: T[]) => ({
+const listPage = <T>(items: T[]) => ({
 	items,
 	cursor: items.length,
 	has_more: false,
@@ -61,7 +61,7 @@ const UKMA_DATA: Record<string, unknown> = {
 		key_expires_at: "2031-01-01T00:00:00Z",
 		data_updated_at: updated,
 	},
-	"terms/": page(
+	"terms/": listPage(
 		[2029, 2030].map((year, index) => ({
 			id: `term-${index + 1}`,
 			code: `${year}-FALL`,
@@ -70,12 +70,14 @@ const UKMA_DATA: Record<string, unknown> = {
 			change_no: index + 1,
 		})),
 	),
-	"faculties/": page(named("fac", ["Факультет зразків", "Факультет тестів"])),
-	"departments/": page(
+	"faculties/": listPage(
+		named("fac", ["Факультет зразків", "Факультет тестів"]),
+	),
+	"departments/": listPage(
 		named("dep", ["Кафедра прикладів", "Кафедра макетів", "Кафедра схем"]),
 	),
-	"programmes/": page(named("prog", ["Програма А", "Програма Б"])),
-	"offerings/": page(
+	"programmes/": listPage(named("prog", ["Програма А", "Програма Б"])),
+	"offerings/": listPage(
 		Array.from({ length: 6 }, (_, index) => ({
 			id: `off-test-${index + 1}`,
 			change_no: index + 1,
@@ -114,7 +116,7 @@ const REVIEW_CASES = [
 function reviewCasePage(url: URL) {
 	const kind = url.searchParams.get("kind");
 	const status = url.searchParams.get("status");
-	return page(
+	return listPage(
 		REVIEW_CASES.filter(
 			(item) =>
 				(kind === null || item.kind === kind) &&
@@ -146,7 +148,88 @@ async function mockUkmaData(page: Page, failure?: 502 | 503) {
 	});
 }
 
+const STUDENT_CASES = [
+	["case-test-11", "Новенко", "Давненко", "Тестівна"],
+	["case-test-12", "Іншенко", "Старенко", "Тестівна"],
+	["case-test-13", "Новенко", "Давненко", "Прикладівна"],
+] as const;
+
+const casePerson = (
+	lastName: string,
+	middleName: string,
+	programme: string,
+	studyYear: number,
+) => ({
+	student_id: "stu-test-1",
+	record_id: null,
+	first_name: "Тестя",
+	middle_name: middleName,
+	last_name: lastName,
+	programme,
+	study_year: studyYear,
+	status: "inactive",
+});
+
+async function mockStudentCases(page: Page) {
+	await page.route("**/api/v1/ukma-data/review-cases/**", async (route) => {
+		const path = new URL(route.request().url()).pathname;
+		if (path.endsWith("/review-cases/")) {
+			await route.fulfill({
+				json: listPage(
+					STUDENT_CASES.map(([id]) =>
+						reviewCase(
+							id,
+							"student_match",
+							"open",
+							"spr-test-1",
+							{
+								studentIds: ["stu-test-1"],
+							},
+							null,
+						),
+					),
+				),
+			});
+			return;
+		}
+		const found = STUDENT_CASES.find(([id]) => path.endsWith(`/${id}/`));
+		if (!found) {
+			await route.fallback();
+			return;
+		}
+		const [id, newSurname, oldSurname, oldMiddle] = found;
+		await route.fulfill({
+			json: {
+				id,
+				kind: "student_match",
+				status: "open",
+				opened_at: "2030-08-28T09:15:00Z",
+				record: casePerson(newSurname, "Тестівна", "Програма Б", 1),
+				joined_student_id: "stu-test-1",
+				candidates: [casePerson(oldSurname, oldMiddle, "Програма А", 4)],
+			},
+		});
+	});
+}
+
 for (const width of [1440, 390]) {
+	test(`a superuser reads student cases grouped at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		await mockBackend(page, { session: "superuser" });
+		await mockUkmaData(page);
+		await mockStudentCases(page);
+		await page.goto("/data/cases");
+		await expect(
+			page.getByRole("button", { name: "Закрити всі 2: це ті самі люди" }),
+		).toBeVisible();
+		await expect(
+			page.getByText("Давненко → Новенко Тестя Тестівна").first(),
+		).toBeVisible();
+		await shot(page, `cases-${width}`);
+	});
+
 	test(`a student cannot open /data at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });
 		await mockBackend(page);

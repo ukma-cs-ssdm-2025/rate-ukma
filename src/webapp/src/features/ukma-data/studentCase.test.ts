@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { UkmaDataStudentCase } from "@/lib/api/generated";
-import { studentComparison } from "./studentCase";
+import {
+	studentComparison,
+	studentSummary,
+	studentVerdict,
+} from "./studentCase";
 
 const base: UkmaDataStudentCase = {
 	id: "rc-1",
@@ -79,5 +83,98 @@ describe("studentComparison", () => {
 			"Не навчається",
 		]);
 		expect(summary).toBe("Відрізняється від запису: рік навчання, статус.");
+	});
+});
+
+const person = (
+	studentId: string,
+	lastName: string,
+	middleName: string | null = "Тестівна",
+	firstName = "Тестя",
+) => ({
+	student_id: studentId,
+	record_id: null,
+	first_name: firstName,
+	middle_name: middleName,
+	last_name: lastName,
+	programme: "Тестова програма",
+	study_year: 4,
+	status: "inactive" as const,
+});
+
+const studentCase = (
+	record: ReturnType<typeof person>,
+	...candidates: ReturnType<typeof person>[]
+): UkmaDataStudentCase => ({
+	...base,
+	record: { ...record, programme: "Нова програма", study_year: 1 },
+	joined_student_id: candidates[0]?.student_id ?? null,
+	candidates,
+});
+
+describe("studentVerdict", () => {
+	it.each([
+		[
+			"surname",
+			studentCase(person("s-1", "Новенко"), person("s-1", "Давненко")),
+		],
+		[
+			"same_name",
+			studentCase(
+				person("s-1", "Давненко", "Тест`ївна"),
+				person("s-1", "давненко", "Тест'ївна"),
+			),
+		],
+		[
+			"other_name",
+			studentCase(person("s-1", "Новенко"), person("s-1", "Давненко", "Інша")),
+		],
+		[
+			"other_name",
+			studentCase(
+				person("s-1", "Давненко"),
+				person("s-1", "Давненко", "Тестівна", "Інна"),
+			),
+		],
+		[
+			"unknown",
+			studentCase(person("s-1", "Новенко", null), person("s-1", "Давненко")),
+		],
+		[
+			"several",
+			studentCase(
+				person("s-1", "Новенко"),
+				person("s-1", "Давненко"),
+				person("s-2", "Третенко"),
+			),
+		],
+		["several", studentCase(person("s-1", "Новенко"))],
+	])("reads %s", (verdict, found) => {
+		expect(studentVerdict(found)).toBe(verdict);
+	});
+});
+
+describe("studentSummary", () => {
+	it("shows the surname change and both programmes", () => {
+		expect(
+			studentSummary(
+				studentCase(person("s-1", "Новенко"), person("s-1", "Давненко")),
+			),
+		).toEqual({
+			verdict: "surname",
+			title: "Давненко → Новенко Тестя Тестівна",
+			detail: "Тестова програма, 4 рік → Нова програма, 1 рік",
+		});
+	});
+
+	it("shows both full names when they differ otherwise", () => {
+		expect(
+			studentSummary(
+				studentCase(
+					person("s-1", "Новенко"),
+					person("s-1", "Давненко", "Інша"),
+				),
+			).title,
+		).toBe("Давненко Тестя Інша / Новенко Тестя Тестівна");
 	});
 });

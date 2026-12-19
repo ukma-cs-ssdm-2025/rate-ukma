@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from typing import Any, cast
 
+from django.contrib.auth.models import User
 from rest_framework import status, viewsets
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import BasePermission, IsAuthenticated
@@ -17,26 +18,15 @@ from rating_app.application_schemas.ukma_data_params import (
     UkmaDataRecordParams,
     UkmaDataReviewCaseParams,
 )
-from rating_app.exception.ukma_data_exceptions import (
-    UkmaDataDecideDisabledError,
-    UkmaDataDecisionNotFoundError,
-    UkmaDataDecisionRefusedError,
-    UkmaDataForbiddenError,
-    UkmaDataUnavailableError,
-)
 from rating_app.ioc_container.common import pydantic_to_openapi_request_mapper
-from rating_app.models.sync import (
-    UkmaDataDecision,
-    UkmaDataDecisionAction,
-    UkmaDataDecisionOutcome,
-)
+from rating_app.models.sync import UkmaDataDecisionAction
 from rating_app.serializers.ukma_data import (
     UkmaDataCourseMergeRequestSerializer,
     UkmaDataDecisionResponseSerializer,
     UkmaDataRecordListSerializer,
 )
 from rating_app.services.ukma_data_service import UkmaDataService
-from rating_app.sync import records
+from rating_app.sync import case_decisions, records
 from rating_app.views.responses import (
     R_UKMA_DATA_DECISION,
     R_UKMA_DATA_DEPARTMENTS,
@@ -60,10 +50,6 @@ PAGE_DESCRIPTION = (
     "One page of UKMA Data's list in change-number order, removed rows included. "
     "Pass the response's `cursor` as `after` while `has_more` is true. Superusers only."
 )
-
-
-# Written before the call, so an attempt whose answer never got recorded still shows who sent it.
-NO_ANSWER = "no_answer"
 
 
 class IsSuperuser(BasePermission):
@@ -278,50 +264,8 @@ class UkmaDataViewSet(viewsets.ViewSet):
         call: Callable[[], None],
         detail: str,
     ) -> Response:
-        service = self._service()
-        if "review:decide" not in service.get_key().scopes:
-            logger.warning("ukma_data_decide_forbidden", action=action, target_id=target_id)
-            raise UkmaDataDecideDisabledError()
-
-        row = UkmaDataDecision.objects.create(
-            user=request.user,
-            action=action,
-            target_id=target_id,
-            related_id=related_id,
-            outcome=UkmaDataDecisionOutcome.FAILED,
-            error=NO_ANSWER,
-        )
-        try:
-            call()
-        except UkmaDataDecisionRefusedError as exc:
-            self._settle(row, UkmaDataDecisionOutcome.REFUSED, exc.reason)
-            logger.info(
-                "ukma_data_decision_refused",
-                action=action,
-                target_id=target_id,
-                reason=exc.reason,
-            )
-            raise
-        except UkmaDataDecisionNotFoundError:
-            self._settle(row, UkmaDataDecisionOutcome.REFUSED, "not_found")
-            logger.info("ukma_data_decision_not_found", action=action, target_id=target_id)
-            raise
-        except UkmaDataForbiddenError:
-            self._settle(row, UkmaDataDecisionOutcome.REFUSED, "forbidden")
-            logger.warning("ukma_data_decision_forbidden", action=action, target_id=target_id)
-            raise
-        except UkmaDataUnavailableError as exc:
-            self._settle(row, UkmaDataDecisionOutcome.FAILED, str(exc.detail))
-            logger.warning("ukma_data_decision_failed", action=action, target_id=target_id)
-            raise
-
-        self._settle(row, UkmaDataDecisionOutcome.DONE, "")
-        logger.info(
-            "ukma_data_decision_done",
-            decision_id=row.pk,
-            action=action,
-            target_id=target_id,
-        )
+        user = cast(User, request.user)
+        row = case_decisions.attempt(self._service(), user, action, target_id, related_id, call)
         payload = UkmaDataDecisionResponseSerializer(
             {
                 "decision_id": row.pk,
@@ -331,11 +275,6 @@ class UkmaDataViewSet(viewsets.ViewSet):
             }
         )
         return Response(payload.data, status=status.HTTP_200_OK)
-
-    def _settle(self, row: UkmaDataDecision, outcome: str, error: str) -> None:
-        row.outcome = outcome
-        row.error = error
-        row.save(update_fields=["outcome", "error"])
 
     def _page_params(self, request: Request) -> UkmaDataPageParams:
         return self._query(request, UkmaDataPageParams)

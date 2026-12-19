@@ -1,4 +1,6 @@
 import type { SyncJournalEntry, UkmaDataReviewCase } from "@/lib/api/generated";
+import { CASES } from "./reviewCases";
+import { countWith } from "./syncFormat";
 import { apiFailure } from "./ukmaDataErrors";
 
 const FALLBACK = "Не вдалося виконати дію. Спробуйте ще.";
@@ -79,4 +81,26 @@ export function unmergeConfirm(target: string): Confirm {
 		title: `Роз'єднати ${target}?`,
 		description: `${target} знову стане окремою дисципліною зі своїми семестрами. Це змінює спільні дані САЗ.`,
 	};
+}
+
+export const groupDecideLabel = (count: number): string =>
+	count === 1 ? DECIDE_LABEL : `Закрити всі ${count}: це ті самі люди`;
+
+export function groupDecideConfirm(titles: readonly string[]): Confirm {
+	return {
+		title:
+			titles.length === 1
+				? "Це та сама людина?"
+				: `Закрити ${countWith(titles.length, CASES)} як «та сама людина»?`,
+		description: `${titles.join("; ")}. Кожен новий запис лишиться в студента, до якого його приєднано. Це змінює спільні дані САЗ.`,
+	};
+}
+
+export function groupResultText(
+	done: number,
+	total: number,
+	failure: string | null,
+): string {
+	const closed = `Закрито ${done} з ${total}.`;
+	return failure === null ? closed : `${closed} ${failure}`;
 }

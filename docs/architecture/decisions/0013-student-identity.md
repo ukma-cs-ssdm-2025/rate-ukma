@@ -29,6 +29,14 @@ We will treat a programme record (`cdoc`) as the unit and never find a person by
 3. When the email and first name match but the surname differs, the record joins that student, the safe answer for a surname change, and a `student_match` review case lets staff split it into a second person. A split moves the record to a new student, and rule 1 keeps it there on later runs.
 4. Rate UKMA's sync maps service students to its own students by service id and must keep the split of PR #819: it never merges two service students because they share an email.
 
+### Update 2026-12-19: the verdict and the cases list
+
+The 9 cases open on live since 2026-11-14 all had the same email, first name and patronymic and another surname, yet /data listed them as 9 identical rows («Новий запис студента схожий на наявного»), so nobody could tell them apart or act. So:
+
+- **Verdict.** The webapp (`studentVerdict`) and the console (`case_decisions.student_verdict`) read one verdict per student case from the record and the one student it joined: `surname` (same patronymic, another surname), `same_name`, `other_name` (another first name or patronymic), `several` (more than one candidate) or `unknown` (a patronymic is missing). Only `surname` and `same_name` recommend «Це та сама людина».
+- **Names on the list.** The cases list shows each student case's names and programmes, read live from UKMA Data per row, as the case page already did. The audience is the same (superusers), and nothing is stored on our side.
+- **Group decision.** A group of `surname` or `same_name` cases can be closed at once from the list or with `catalog_sync case-decide`; each case is still its own call and its own «Журнал» row with the person who decided.
+
 ## Consequences
 
 * ✅ Two people on one email stay apart in the service and in Rate UKMA, with their own enrollments and accounts.

@@ -8,6 +8,8 @@ import type {
 	UkmaDataReviewCase,
 	UkmaDataReviewCasesListParams,
 } from "@/lib/api/generated";
+import { VERDICT_TEXT } from "./studentCase";
+import type { StudentSummary, StudentVerdict } from "./studentCase";
 import {
 	countWith,
 	DAYS,
@@ -43,7 +45,7 @@ export const STATUS_LABELS = {
 	obsolete: "Неактуальна",
 } satisfies Record<UkmaDataReviewCaseStatusEnum, string>;
 
-const CASES = {
+export const CASES = {
 	one: "справа",
 	few: "справи",
 	many: "справ",
@@ -58,7 +60,7 @@ const STUDENTS_WITH = {
 export const READ_ONLY = "Тут лише перегляд: рішення змінюють спільні дані САЗ";
 
 export const DECIDED_ELSEWHERE =
-	"Рішення приймають на сторінці справи, де видно імена й назви. Вони змінюють спільні дані САЗ, тому кнопки працюють, лише коли ключ сервера має на це право.";
+	"Справи згруповано за тим, чим запис відрізняється. Групу з однозначною рекомендацією можна закрити тут; решту вирішують на сторінці справи. Рішення змінюють спільні дані САЗ, тому кнопки працюють, лише коли ключ сервера має на це право.";
 
 const idList = z.array(z.string());
 const candidateShape = z.union([
@@ -128,6 +130,15 @@ export function caseDetail(reviewCase: UkmaDataReviewCase): string {
 			return `Схожих варіантів: ${formatCount(count)}`;
 	}
 }
+
+export const detailsFailedText = (count: number): string =>
+	`Не вдалося завантажити дані ${countWith(count, STUDENT_CASES)}, тож вони показані без імен і поза групами.`;
+
+const STUDENT_CASES = {
+	one: "справи студента",
+	few: "справ студентів",
+	many: "справ студентів",
+} satisfies PluralForms;
 
 export const openCasesLine = (count: number): string =>
 	`${countWith(count, CASES)} ${pluralForm(count, { one: "чекає", few: "чекають", many: "чекають" })} рішення`;
@@ -210,4 +221,51 @@ export function caseListParams({
 		kind: kind === "all" ? undefined : kind,
 		status: status === "all" ? undefined : status,
 	};
+}
+
+export interface CaseGroupItem {
+	reviewCase: UkmaDataReviewCase;
+	summary: StudentSummary | undefined;
+}
+
+export interface CaseGroup {
+	key: string;
+	label: string;
+	advice: string | null;
+	verdict: StudentVerdict | null;
+	items: CaseGroupItem[];
+}
+
+function newGroup(
+	key: string,
+	reviewCase: UkmaDataReviewCase,
+	verdict: StudentVerdict | null,
+): CaseGroup {
+	if (verdict === null) {
+		return {
+			key,
+			label: KIND_SEGMENTS[reviewCase.kind],
+			advice: null,
+			verdict,
+			items: [],
+		};
+	}
+	const { label, advice } = VERDICT_TEXT[verdict];
+	return { key, label, advice, verdict, items: [] };
+}
+
+export function groupCases(
+	cases: readonly UkmaDataReviewCase[],
+	summaries: ReadonlyMap<string, StudentSummary>,
+): CaseGroup[] {
+	const groups = new Map<string, CaseGroup>();
+	for (const reviewCase of cases) {
+		const summary = summaries.get(reviewCase.id);
+		const verdict = summary?.verdict ?? null;
+		const key = verdict === null ? reviewCase.kind : `student:${verdict}`;
+		const group = groups.get(key) ?? newGroup(key, reviewCase, verdict);
+		groups.set(key, group);
+		group.items.push({ reviewCase, summary });
+	}
+	return [...groups.values()];
 }
