@@ -66,11 +66,7 @@ function Combobox({
 
 	const customFilter = React.useCallback((value: string, search: string) => {
 		const normalizeText = (text: string) =>
-			text
-				.toLowerCase()
-				.replaceAll("`", "'")
-				.replaceAll("'", "'")
-				.replaceAll("'", "'");
+			text.toLowerCase().replaceAll(/[`\u2018\u2019\u02BC]/g, "'");
 
 		const normalizedValue = normalizeText(value);
 		const normalizedSearch = normalizeText(search);
