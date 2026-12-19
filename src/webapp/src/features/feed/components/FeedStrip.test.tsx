@@ -74,9 +74,8 @@ describe("FeedStrip", () => {
 	it("disables both arrows when nothing overflows", async () => {
 		renderWithProviders(<FeedStrip />);
 
-		expect(
-			await screen.findByRole("button", { name: "Попередні" }),
-		).toBeDisabled();
+		await screen.findByText("Хакатон факультету інформатики");
+		expect(screen.getByRole("button", { name: "Попередні" })).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Наступні" })).toBeDisabled();
 	});
 });
