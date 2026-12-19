@@ -367,7 +367,9 @@ class CourseRepository(
         title_q = Q(title__icontains=search_str)
         return courses.filter(title_q | code_q)
 
-    def _runs_in_filtered_semesters_q(self, filters: CourseFilterCriteriaInternal) -> Q | None:
+    def _runs_in_filtered_semesters_q(
+        self, filters: CourseFilterCriteriaInternal
+    ) -> Q | Exists | None:
         """Match an offering when any of its terms falls in the filtered semesters.
 
         `CourseOffering.semester` holds only the last term, so a fall+spring
