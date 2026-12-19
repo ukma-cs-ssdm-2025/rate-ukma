@@ -51,6 +51,15 @@ describe("buildCourseOgDescription", () => {
 		).toBe("0 відгуків");
 	});
 
+	it.each([
+		{ count: 1, text: "1 відгук" },
+		{ count: 3, text: "3 відгуки" },
+		{ count: 5, text: "5 відгуків" },
+		{ count: 21, text: "21 відгук" },
+	])("says $text in Ukrainian", ({ count, text }) => {
+		expect(buildCourseOgDescription({ ratings_count: count })).toBe(text);
+	});
+
 	it("falls back to the site description when nothing is known", () => {
 		expect(buildCourseOgDescription({})).toBe(DEFAULT_PAGE_DESCRIPTION);
 	});
@@ -67,8 +76,9 @@ describe("AppMetadataDefaults", () => {
 
 		// Assert
 		await waitFor(() => expect(document.title).toBe(DEFAULT_PAGE_TITLE));
-		expect(
-			document.querySelector('meta[name="description"]'),
-		).toHaveAttribute("content", DEFAULT_PAGE_DESCRIPTION);
+		expect(document.querySelector('meta[name="description"]')).toHaveAttribute(
+			"content",
+			DEFAULT_PAGE_DESCRIPTION,
+		);
 	});
 });
