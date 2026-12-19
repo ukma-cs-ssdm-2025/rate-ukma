@@ -62,6 +62,13 @@ Conventions for every app: [docs/testing/testing-strategy.md](../../docs/testing
 
 Sync changes are previewed, applied, rejected and reverted from the console with `manage.py catalog_sync` (dry run unless `--yes`) or on /data, through `rating_app.sync.decisions`. Mapping questions and policies are decided in both places too (`catalog_sync answer`, `catalog_sync policy`). Runbook: [docs/runbooks/catalog-sync-console.md](../../docs/runbooks/catalog-sync-console.md).
 
+How the sync works, before you change it:
+
+- **Flow.** UKMA Data (`src/parser`) crawls САЗ and marks an offering that left it with `removed_at`; a run that would remove more than `REMOVAL_THRESHOLD` of a year's offerings removes nothing and holds them as a case. Each night Rate UKMA compares its own rows with UKMA Data's (`rating_app/sync/catalog/changes.py`) and records the differences as proposed changes. Kinds whose policy is `auto` apply right away, except a catalog change on a rated or planned row, which waits for a person (D13; a cancelled course waits only when rated); the rest wait on /data or in the console. Every apply re-checks each change's `before` against the row and skips a stale one. Every decision is in «Журнал», and most kinds can be reverted.
+- **Old rows.** Rows the old scraper (`src/backend/scraper`) wrote have `ukma_data_id` NULL, so matching by id misses them. A card САЗ replaced is found by a rule instead: every student on the unlinked offering also attends a linked offering of the same course that year.
+- **Enrollments.** They come from UKMA Data now, through their own nightly run (`rating_app/sync/enrollments`, [ADR-0027](../../docs/architecture/decisions/0027-enrollments-sync.md)), not from the scraper.
+- **More.** Kinds, policies and why: [ADR-0022](../../docs/architecture/decisions/0022-sync-runs-changes-and-policies.md) and its updates. Read them instead of guessing from the code.
+
 ## Logging style
 
 Start log calls with a snake_case event name, then pass structured context via keyword args so tools can parse them.

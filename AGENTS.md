@@ -16,6 +16,7 @@ Run it: `docs/onboarding.md`, section 3.
 
 ## Rules across apps
 
+- The САЗ sync (UKMA Data → Rate UKMA catalog and enrollments): read `src/backend/AGENTS.md`, section "Catalog sync decisions", before you change it.
 - The API contract is `docs/api/openapi-generated.yaml`. Backend serializers generate it, and the webapp generates its types from it on `pnpm install`. A backend API change commits the regenerated spec in the same PR.
 - Unfinished user-facing behaviour ships behind a feature flag: `docs/feature-flags.md`.
 - No real student or teacher data (names, emails, ids) in code, fixtures, logs, issues or PRs.
