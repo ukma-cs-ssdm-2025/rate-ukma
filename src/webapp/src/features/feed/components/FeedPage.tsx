@@ -8,12 +8,10 @@ import { FeedItem } from "./FeedItem";
 import { FeedSkeleton } from "./FeedCard";
 import type { UseFeedReturn } from "../hooks/useFeed";
 import { useFeed } from "../hooks/useFeed";
-import { useFeatureFlagState } from "@/lib/feature-flags/useFeatureFlag";
 import { testIds } from "@/lib/test-ids";
 
 export function FeedPage() {
-	const { enabled, isReady } = useFeatureFlagState("fe_feed");
-	const feed = useFeed({ enabled: isReady && enabled });
+	const feed = useFeed();
 
 	return (
 		<Layout>
@@ -23,34 +21,13 @@ export function FeedPage() {
 					description="Останні відгуки та оголошення Могилянки"
 				/>
 
-				{resolveContent({ isReady, enabled, feed })}
+				{resolveContent(feed)}
 			</div>
 		</Layout>
 	);
 }
 
-function resolveContent({
-	isReady,
-	enabled,
-	feed,
-}: {
-	isReady: boolean;
-	enabled: boolean;
-	feed: UseFeedReturn;
-}): ReactNode {
-	if (!isReady) {
-		return null;
-	}
-	if (!enabled) {
-		return (
-			<p
-				className="text-muted-foreground"
-				data-testid={testIds.feed.unavailableState}
-			>
-				Стрічка наразі недоступна.
-			</p>
-		);
-	}
+function resolveContent(feed: UseFeedReturn): ReactNode {
 	if (feed.isLoading) {
 		return <FeedSkeleton />;
 	}

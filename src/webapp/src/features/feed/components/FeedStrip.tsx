@@ -5,7 +5,6 @@ import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { useFeatureFlagState } from "@/lib/feature-flags/useFeatureFlag";
 import { useHorizontalScroll } from "@/lib/hooks/useHorizontalScroll";
 import { cn } from "@/lib/utils";
 import { useFeed } from "../hooks/useFeed";
@@ -41,20 +40,14 @@ function scrollEdge(
 }
 
 export function FeedStrip() {
-	const { enabled, isReady } = useFeatureFlagState("fe_feed");
 	const { items, isLoading } = useFeed({
 		limit: STRIP_PAGE_SIZE,
 		infinite: false,
-		enabled: isReady && enabled,
 	});
 	const { ref, canScrollPrev, canScrollNext, scrollPrev, scrollNext } =
 		useHorizontalScroll(items.length);
 	const scrollId = useId();
 	const edge = scrollEdge(canScrollPrev, canScrollNext);
-
-	if (!isReady || !enabled) {
-		return null;
-	}
 
 	if (!isLoading && items.length === 0) {
 		return null;

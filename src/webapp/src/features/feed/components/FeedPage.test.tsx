@@ -53,8 +53,8 @@ beforeEach(async () => {
 });
 
 describe("FeedPage", () => {
-	it("renders the heading and feed items when the flag is on", () => {
-		renderWithProviders(<FeedPage />, { flags: { fe_feed: true } });
+	it("renders the heading and feed items", () => {
+		renderWithProviders(<FeedPage />);
 
 		expect(
 			screen.getByRole("heading", { name: /Стрічка оновлень/ }),
@@ -62,14 +62,19 @@ describe("FeedPage", () => {
 		expect(
 			screen.getByText("Хакатон факультету інформатики"),
 		).toBeInTheDocument();
+	});
+
+	it("renders the feed before the feature flags have loaded", () => {
+		renderWithProviders(<FeedPage />, { flagsReady: false });
+
 		expect(
-			screen.queryByText("Стрічка наразі недоступна."),
-		).not.toBeInTheDocument();
+			screen.getByText("Хакатон факультету інформатики"),
+		).toBeInTheDocument();
 	});
 
 	it("shows the skeleton while the first page loads", async () => {
 		await setFeed({ items: [], isLoading: true });
-		renderWithProviders(<FeedPage />, { flags: { fe_feed: true } });
+		renderWithProviders(<FeedPage />);
 
 		expect(screen.getByTestId(testIds.feed.skeleton)).toBeInTheDocument();
 		expect(screen.queryByTestId(testIds.feed.list)).not.toBeInTheDocument();
@@ -81,7 +86,7 @@ describe("FeedPage", () => {
 	it("shows the error state and retries on click", async () => {
 		const refetch = vi.fn();
 		await setFeed({ items: [], isError: true, refetch });
-		renderWithProviders(<FeedPage />, { flags: { fe_feed: true } });
+		renderWithProviders(<FeedPage />);
 
 		expect(screen.getByTestId(testIds.feed.errorState)).toBeInTheDocument();
 
@@ -92,7 +97,7 @@ describe("FeedPage", () => {
 
 	it("shows the empty state when the feed has no items", async () => {
 		await setFeed({ items: [] });
-		renderWithProviders(<FeedPage />, { flags: { fe_feed: true } });
+		renderWithProviders(<FeedPage />);
 
 		expect(screen.getByTestId(testIds.feed.emptyState)).toBeInTheDocument();
 		expect(screen.queryByTestId(testIds.feed.list)).not.toBeInTheDocument();

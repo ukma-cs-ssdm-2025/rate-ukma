@@ -172,7 +172,6 @@ export const testIds = {
 		emptyState: "feed-empty-state",
 		errorState: "feed-error-state",
 		retryButton: "feed-retry-button",
-		unavailableState: "feed-unavailable-state",
 	},
 
 	notifications: {

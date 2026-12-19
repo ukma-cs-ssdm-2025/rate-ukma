@@ -36,7 +36,7 @@ STUDENT_PASSWORD = "student"
 ADMIN_USERNAME = "admin"
 ADMIN_PASSWORD = "admin"
 MOCK_SEED = 991
-DEMO_FLAGS = ("fe_feed", "fe_rate_flow", "fe_course_instructors", "fe_personal_plan")
+DEMO_FLAGS = ("fe_rate_flow", "fe_course_instructors", "fe_personal_plan")
 
 # Informatics courses the demo student took; the last ones are left to rate.
 TAKEN = (
