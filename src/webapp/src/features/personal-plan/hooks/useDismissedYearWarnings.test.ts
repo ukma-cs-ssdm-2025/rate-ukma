@@ -119,6 +119,31 @@ describe("useDismissedYearWarnings when the plan is full", () => {
 		expect(result.current.warningFor(years[3])).toBeNull();
 	});
 
+	it("stops counting a dismissed below warning once the plan reaches 240", () => {
+		const fourth = yearWith(4, "56");
+		const { result, rerender } = renderHook(
+			({ years }) => useDismissedYearWarnings(1, years),
+			{
+				initialProps: {
+					years: [
+						yearWith(1, "62"),
+						yearWith(2, "62"),
+						yearWith(3, "50"),
+						fourth,
+					],
+				},
+			},
+		);
+
+		act(() => result.current.dismiss(fourth));
+		expect(result.current.hiddenCount).toBe(1);
+
+		rerender({
+			years: [yearWith(1, "62"), yearWith(2, "62"), yearWith(3, "60"), fourth],
+		});
+		expect(result.current.hiddenCount).toBe(0);
+	});
+
 	it("hides a dismissed warning from the year header", () => {
 		const year = yearWith(2, "50");
 		const { result } = renderHook(() => useDismissedYearWarnings(1, [year]));

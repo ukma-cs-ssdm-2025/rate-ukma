@@ -3,7 +3,7 @@ import { useState } from "react";
 import { localStorageAdapter } from "@/lib/storage";
 import type { PlanYear } from "@/lib/api/generated";
 import type { YearCreditsCheck } from "../planRules";
-import { checkYearCredits, yearCredits } from "../planRules";
+import { checkYearCredits, summarizePlan, yearCredits } from "../planRules";
 
 function storageKey(userId: number | undefined): string {
 	return `personal-plan:dismissed-year-credit-warnings:${userId ?? "anonymous"}`;
@@ -49,7 +49,7 @@ export function useDismissedYearWarnings(
 		setStored({ key, dismissed: next });
 	};
 
-	const planCredits = years.reduce((sum, year) => sum + yearCredits(year), 0);
+	const planCredits = summarizePlan(years).totalCredits;
 
 	const isDismissed = (year: PlanYear) => {
 		const warning = yearWarning(year, planCredits);
