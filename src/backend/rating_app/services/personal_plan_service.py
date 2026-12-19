@@ -183,7 +183,8 @@ class PersonalPlanService:
         Compulsory courses of the speciality that almost none of its earlier cohorts took.
         A cohort is the speciality's students in the course's study year in a past
         academic year it was compulsory; a student's first study year is the first
-        one they attended anything in.
+        one they attended anything in. A cohort member counts as having taken the course
+        whenever they took it, so taking it a year late is not read as skipping it.
         """
         cohorts, took = self._cohorts(
             self.personal_plan_repository.get_speciality_attendance(speciality_id, education_level)
