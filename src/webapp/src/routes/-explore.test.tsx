@@ -130,6 +130,58 @@ describe("/explore", () => {
 		);
 	});
 
+	it.each([
+		{
+			url: "/explore?diff=2-4&use=1-3&faculty=fac-1&dept=dep-1",
+			sent: {
+				avg_difficulty_min: 2,
+				avg_difficulty_max: 4,
+				avg_usefulness_min: undefined,
+				avg_usefulness_max: 3,
+				faculty: "fac-1",
+				department: "dep-1",
+			},
+		},
+		{
+			url: "/explore?year=2024&credits=3-6",
+			sent: { semester_year: "2024", credits_min: 3, credits_max: 6 },
+		},
+		{
+			url: "/explore?credits=3-6",
+			sent: { credits_min: undefined, credits_max: undefined },
+		},
+		{
+			url: "/explore",
+			sent: {
+				avg_difficulty_min: undefined,
+				avg_difficulty_max: undefined,
+				avg_usefulness_min: undefined,
+				avg_usefulness_max: undefined,
+				faculty: undefined,
+				department: undefined,
+			},
+		},
+	])(
+		"asks the API for $url with only the narrowed filters",
+		async ({ url, sent }) => {
+			// Arrange
+			const requests: AxiosRequestConfig["params"][] = [];
+			serve((config) => {
+				requests.push(config.params);
+				return [ALGEBRA];
+			});
+
+			// Act
+			renderApp(url);
+
+			// Assert
+			await waitFor(() => expect(requests.length).toBeGreaterThan(0));
+			for (const [key, value] of Object.entries(sent)) {
+				expect(requests.at(-1)?.[key]).toBe(value);
+			}
+		},
+	);
+
 	it("opens the filters panel", async () => {
 		// Arrange
 		serve(() => [ALGEBRA]);
