@@ -227,7 +227,7 @@ describe("Admin login form", () => {
 		},
 		{
 			name: "a server error",
-			error: axiosError(502),
+			error: axiosError(500),
 			message: "Server error. Please try again later.",
 		},
 		{

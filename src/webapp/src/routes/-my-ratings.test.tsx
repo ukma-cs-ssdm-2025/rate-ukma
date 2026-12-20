@@ -124,6 +124,7 @@ describe("/my-ratings", () => {
 			await screen.findByTestId(testIds.myRatings.header),
 		).toBeInTheDocument();
 		expect(screen.queryByTestId(testIds.myRatings.list)).toBeNull();
+		expect(screen.queryByTestId(testIds.myRatings.emptyState)).toBeNull();
 		expect(screen.queryByText(/Оцінено/)).toBeNull();
 	});
 

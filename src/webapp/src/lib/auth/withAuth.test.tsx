@@ -115,6 +115,7 @@ describe("withAuth", () => {
 			expect(router.state.location.search).toEqual({
 				redirect: "/account?tab=ratings",
 			});
+			expect(router.history.length).toBe(1);
 			expect(screen.queryByText("Пошта")).toBeNull();
 		},
 	);
