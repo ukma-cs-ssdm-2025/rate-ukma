@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Link } from "@tanstack/react-router";
-import { ArrowUp, X } from "lucide-react";
+import { ArrowDown, ArrowUp, X } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { testIds } from "@/lib/test-ids";
@@ -56,10 +56,15 @@ function KindLabel({ course }: Readonly<{ course: PlanCourse }>) {
 
 interface PlanCourseRowProps {
 	readonly course: PlanCourse;
+	readonly onDemote?: () => void;
 	readonly onRemove?: () => void;
 }
 
-export function PlanCourseRow({ course, onRemove }: PlanCourseRowProps) {
+export function PlanCourseRow({
+	course,
+	onDemote,
+	onRemove,
+}: PlanCourseRowProps) {
 	return (
 		<div
 			className="flex min-h-11 items-center gap-2.5 rounded-lg bg-muted/60 py-1.5 pr-2 pl-4"
@@ -74,6 +79,14 @@ export function PlanCourseRow({ course, onRemove }: PlanCourseRowProps) {
 				{course.title}
 			</Link>
 			<CourseLoad course={course} />
+			{onDemote ? (
+				<RowAction
+					label={`Зробити запасною: ${course.title}`}
+					onClick={onDemote}
+				>
+					<ArrowDown className="size-3.5" />
+				</RowAction>
+			) : null}
 			{onRemove ? (
 				<RowAction label={`Прибрати ${course.title}`} onClick={onRemove}>
 					<X className="size-3.5" />
