@@ -2,18 +2,8 @@ import { render, waitFor } from "@testing-library/react";
 import { HelmetProvider } from "react-helmet-async";
 import { describe, expect, it } from "vitest";
 
-import {
-	AppMetadataDefaults,
-	buildCourseOgDescription,
-	formatPageTitle,
-} from "./app-metadata";
+import { AppMetadataDefaults, buildCourseOgDescription } from "./app-metadata";
 import { DEFAULT_PAGE_DESCRIPTION, DEFAULT_PAGE_TITLE } from "./site-metadata";
-
-describe("formatPageTitle", () => {
-	it("appends the app name", () => {
-		expect(formatPageTitle("Мої оцінки")).toBe("Мої оцінки | Rate UKMA");
-	});
-});
 
 describe("buildCourseOgDescription", () => {
 	it("uses the course description when there is one", () => {

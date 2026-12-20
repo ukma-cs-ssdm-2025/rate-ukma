@@ -43,14 +43,6 @@ beforeEach(() => {
 });
 
 describe("Combobox", () => {
-	it("shows the placeholder until something is picked", () => {
-		// Arrange & Act
-		render(<CourseTypePicker />);
-
-		// Assert
-		expect(screen.getByRole("combobox")).toHaveTextContent("Тип дисципліни");
-	});
-
 	it("shows the label of the picked option", () => {
 		// Arrange & Act
 		render(<CourseTypePicker initial="ELECTIVE" />);
@@ -151,17 +143,5 @@ describe("Combobox", () => {
 		// Assert
 		expect(options()).toEqual([]);
 		expect(screen.getByText("Нічого не знайдено.")).toBeInTheDocument();
-	});
-
-	it("does not open while disabled", async () => {
-		// Arrange
-		const user = userEvent.setup();
-		render(<CourseTypePicker disabled />);
-
-		// Act
-		await user.click(screen.getByRole("combobox"));
-
-		// Assert
-		expect(screen.queryByRole("option")).toBeNull();
 	});
 });

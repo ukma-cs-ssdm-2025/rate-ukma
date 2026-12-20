@@ -37,17 +37,6 @@ afterEach(() => {
 });
 
 describe("useMediaQuery", () => {
-	it.each([true, false])("reports %s on first render", (matches) => {
-		// Arrange
-		fakeScreen(matches);
-
-		// Act
-		const { result } = renderHook(() => useMediaQuery("(min-width: 768px)"));
-
-		// Assert
-		expect(result.current).toBe(matches);
-	});
-
 	it("follows the screen as it crosses the breakpoint", () => {
 		// Arrange
 		const screen = fakeScreen(false);

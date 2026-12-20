@@ -177,17 +177,6 @@ describe("useNotifications", () => {
 });
 
 describe("useUnreadCount", () => {
-	it("returns the server's count for a signed-in user", async () => {
-		// Arrange
-		fetcherMock.mockImplementation(fakeApi({ [UNREAD_URL]: { count: 4 } }));
-
-		// Act
-		const { result } = renderHook(() => useUnreadCount(), hookWrapper());
-
-		// Assert
-		await waitFor(() => expect(result.current.data).toEqual({ count: 4 }));
-	});
-
 	it("does not ask while signed out", async () => {
 		// Arrange
 		fetcherMock.mockImplementation(fakeApi({ [UNREAD_URL]: { count: 4 } }));

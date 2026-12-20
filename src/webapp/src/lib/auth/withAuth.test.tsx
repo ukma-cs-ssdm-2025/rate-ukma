@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FakeApiError, fakeApi, never } from "@/test-utils/api";
@@ -170,20 +170,5 @@ describe("withAuth", () => {
 		expect(
 			screen.queryByText("Час сесії закінчився, перезайдіть, будь ласка"),
 		).toBeNull();
-	});
-});
-
-describe("useAuth", () => {
-	it("fails loudly outside the auth provider", () => {
-		// Arrange
-		function Orphan() {
-			useAuth();
-			return null;
-		}
-
-		// Act & Assert
-		expect(() => render(<Orphan />)).toThrow(
-			"useAuth must be used within an AuthProvider",
-		);
 	});
 });

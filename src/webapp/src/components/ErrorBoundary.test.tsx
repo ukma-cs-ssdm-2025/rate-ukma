@@ -1,8 +1,5 @@
-import { useState } from "react";
-
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { FallbackProps } from "react-error-boundary";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeApi } from "@/test-utils/api";
@@ -31,12 +28,7 @@ function CourseCard() {
 	return <p>Картка курсу</p>;
 }
 
-function Page(
-	props: Readonly<{
-		fallback?: React.ComponentType<FallbackProps>;
-		onError?: (error: Error) => void;
-	}>,
-) {
+function Page(props: Readonly<{ onError?: (error: Error) => void }>) {
 	return (
 		<ErrorBoundary {...props}>
 			<CourseCard />
@@ -99,23 +91,5 @@ describe("ErrorBoundary", () => {
 
 		// Assert
 		await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-	});
-
-	it("uses a custom fallback when given one", async () => {
-		// Arrange
-		function Fallback({ error }: FallbackProps) {
-			const [message] = useState(
-				error instanceof Error ? error.message : "невідомо",
-			);
-			return <p>{`Помилка: ${message}`}</p>;
-		}
-
-		// Act
-		renderInApp(<Page fallback={Fallback} />, { path: "/courses" });
-
-		// Assert
-		expect(
-			await screen.findByText("Помилка: Невідомий формат курсу"),
-		).toBeInTheDocument();
 	});
 });

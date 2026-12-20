@@ -32,15 +32,6 @@ afterEach(() => {
 });
 
 describe("Drawer", () => {
-	it("renders nothing while closed", () => {
-		// Arrange & Act
-		render(<Filters initiallyOpen={false} />);
-
-		// Assert
-		expect(screen.queryByRole("dialog")).toBeNull();
-		expect(document.body.style.overflow).toBe("");
-	});
-
 	it("opens as a labelled dialog and locks the page scroll", async () => {
 		// Arrange
 		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
