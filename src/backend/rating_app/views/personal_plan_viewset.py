@@ -13,7 +13,11 @@ from rating_app.application_schemas.personal_plan import (
 )
 from rating_app.application_schemas.student import Student
 from rating_app.serializers import PersonalPlanSerializer
-from rating_app.services import PersonalPlanService, StudentService
+from rating_app.services import (
+    PersonalPlanService,
+    StudentService,
+    ensure_personal_plan_available,
+)
 from rating_app.views.decorators import require_student
 
 from .responses import R_PERSONAL_PLAN, R_PERSONAL_PLAN_PLACE, R_PERSONAL_PLAN_REMOVE
@@ -36,6 +40,7 @@ class PersonalPlanViewSet(viewsets.ViewSet):
     @require_student
     def retrieve(self, request, student: Student) -> Response:
         assert self.personal_plan_service is not None
+        ensure_personal_plan_available(student)
 
         plan = self.personal_plan_service.get_plan(str(student.id))
         return Response(PersonalPlanSerializer(plan).data, status=status.HTTP_200_OK)
@@ -50,6 +55,7 @@ class PersonalPlanViewSet(viewsets.ViewSet):
     @require_student
     def place(self, request, course_id: str, student: Student) -> Response:
         assert self.personal_plan_service is not None
+        ensure_personal_plan_available(student)
 
         try:
             request_params = PlanCoursePutRequest.model_validate(request.data)
@@ -71,6 +77,7 @@ class PersonalPlanViewSet(viewsets.ViewSet):
     @require_student
     def remove(self, request, course_id: str, student: Student) -> Response:
         assert self.personal_plan_service is not None
+        ensure_personal_plan_available(student)
 
         try:
             path = PlanCoursePathParams.model_validate({"course_id": course_id})

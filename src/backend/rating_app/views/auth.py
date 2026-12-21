@@ -17,6 +17,7 @@ from drf_spectacular.utils import extend_schema
 
 from ..auth.site_access import has_site_access
 from ..serializers.auth import CSRFTokenSerializer, LoginDto, LoginSerializer, SessionSerializer
+from ..services.personal_plan_service import personal_plan_available
 from .responses import R_CSRF_TOKEN, R_LOGIN, R_LOGOUT, R_OAUTH, R_SESSION
 
 logger = structlog.get_logger(__name__)
@@ -181,6 +182,9 @@ def session(request):
         "expires_at": _get_session_expiry(request),
         "is_student": bool(student_profile),
         "is_superuser": user.is_superuser,
+        "personal_plan_available": (
+            personal_plan_available(student_profile.education_level) if student_profile else True
+        ),
         "speciality": (
             {
                 "id": student_profile.speciality_id,

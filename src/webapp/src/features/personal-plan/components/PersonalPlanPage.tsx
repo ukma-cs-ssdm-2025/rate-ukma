@@ -21,6 +21,7 @@ import {
 	PersonalPlanErrorState,
 	PersonalPlanNotStudentState,
 	PersonalPlanSkeleton,
+	PersonalPlanUnavailableState,
 } from "./PersonalPlanStates";
 
 function openByDefault(year: PlanYear, years: readonly PlanYear[]): boolean {
@@ -30,12 +31,17 @@ function openByDefault(year: PlanYear, years: readonly PlanYear[]): boolean {
 
 export function PersonalPlanPage() {
 	const { enabled, isReady } = useFeatureFlagState("fe_personal_plan");
-	const { isStudent } = useAuth();
+	const { isStudent, personalPlanAvailable } = useAuth();
 
 	return (
 		<Layout>
 			<div className="space-y-8" data-testid={testIds.personalPlan.page}>
-				{resolveContent({ isReady, enabled, isStudent })}
+				{resolveContent({
+					isReady,
+					enabled,
+					isStudent,
+					personalPlanAvailable,
+				})}
 			</div>
 		</Layout>
 	);
@@ -45,10 +51,12 @@ function resolveContent({
 	isReady,
 	enabled,
 	isStudent,
+	personalPlanAvailable,
 }: Readonly<{
 	isReady: boolean;
 	enabled: boolean;
 	isStudent: boolean;
+	personalPlanAvailable: boolean;
 }>): ReactNode {
 	if (!isReady) {
 		return null;
@@ -62,6 +70,9 @@ function resolveContent({
 	}
 	if (!isStudent) {
 		return <PersonalPlanNotStudentState />;
+	}
+	if (!personalPlanAvailable) {
+		return <PersonalPlanUnavailableState />;
 	}
 	return <PersonalPlan />;
 }

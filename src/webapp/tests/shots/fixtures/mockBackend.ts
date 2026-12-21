@@ -33,7 +33,7 @@ export interface MockOptions {
 	readonly comments?: "empty" | "thread";
 	readonly reviews?: "items" | "empty";
 	readonly notifications?: "none" | "items";
-	readonly session?: "student" | "guest" | "superuser";
+	readonly session?: "student" | "masters" | "guest" | "superuser";
 	readonly specialities?: "one" | "many";
 	readonly title?: "short" | "long";
 	readonly courseInstructors?: "named" | "planned" | "none";
@@ -149,6 +149,9 @@ export async function mockBackend(
 			() => {
 				if (session === "guest") {
 					return { is_authenticated: false, user: null, expires_at: null };
+				}
+				if (session === "masters") {
+					return { ...SESSION, personal_plan_available: false };
 				}
 				if (session === "superuser") {
 					return {

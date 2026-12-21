@@ -34,6 +34,9 @@ class SessionSerializer(serializers.Serializer):
     is_student = serializers.BooleanField()
     # Opens staff-only UI; every staff endpoint must still check it on the server.
     is_superuser = serializers.BooleanField()
+    # False for a student whose programme the personal plan does not support (master's),
+    # so the webapp hides it. The plan API refuses them too.
+    personal_plan_available = serializers.BooleanField()
     # The student's own speciality, so course filters can offer it in one click.
     speciality = SessionSpecialitySerializer(allow_null=True)
 

@@ -7788,6 +7788,8 @@ components:
           type: boolean
         is_superuser:
           type: boolean
+        personal_plan_available:
+          type: boolean
         speciality:
           allOf:
           - $ref: '#/components/schemas/SessionSpeciality'
@@ -7796,6 +7798,7 @@ components:
       - is_authenticated
       - is_student
       - is_superuser
+      - personal_plan_available
       - speciality
       - user
     SessionSpeciality:

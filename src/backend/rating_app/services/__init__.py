@@ -6,7 +6,11 @@ from .department_service import DepartmentService
 from .faculty_service import FacultyService
 from .instructor_service import InstructorService
 from .notification_service import NotificationService
-from .personal_plan_service import PersonalPlanService
+from .personal_plan_service import (
+    PersonalPlanService,
+    ensure_personal_plan_available,
+    personal_plan_available,
+)
 from .promo_banner_service import PromoBannerService
 from .rating_service import RatingService
 from .semester_service import SemesterService
@@ -30,4 +34,6 @@ __all__ = [
     "NotificationService",
     "PromoBannerService",
     "PersonalPlanService",
+    "ensure_personal_plan_available",
+    "personal_plan_available",
 ]

@@ -24,6 +24,7 @@ const authAs = (status: AuthStatus): AuthContextValue => ({
 	sessionExpired: false,
 	isStudent: true,
 	isSuperuser: false,
+	personalPlanAvailable: true,
 	speciality: null,
 	loginWithMicrosoft: vi.fn(),
 	loginWithDjango: vi.fn(),

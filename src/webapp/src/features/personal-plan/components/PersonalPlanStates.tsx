@@ -1,8 +1,12 @@
-import { UserX } from "lucide-react";
+import { GraduationCap, UserX } from "lucide-react";
 
+import { Link } from "@tanstack/react-router";
+
+import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import {
 	Empty,
+	EmptyContent,
 	EmptyDescription,
 	EmptyHeader,
 	EmptyMedia,
@@ -24,6 +28,33 @@ export function PersonalPlanNotStudentState() {
 					це помилка.
 				</EmptyDescription>
 			</EmptyHeader>
+		</Empty>
+	);
+}
+
+export function PersonalPlanUnavailableState() {
+	return (
+		<Empty
+			className="border-0 py-16"
+			data-testid={testIds.personalPlan.unavailableState}
+		>
+			<EmptyHeader className="max-w-md">
+				<EmptyMedia variant="icon">
+					<GraduationCap />
+				</EmptyMedia>
+				<EmptyTitle>ІНП поки що лише для бакалаврату</EmptyTitle>
+				<EmptyDescription>
+					Конструктор розрахований на чотири роки навчання і 240 кредитів, тож
+					для магістерських програм він рахував би неправильно. Ми додамо
+					магістратуру пізніше, а поки оцінки й відгуки про дисципліни працюють
+					як завжди.
+				</EmptyDescription>
+			</EmptyHeader>
+			<EmptyContent>
+				<Button asChild variant="outline">
+					<Link to="/">До дисциплін</Link>
+				</Button>
+			</EmptyContent>
 		</Empty>
 	);
 }

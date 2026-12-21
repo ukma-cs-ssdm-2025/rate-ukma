@@ -148,6 +148,7 @@ export const testIds = {
 
 	personalPlan: {
 		page: "personal-plan-page",
+		unavailableState: "personal-plan-unavailable-state",
 		progress: "personal-plan-progress",
 		viewToggle: "personal-plan-view-toggle",
 		yearSection: "personal-plan-year-section",

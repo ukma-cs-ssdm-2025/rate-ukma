@@ -6,6 +6,8 @@ from rest_framework import status
 
 import pytest
 
+from rating_app.models.choices import EducationLevel
+
 
 def test_microsoft_login_passes_redirect_as_next_param(api_client):
     # Arrange
@@ -96,6 +98,26 @@ def test_session_returns_is_student_false_for_non_student_user(api_client, user_
     assert data["is_superuser"] is False
     assert data["speciality"] is None
     assert data["user"]["email"] == user.email
+    assert data["personal_plan_available"] is True
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("education_level", "available"),
+    [(EducationLevel.BACHELOR, True), (EducationLevel.MASTER, False), ("", True)],
+)
+def test_session_tells_whether_the_personal_plan_is_available(
+    api_client, user_factory, student_factory, education_level, available
+):
+    user = user_factory()
+    student_factory(user=user, education_level=education_level)
+    api_client.force_authenticate(user=user)
+
+    response = api_client.get("/api/v1/auth/session/")
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["personal_plan_available"] is available
 
 
 @pytest.mark.django_db

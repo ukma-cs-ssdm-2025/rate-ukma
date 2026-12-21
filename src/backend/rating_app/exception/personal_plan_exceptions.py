@@ -1,5 +1,5 @@
 from rest_framework import status
-from rest_framework.exceptions import APIException, NotFound
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied
 
 
 class PlanSemesterUnavailableError(APIException):
@@ -29,3 +29,8 @@ class CourseNotOfferedError(APIException):
     default_detail = "This course has no offering to plan."
     default_code = "course_not_offered"
     status_code = status.HTTP_400_BAD_REQUEST
+
+
+class PersonalPlanUnavailableError(PermissionDenied):
+    default_detail = "The personal plan is not available for this study programme."
+    default_code = "personal_plan_unavailable"

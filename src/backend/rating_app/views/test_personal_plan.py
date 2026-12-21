@@ -8,7 +8,7 @@ import pytest
 from freezegun import freeze_time
 
 from rating_app.models import PlannedCourse
-from rating_app.models.choices import CourseTypeKind, PlanSlot, SemesterTerm
+from rating_app.models.choices import CourseTypeKind, EducationLevel, PlanSlot, SemesterTerm
 from rating_app.repositories import PersonalPlanRepository
 
 # The 2024–2025 academic year: a student who started in 2023 is a second-year.
@@ -163,6 +163,61 @@ def test_get_plan_returns_403_when_user_is_not_a_student(token_client):
 
     assert response.status_code == 403
     assert response.json()["detail"] == "Only students can perform this action."
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@freeze_time(TODAY)
+def test_plan_is_not_available_to_a_masters_student(
+    token_client, student_factory, offered_course, planned_course_factory
+):
+    """The plan models a 4-year bachelor's programme, so a master's student gets none of it."""
+    me = student_factory(
+        user=token_client.user,
+        education_level=EducationLevel.MASTER,
+        program_start_academic_year_start=2024,
+    )
+    planned_course_factory(
+        student=me,
+        offering=offered_course.offerings.first(),
+        academic_year_start=2024,
+        term=SemesterTerm.FALL,
+        slot=PlanSlot.MAIN,
+    )
+
+    responses = [
+        token_client.get(plan_url()),
+        token_client.put(
+            course_url(offered_course.id),
+            {"study_year": 1, "semester_term": "FALL", "slot": "BACKUP"},
+            format="json",
+        ),
+        token_client.delete(course_url(offered_course.id)),
+    ]
+
+    for response in responses:
+        assert response.status_code == 403
+        assert response.json()["code"] == "personal_plan_unavailable"
+    assert PlannedCourse.objects.get(student=me).slot == PlanSlot.MAIN
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@freeze_time(TODAY)
+@pytest.mark.parametrize("education_level", [EducationLevel.BACHELOR, ""])
+def test_plan_stays_available_to_bachelors_and_students_with_no_level(
+    token_client, student_factory, education_level
+):
+    student_factory(
+        user=token_client.user,
+        education_level=education_level,
+        program_start_academic_year_start=PROGRAM_START,
+    )
+
+    response = token_client.get(plan_url())
+
+    assert response.status_code == 200
+    assert len(response.json()["plan_years"]) == 4
 
 
 @pytest.mark.django_db

@@ -10,6 +10,7 @@ import type { PlanCandidate } from "./AddToPlanButton";
 const state = vi.hoisted(() => ({
 	flag: { enabled: true, isReady: true },
 	isStudent: true,
+	personalPlanAvailable: true,
 	years: [] as PlanYear[],
 	isLoading: false,
 	add: vi.fn(),
@@ -40,7 +41,10 @@ vi.mock("@/lib/feature-flags/useFeatureFlag", () => ({
 	useFeatureFlagState: () => state.flag,
 }));
 vi.mock("@/lib/auth/useAuth", () => ({
-	useAuth: () => ({ isStudent: state.isStudent }),
+	useAuth: () => ({
+		isStudent: state.isStudent,
+		personalPlanAvailable: state.personalPlanAvailable,
+	}),
 }));
 vi.mock("../hooks/usePersonalPlan", () => ({
 	usePersonalPlan: () => ({
@@ -90,6 +94,7 @@ function yearWith(
 beforeEach(() => {
 	state.flag = { enabled: true, isReady: true };
 	state.isStudent = true;
+	state.personalPlanAvailable = true;
 	state.years = [];
 	state.isLoading = false;
 	state.add = vi.fn();
@@ -97,6 +102,14 @@ beforeEach(() => {
 });
 
 describe("AddToPlanButton (US-5.1)", () => {
+	it("is hidden for a master's student, whom the plan does not support", () => {
+		state.personalPlanAvailable = false;
+
+		const { container } = render(<AddToPlanButton course={COURSE} />);
+
+		expect(container.innerHTML).toBe("");
+	});
+
 	it("adds the course to the first open semester in one click", async () => {
 		state.years = [yearWith("none")];
 		render(<AddToPlanButton course={COURSE} />);

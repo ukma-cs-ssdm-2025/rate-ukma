@@ -43,9 +43,9 @@ export function AddToPlanButton({
 	course,
 }: Readonly<{ course: PlanCandidate }>) {
 	const { enabled, isReady } = useFeatureFlagState("fe_personal_plan");
-	const { isStudent } = useAuth();
+	const { isStudent, personalPlanAvailable } = useAuth();
 
-	if (!isReady || !enabled || !isStudent) {
+	if (!isReady || !enabled || !isStudent || !personalPlanAvailable) {
 		return null;
 	}
 	return <PlanCourseAction course={course} />;

@@ -30,6 +30,7 @@ from rating_app.exception.personal_plan_exceptions import (
     CourseAlreadyTakenError,
     CourseIsMandatoryError,
     CourseNotOfferedError,
+    PersonalPlanUnavailableError,
     PlannedCourseNotFoundError,
     PlanSemesterUnavailableError,
 )
@@ -54,6 +55,18 @@ SemesterKey = tuple[int, SemesterTerm]
 MIN_COMPULSORY_UPTAKE = 0.15
 # A smaller cohort is not yet history (a new programme), so its courses all stay.
 MIN_UPTAKE_COHORT = 10
+
+
+def personal_plan_available(education_level: str | None) -> bool:
+    """The plan is built for a 4-year, 240-credit bachelor's programme. A master's one is
+    2 years and about 120 credits, so master's students don't get the plan until it
+    supports them. A student with no level recorded keeps it, as before."""
+    return education_level != EducationLevel.MASTER
+
+
+def ensure_personal_plan_available(student: Student) -> None:
+    if not personal_plan_available(student.education_level):
+        raise PersonalPlanUnavailableError()
 
 
 class PersonalPlanService:

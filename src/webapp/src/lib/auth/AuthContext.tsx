@@ -40,6 +40,7 @@ export interface AuthState {
 	sessionExpired: boolean;
 	isStudent: boolean;
 	isSuperuser: boolean;
+	personalPlanAvailable: boolean;
 	speciality: AuthSpeciality | null;
 }
 
@@ -101,6 +102,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 				sessionExpired: false,
 				isStudent: false,
 				isSuperuser: false,
+				personalPlanAvailable: false,
 				speciality: null,
 			};
 		}
@@ -112,6 +114,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 				sessionExpired: false,
 				isStudent: false,
 				isSuperuser: false,
+				personalPlanAvailable: false,
 				speciality: null,
 			};
 		}
@@ -123,6 +126,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 				sessionExpired,
 				isStudent: false,
 				isSuperuser: false,
+				personalPlanAvailable: true,
 				speciality: null,
 			};
 		}
@@ -134,6 +138,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 				sessionExpired,
 				isStudent: false,
 				isSuperuser: false,
+				personalPlanAvailable: true,
 				speciality: null,
 			};
 		}
@@ -154,6 +159,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 			sessionExpired: false,
 			isStudent: sessionQuery.data.is_student,
 			isSuperuser: sessionQuery.data.is_superuser,
+			personalPlanAvailable: sessionQuery.data.personal_plan_available,
 			speciality: sessionQuery.data.speciality ?? null,
 		};
 	}, [
