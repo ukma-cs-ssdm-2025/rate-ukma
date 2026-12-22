@@ -28,6 +28,7 @@ export default defineConfig({
 				"src/vitest.setup.ts",
 				"src/lib/api/generated/**",
 				"src/routeTree.gen.ts",
+				"lint/**",
 			],
 		},
 	},
