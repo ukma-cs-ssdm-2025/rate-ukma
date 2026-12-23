@@ -178,14 +178,14 @@ class MicrosoftSocialAccountAdapter(StudentLinkingMixin, DefaultSocialAccountAda
 
     def _is_allowed_to_login(self, request: HttpRequest, sociallogin: SocialLogin) -> bool:
         email = user_email(sociallogin.user)
-        domain = email.split("@")[1] if email else None
-
         if not email:
             logger.debug("no_email_found_in_sociallogin")
             return False
+
+        domain = email.rpartition("@")[2].lower()
         logger.debug("received_sociallogin", email_domain=domain)
 
-        if not self._is_email_allowed(email):
+        if domain not in self.ALLOWED_DOMAINS:
             logger.error(
                 "domain_not_allowed",
                 allowed_domains=self.ALLOWED_DOMAINS,
@@ -193,9 +193,6 @@ class MicrosoftSocialAccountAdapter(StudentLinkingMixin, DefaultSocialAccountAda
             return False
 
         return True
-
-    def _is_email_allowed(self, email: str) -> bool:
-        return email.endswith(tuple(self.ALLOWED_DOMAINS))
 
 
 class MicrosoftAccountAdapter(StudentLinkingMixin, DefaultAccountAdapter):
