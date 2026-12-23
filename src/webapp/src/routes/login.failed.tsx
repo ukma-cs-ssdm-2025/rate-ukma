@@ -21,7 +21,7 @@ function LoginFailedPage() {
 	const isTechnicalError = search.technical === 1;
 	const accessMessage =
 		search.reason === "admins_only"
-			? "Ця тестова версія доступна лише адміністраторам. Скористайтеся rateukma.com."
+			? "Ця тестова версія доступна лише команді Rate UKMA. Скористайтеся rateukma.com."
 			: "Тільки студенти та викладачі НаУКМА можуть використовувати цю платформу.";
 
 	const handleRetry = () => {

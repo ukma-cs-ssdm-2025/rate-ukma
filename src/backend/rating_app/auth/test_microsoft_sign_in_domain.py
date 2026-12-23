@@ -61,6 +61,33 @@ def test_microsoft_sign_in_accepts_account_when_domain_is_allowed(client, sign_i
 @pytest.mark.django_db
 @pytest.mark.integration
 @pytest.mark.parametrize(
+    ("email", "expected_url", "signed_in"),
+    [
+        pytest.param("team.mate@ukma.edu.ua", HOME_URL, True, id="listed"),
+        pytest.param(
+            "student@ukma.edu.ua", f"{REFUSAL_URL}?reason=admins_only", False, id="unlisted"
+        ),
+    ],
+)
+def test_microsoft_sign_in_creates_account_only_for_listed_email_when_limited(
+    client, sign_in, settings, django_user_model, email: str, expected_url: str, signed_in: bool
+):
+    # Arrange
+    settings.ADMINS_ONLY_ACCESS = True
+    settings.ADMINS_ONLY_ALLOWED_EMAILS = ["e2e@ukma.edu.ua", "Team.Mate@UKMA.edu.ua"]
+
+    # Act
+    response = sign_in(email)
+
+    # Assert
+    assert response.url == expected_url
+    assert get_user(client).is_authenticated is signed_in
+    assert django_user_model.objects.filter(email=email, is_staff=False).exists() is signed_in
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.parametrize(
     "email",
     [
         pytest.param("student@notukma.edu.ua", id="look-alike"),

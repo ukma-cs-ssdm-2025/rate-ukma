@@ -34,12 +34,12 @@ describe("login failed page", () => {
 		).toBeInTheDocument();
 	});
 
-	it("tells a refused user that the version is for admins", () => {
+	it("tells a refused user that the version is for the team", () => {
 		// Act
 		renderPage({ reason: "admins_only" });
 
 		// Assert
-		expect(screen.getByText(/лише адміністраторам/)).toBeInTheDocument();
+		expect(screen.getByText(/лише команді Rate UKMA/)).toBeInTheDocument();
 	});
 
 	it("names who may use the platform when no reason is given", () => {

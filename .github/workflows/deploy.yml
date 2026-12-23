@@ -53,6 +53,9 @@ on:
         required: false
       UKMA_DATA_API_KEY:
         required: false
+      # Staging only: .env.live does not use it.
+      TEAM_EMAILS:
+        required: false
       GCLOUD_PDC_SIGNING_TOKEN:
         required: false
       GCLOUD_HOSTED_GRAFANA_ID:
@@ -178,6 +181,7 @@ jobs:
           SENTRY_DSN_BACKEND: ${{ secrets.SENTRY_DSN_BACKEND }}
           VITE_SENTRY_DSN_FRONTEND: ${{ secrets.VITE_SENTRY_DSN_FRONTEND }}
           UKMA_DATA_API_KEY: ${{ secrets.UKMA_DATA_API_KEY }}
+          TEAM_EMAILS: ${{ secrets.TEAM_EMAILS }}
           GCLOUD_PDC_SIGNING_TOKEN: ${{ secrets.GCLOUD_PDC_SIGNING_TOKEN }}
           GCLOUD_HOSTED_GRAFANA_ID: ${{ secrets.GCLOUD_HOSTED_GRAFANA_ID }}
           GCLOUD_PDC_CLUSTER: ${{ secrets.GCLOUD_PDC_CLUSTER }}
