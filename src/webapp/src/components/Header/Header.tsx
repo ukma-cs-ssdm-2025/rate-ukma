@@ -9,6 +9,7 @@ import { testIds } from "@/lib/test-ids";
 import { HeaderNav } from "./HeaderNav";
 import { useHeaderNotifications } from "./HeaderNotificationsProvider";
 import { MobileMenu } from "./MobileMenu";
+import { ProductSwitcher } from "./ProductSwitcher";
 import { useNavigationItems } from "./useNavigationItems";
 import { UserMenu } from "./UserMenu";
 import { Logo } from "../Logo";
@@ -58,7 +59,10 @@ export default function Header() {
 				data-testid={testIds.header.root}
 			>
 				<div className="container mx-auto px-6 max-w-7xl flex h-16 items-center justify-between">
-					<Logo />
+					<div className="flex items-center gap-1">
+						<Logo />
+						<ProductSwitcher />
+					</div>
 
 					<div className="flex items-center justify-center flex-1">
 						<HeaderNav

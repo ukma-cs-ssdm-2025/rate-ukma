@@ -1,22 +1,18 @@
 import { useEffect, useRef } from "react";
 
-import { rootRouteId, useRouterState } from "@tanstack/react-router";
+import { useRouterState } from "@tanstack/react-router";
 
 import { ProductEventNameEnum } from "@/lib/api/generated";
 import { useAuth } from "@/lib/auth/useAuth";
 import { sendProductEvent } from "./sendProductEvent";
+import { usePagePattern } from "./usePagePattern";
 
 export function PageViewEvents() {
 	const { status } = useAuth();
 	const pathname = useRouterState({
 		select: (state) => state.matches.at(-1)?.pathname,
 	});
-	const page = useRouterState({
-		select: (state) => {
-			const match = state.matches.at(-1);
-			return match?.routeId === rootRouteId ? undefined : match?.fullPath;
-		},
-	});
+	const page = usePagePattern();
 	const courseId = useRouterState({
 		select: (state) => {
 			const params = state.matches.at(-1)?.params;
