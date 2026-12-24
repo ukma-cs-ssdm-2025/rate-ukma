@@ -65,7 +65,9 @@ def _row(student: str, *, offering: str = "ud-off", change_no: int = 1) -> ud.En
     )
 
 
-def _offering(offering_id: str, *, status: str, removed_at: str | None) -> ud.Offering:
+def _offering(
+    offering_id: str, *, status: str, removed_at: str | None, change_no: int = 1
+) -> ud.Offering:
     return ud.Offering.model_validate(
         {
             "id": offering_id,
@@ -91,7 +93,7 @@ def _offering(offering_id: str, *, status: str, removed_at: str | None) -> ud.Of
             "enrolledActive": None,
             "terms": [],
             "programmes": [],
-            "changeNo": 1,
+            "changeNo": change_no,
             "removedAt": removed_at,
         }
     )
@@ -107,10 +109,14 @@ class FakeUkmaData:
         late: tuple[ud.Enrollment, ...] = (),
         offering_status: str = "held",
         offering_removed_at: str | None = None,
+        cancelled_after_read: bool = False,
     ) -> None:
         self.rows = rows
         self.offering_status = offering_status
         self.offering_removed_at = offering_removed_at
+        # САЗ's cancellation lands right after the offerings were read.
+        self.cancelled_after_read = cancelled_after_read
+        self.offerings_change_no = 1
         # Rows a list batch commits after the read reached the end of their year.
         self.late = late
         self.scopes = scopes
@@ -133,9 +139,19 @@ class FakeUkmaData:
 
     def list_offerings(self, params) -> ud.OfferingPage:
         items = [
-            _offering(offering_id, status=self.offering_status, removed_at=self.offering_removed_at)
+            _offering(
+                offering_id,
+                status=self.offering_status,
+                removed_at=self.offering_removed_at,
+                change_no=self.offerings_change_no,
+            )
             for offering_id in sorted({row.offering_id for row in self.rows})
+            if self.offerings_change_no > (params.after or 0)
         ]
+        if self.cancelled_after_read:
+            self.cancelled_after_read = False
+            self.offering_status = "not_held"
+            self.offerings_change_no += 1
         return ud.OfferingPage(items=items, cursor=1, has_more=False, data_updated_at=None)
 
     def list_enrollments(self, params, *, year: int) -> ud.EnrollmentPage:
@@ -387,3 +403,12 @@ def test_a_cancelled_course_gets_no_additions_until_it_is_held_again(
     back = SyncChange.objects.get(kind="change_enrollment")
     assert (back.target_id, back.state) == (str(dropped.pk), SyncChangeState.PROPOSED)
     assert back.after["status"] == EnrollmentStatus.ENROLLED
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_fails_when_a_course_is_cancelled_after_the_offerings_were_read(offering):
+    run_command(FakeUkmaData((_row("u1"),), cancelled_after_read=True))
+
+    run = SyncRun.objects.get()
+    assert (run.status, run.error) == (SyncRunStatus.FAILED, "data_changed")

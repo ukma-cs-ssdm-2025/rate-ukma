@@ -157,7 +157,6 @@ export const SKIP_REASONS = [
 	"bad_name",
 	"site_student_without_email",
 	"may_be_site_student",
-	"not_held_offering",
 ] as const;
 
 export type SkipReason = (typeof SKIP_REASONS)[number];
@@ -178,7 +177,6 @@ export const SKIP_REASON_LABELS = {
 	bad_name: "Неповне ім'я студента",
 	site_student_without_email: "Студент на сайті без пошти: запис не знімається",
 	may_be_site_student: "Може бути студентом сайту без пошти: не створюється",
-	not_held_offering: "Курс не відбувся або зник з САЗ: записи не змінюються",
 } satisfies Record<SkipReason, string>;
 
 export const FAILED_RUN_REASONS = [

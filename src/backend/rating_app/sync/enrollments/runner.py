@@ -6,6 +6,7 @@ run only drafts: it writes `SyncRun` and `SyncChange` rows, never enrollments.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Protocol
 
 from rating_app.application_schemas import ukma_data_api as ud
@@ -59,19 +60,26 @@ def record_enrollments_run(run: SyncRun, reader: EnrollmentReader) -> SyncRun:
         year_rows = read_year(reader, year)
         rows.extend(year_rows)
         cursors[year] = max((row.change_no for row in year_rows), default=0)
-    held = held_offerings(reader)
+    offerings = read_list(reader.list_offerings)
+    offerings_cursor = max((row.change_no for row in offerings.values()), default=0)
     # UKMA Data numbers each list batch after every earlier one is visible, so a
     # read to the end of each year is one consistent state. A batch committed
     # after a year was read would show past its cursor: then the two years, or
-    # the run and the crawl, disagree, and the run fails instead of guessing.
-    if reader.get_status().data_updated_at != before or any(
-        reader.list_enrollments(UkmaDataPageParams(after=cursor, limit=1), year=year).items
-        for year, cursor in cursors.items()
+    # the run and the crawl, disagree, and the run fails instead of guessing. The
+    # offerings are probed too: a course can be cancelled after it was read.
+    if (
+        reader.get_status().data_updated_at != before
+        or any(
+            reader.list_enrollments(UkmaDataPageParams(after=cursor, limit=1), year=year).items
+            for year, cursor in cursors.items()
+        )
+        or reader.list_offerings(UkmaDataPageParams(after=offerings_cursor, limit=1)).items
     ):
         raise EnrollmentDataChangedError()
 
     ru = load_enrollment_snapshot(academic_year)
     latest = latest_rows(rows).values()
+    held = held_offerings(offerings.values())
     # САЗ keeps listing the students of a course it cancelled; `cancelled_offering`
     # drops them, so proposing them here would undo it every night.
     proposals = propose_enrollment_changes([row for row in latest if row.offering_id in held], ru)
@@ -89,11 +97,11 @@ def record_enrollments_run(run: SyncRun, reader: EnrollmentReader) -> SyncRun:
     return finish_run(run, [draft.to_model() for draft in proposals.drafts], proposals.counts())
 
 
-def held_offerings(reader: EnrollmentReader) -> set[str]:
+def held_offerings(offerings: Iterable[ud.Offering]) -> set[str]:
     """The offerings САЗ lists now and does not mark «Курс не відбувся»."""
     return {
         offering.id
-        for offering in read_list(reader.list_offerings).values()
+        for offering in offerings
         if offering.removed_at is None and offering.status != ud.Status5.not_held
     }
 
