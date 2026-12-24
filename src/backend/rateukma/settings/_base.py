@@ -283,7 +283,7 @@ SOCIALACCOUNT_PROVIDERS = {
             {
                 "client_id": config("MICROSOFT_CLIENT_ID"),
                 "secret": config("MICROSOFT_CLIENT_SECRET"),
-                "tenant": config("MICROSOFT_TENANT_ID", default="common"),
+                "settings": {"tenant": config("MICROSOFT_TENANT_ID", default="common")},
             }
         ],
         "SCOPE": [
