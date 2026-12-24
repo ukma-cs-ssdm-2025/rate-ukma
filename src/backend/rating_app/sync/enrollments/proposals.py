@@ -30,6 +30,8 @@ BAD_NAME = "bad_name"
 # dropped, and a САЗ student who may be them is not created twice.
 SITE_STUDENT_WITHOUT_EMAIL = "site_student_without_email"
 MAY_BE_SITE_STUDENT = "may_be_site_student"
+# САЗ marks the course «Курс не відбувся» or no longer lists it.
+NOT_HELD_OFFERING = "not_held_offering"
 
 
 @dataclass
