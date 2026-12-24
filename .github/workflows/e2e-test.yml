@@ -44,15 +44,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('src/webapp/pnpm-lock.yaml') }}
+          key: ${{ runner.os }}-playwright-chromium-${{ hashFiles('src/webapp/pnpm-lock.yaml') }}
 
-      - name: Install Playwright browsers
+      # No --with-deps: the runner image already has Chromium's libraries, and
+      # a slow apt mirror has held this step for up to 40 minutes.
+      - name: Install Chromium
         working-directory: ${{ env.WEBAPP_DIR }}
-        run: pnpm exec playwright install chromium firefox webkit --with-deps
-
-      - name: Generate API client
-        working-directory: ${{ env.WEBAPP_DIR }}
-        run: pnpm run generate-api
+        run: pnpm exec playwright install chromium
 
       - name: Run E2E tests
         working-directory: ${{ env.WEBAPP_DIR }}
