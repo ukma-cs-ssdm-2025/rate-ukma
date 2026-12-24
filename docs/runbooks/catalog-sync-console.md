@@ -32,8 +32,9 @@ You already have a shell where `python manage.py` runs for the backend (or `node
 - `--by <username>` is required for `apply`, `reject`, `answer` and `policy <kind> <mode>`, dry run included.
 - Use the same selection flags for the dry run and for `--yes`. If the nightly read ran in between, run the dry run again.
 - Change ids (`#48121`) are printed by `show` and the dry run, and shown on /data. `status` prints only counts.
-- Mapping questions, changes that move ratings between courses, `change_specialities` and every enrollments kind are «лише вручну»: no policy can make them `auto`. `catalog_sync policy` marks each one.
+- Mapping questions, changes that move ratings between courses, `change_specialities`, `link_student`, `change_enrollment` and `dropped_enrollment` are «лише вручну»: no policy can make them `auto`. `catalog_sync policy` marks each one.
 - `cancelled_offering` is `auto` on live: САЗ's «Курс не відбувся» is authoritative, the apply only sets enrollments to `DROPPED`, and a decision can be reverted (ADR-0022, update 2026-12-19). The nightly read applies it in a decision of its own, so reverting it never depends on other kinds. A change on a rated offering stays waiting for a person. One that went stale is marked `superseded` (`show --kind cancelled_offering --state superseded`) and comes back with the next read if САЗ still says so. If cancellations wait without ratings, the automatic decision failed: read it in `log` before deciding them by hand.
+- `new_student` and `new_enrollment` can be `auto` (ADR-0027, update 2026-12-24). Set both: an enrollment of a student the site does not have waits for its `new_student`. One whose student needs a `link_student` waits until a person approves the link. If other additions still wait after a nightly read, read the automatic decision in `log`; with no decision there, the data was over 36 hours old.
 - `revert` is a write command like the rest: dry run first, show the owner, then `--yes`.
 - Output is Ukrainian. `status`, `show`, `log` and `policy` take `--json` for machine reading.
 
@@ -147,7 +148,7 @@ A revert is all-or-nothing: while one blocker stays, nothing is written. What bl
 - the kind is currently `auto`, so the next nightly read would apply it again; set the kind to `needs_approval` first;
 - a move merged study plans away; restore those plans by hand instead.
 
-Which kinds can be reverted: `link_*`, `relink_course`, `change_*`, `move_offering` and `cancelled_offering`. `new_*` cannot («Лише вручну: нові записи вже можуть мати оцінки»), and neither can `merge_courses` or `place_offering` («Лише вручну, з резервної копії бази»). `removed_*` wrote nothing, so there is nothing to undo. Only applied decisions can be reverted; a rejected change simply comes back after the next read.
+Which kinds can be reverted: `link_*`, `relink_course`, `change_*`, `move_offering`, `cancelled_offering`, `new_enrollment` and `dropped_enrollment`. A reverted `new_enrollment` becomes `DROPPED`, and a `new_student` in the same decision stays. Other `new_*` kinds cannot («Лише вручну: нові записи вже можуть мати оцінки»), and neither can `merge_courses` or `place_offering` («Лише вручну, з резервної копії бази»). `removed_*` wrote nothing, so there is nothing to undo. Only applied decisions can be reverted; a rejected change simply comes back after the next read.
 
 When the dry run has no blockers, it says how many changes it would return and their fields get their previous values. After `--yes` it prints a new decision number; the changes become «відкочено», keep their original decision number for counting, and come back to «Огляд» after the next read if САЗ still differs. Check:
 

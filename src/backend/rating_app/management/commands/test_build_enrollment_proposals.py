@@ -4,13 +4,26 @@ from typing import Any
 from unittest.mock import patch
 
 from django.core.management import call_command
+from django.utils import timezone
 
 import pytest
 from structlog.testing import capture_logs
 
 from rating_app.application_schemas import ukma_data_api as ud
 from rating_app.application_schemas.ukma_data_params import UkmaDataKey, UkmaDataStatus
-from rating_app.models import SyncChange, SyncChangeState, SyncRun, SyncRunStatus, SyncSource
+from rating_app.models import (
+    Enrollment,
+    Student,
+    SyncApproval,
+    SyncApprovalAction,
+    SyncApprovalOutcome,
+    SyncChange,
+    SyncChangeState,
+    SyncPolicyMode,
+    SyncRun,
+    SyncRunStatus,
+    SyncSource,
+)
 from rating_app.models.choices import EnrollmentStatus, SemesterTerm
 
 COMMAND = "rating_app.management.commands.build_enrollment_proposals"
@@ -216,3 +229,82 @@ def test_fails_when_a_list_batch_lands_after_the_read(offering):
 
     run = SyncRun.objects.get()
     assert (run.status, run.error) == (SyncRunStatus.FAILED, "data_changed")
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.usefixtures("free_sync_lock")
+def test_auto_policies_apply_new_students_and_enrollments_and_leave_the_rest_waiting(
+    offering,
+    course_offering_factory,
+    semester_factory,
+    student_factory,
+    enrollment_factory,
+    sync_policy_factory,
+    run_catalog_sync,
+    admin,
+):
+    for kind in ("new_student", "new_enrollment"):
+        sync_policy_factory(kind=kind, mode=SyncPolicyMode.AUTO)
+    second = course_offering_factory(
+        code="900002",
+        ukma_data_id="ud-off-2",
+        semester=semester_factory(year=YEAR, term=SemesterTerm.FALL),
+    )
+    known = student_factory(ukma_data_id="u-known")
+    unlinked = student_factory(email="u-link@example.test", first_name="Тарас")
+    attending = {
+        name: enrollment_factory(student=student_factory(ukma_data_id=name), offering=offering)
+        for name in ("u-gone", "u-forced", "u-stay-1", "u-stay-2", "u-stay-3")
+    }
+    forced = _row("u-forced", change_no=1).model_copy(update={"is_forced": True})
+    rows = (
+        forced,
+        _row("u-stay-1", change_no=2),
+        _row("u-stay-2", change_no=3),
+        _row("u-stay-3", change_no=4),
+        _row("u-new", change_no=5),
+        _row("u-known", change_no=6),
+        # Two courses of one student whose link nobody approved yet.
+        _row("u-link", change_no=7),
+        _row("u-link", offering="ud-off-2", change_no=8),
+    )
+
+    run_command(FakeUkmaData(rows, statuses=(timezone.now(),)))
+
+    states = {(c.kind, c.key): c.state for c in SyncChange.objects.all()}
+    assert states == {
+        ("new_student", "u-new"): SyncChangeState.APPLIED,
+        ("new_enrollment", f"{offering.pk}:u-new"): SyncChangeState.APPLIED,
+        ("new_enrollment", f"{offering.pk}:u-known"): SyncChangeState.APPLIED,
+        ("link_student", "u-link"): SyncChangeState.PROPOSED,
+        ("new_enrollment", f"{offering.pk}:u-link"): SyncChangeState.PROPOSED,
+        ("new_enrollment", f"{second.pk}:u-link"): SyncChangeState.PROPOSED,
+        ("change_enrollment", str(attending["u-forced"].pk)): SyncChangeState.PROPOSED,
+        ("dropped_enrollment", str(attending["u-gone"].pk)): SyncChangeState.PROPOSED,
+    }
+    created = Student.objects.get(ukma_data_id="u-new")
+    added = Enrollment.objects.filter(student__in=[created, known])
+    assert set(added.values_list("student_id", "offering_id", "status")) == {
+        (created.pk, offering.pk, EnrollmentStatus.ENROLLED),
+        (known.pk, offering.pk, EnrollmentStatus.ENROLLED),
+    }
+    assert not Enrollment.objects.filter(student=unlinked).exists()
+    for row in attending.values():
+        row.refresh_from_db()
+        assert row.status == EnrollmentStatus.ENROLLED
+
+    approval = SyncApproval.objects.get()
+    assert approval.user is None
+    assert (approval.action, approval.outcome) == (
+        SyncApprovalAction.APPLY,
+        SyncApprovalOutcome.APPLIED,
+    )
+    assert approval.counts["applied"] == 3
+
+    by = ("--by", admin.username, "--yes")
+    run_catalog_sync("policy", "new_enrollment", "needs_approval", *by)
+    run_catalog_sync("revert", str(approval.pk), *by)
+
+    assert set(added.values_list("status", flat=True)) == {EnrollmentStatus.DROPPED}
+    assert Student.objects.filter(pk=created.pk).exists()
