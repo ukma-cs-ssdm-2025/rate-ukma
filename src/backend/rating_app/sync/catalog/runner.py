@@ -167,17 +167,17 @@ def build_proposals(
 
 def _read_lists(reader: CatalogReader) -> UkmaDataSnapshot:
     return UkmaDataSnapshot(
-        faculties=_read_list(reader.list_faculties),
-        departments=_read_list(reader.list_departments),
-        programmes=_read_list(reader.list_programmes),
-        terms=_read_list(reader.list_terms),
-        courses=_read_list(reader.list_courses),
-        offerings=_read_list(reader.list_offerings),
+        faculties=read_list(reader.list_faculties),
+        departments=read_list(reader.list_departments),
+        programmes=read_list(reader.list_programmes),
+        terms=read_list(reader.list_terms),
+        courses=read_list(reader.list_courses),
+        offerings=read_list(reader.list_offerings),
         data_updated_at=None,
     )
 
 
-def _read_list[T: CatalogRow](
+def read_list[T: CatalogRow](
     fetch: Callable[[UkmaDataPageParams], CatalogPage[T]],
 ) -> dict[str, T]:
     """Every row from change 0, the newest copy of an id that moved under the read."""

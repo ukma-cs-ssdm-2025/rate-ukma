@@ -65,6 +65,38 @@ def _row(student: str, *, offering: str = "ud-off", change_no: int = 1) -> ud.En
     )
 
 
+def _offering(offering_id: str, *, status: str, removed_at: str | None) -> ud.Offering:
+    return ud.Offering.model_validate(
+        {
+            "id": offering_id,
+            "courseId": "ud-course",
+            "sazCode": "900001",
+            "academicYear": YEAR,
+            "title": "Тестова дисципліна",
+            "facultyId": None,
+            "departmentId": None,
+            "level": "bachelor",
+            "format": "full-time",
+            "credits": 3.0,
+            "hours": 90,
+            "studyYear": 1,
+            "status": status,
+            "isPractical": False,
+            "annotation": None,
+            "maxStudents": None,
+            "maxGroups": None,
+            "computedMaxStudents": None,
+            "groupSizeMin": 5,
+            "groupSizeMax": 30,
+            "enrolledActive": None,
+            "terms": [],
+            "programmes": [],
+            "changeNo": 1,
+            "removedAt": removed_at,
+        }
+    )
+
+
 class FakeUkmaData:
     def __init__(
         self,
@@ -73,8 +105,12 @@ class FakeUkmaData:
         scopes: tuple[str, ...] = ("catalog:read", "students:read"),
         statuses: tuple[datetime.datetime, ...] = (DATA_UPDATED_AT,),
         late: tuple[ud.Enrollment, ...] = (),
+        offering_status: str = "held",
+        offering_removed_at: str | None = None,
     ) -> None:
         self.rows = rows
+        self.offering_status = offering_status
+        self.offering_removed_at = offering_removed_at
         # Rows a list batch commits after the read reached the end of their year.
         self.late = late
         self.scopes = scopes
@@ -94,6 +130,13 @@ class FakeUkmaData:
             key_expires_at=datetime.datetime(2030, 1, 1, tzinfo=datetime.UTC),
             data_updated_at=self.statuses[index],
         )
+
+    def list_offerings(self, params) -> ud.OfferingPage:
+        items = [
+            _offering(offering_id, status=self.offering_status, removed_at=self.offering_removed_at)
+            for offering_id in sorted({row.offering_id for row in self.rows})
+        ]
+        return ud.OfferingPage(items=items, cursor=1, has_more=False, data_updated_at=None)
 
     def list_enrollments(self, params, *, year: int) -> ud.EnrollmentPage:
         self.years.append(year)
@@ -308,3 +351,39 @@ def test_auto_policies_apply_new_students_and_enrollments_and_leave_the_rest_wai
 
     assert set(added.values_list("status", flat=True)) == {EnrollmentStatus.DROPPED}
     assert Student.objects.filter(pk=created.pk).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "cancelled",
+    [{"offering_status": "not_held"}, {"offering_removed_at": "2026-12-01T00:00:00Z"}],
+    ids=["not_held", "removed"],
+)
+def test_a_cancelled_course_gets_no_additions_until_it_is_held_again(
+    cancelled, offering, student_factory, enrollment_factory, sync_policy_factory
+):
+    for kind in ("new_student", "new_enrollment"):
+        sync_policy_factory(kind=kind, mode=SyncPolicyMode.AUTO)
+    dropped = enrollment_factory(
+        student=student_factory(ukma_data_id="u-dropped"),
+        offering=offering,
+        status=EnrollmentStatus.DROPPED,
+    )
+    rows = (_row("u-dropped"), _row("u-new", change_no=2))
+    now = (timezone.now(),)
+
+    run_command(FakeUkmaData(rows, statuses=now, **cancelled))
+
+    run = SyncRun.objects.get()
+    assert run.status == SyncRunStatus.SUCCEEDED
+    assert run.counts["skipped"] == {"not_held_offering": 1}
+    assert not SyncChange.objects.exists()
+    assert not Student.objects.filter(ukma_data_id="u-new").exists()
+
+    run_command(FakeUkmaData(rows, statuses=now))
+
+    assert Enrollment.objects.get(student__ukma_data_id="u-new").status == EnrollmentStatus.ENROLLED
+    back = SyncChange.objects.get(kind="change_enrollment")
+    assert (back.target_id, back.state) == (str(dropped.pk), SyncChangeState.PROPOSED)
+    assert back.after["status"] == EnrollmentStatus.ENROLLED

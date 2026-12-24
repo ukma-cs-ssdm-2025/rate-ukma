@@ -16,7 +16,9 @@ from rating_app.application_schemas.ukma_data_params import (
 )
 from rating_app.models.sync import SyncRun
 from rating_app.repositories.instructor_repository import current_academic_year_start
+from rating_app.sync.catalog.runner import read_list
 from rating_app.sync.enrollments.proposals import (
+    NOT_HELD_OFFERING,
     latest_rows,
     propose_enrollment_changes,
 )
@@ -30,6 +32,8 @@ MAX_DROP_SHARE = 0.2
 
 
 class EnrollmentReader(Protocol):
+    def list_offerings(self, params: UkmaDataPageParams) -> ud.OfferingPage: ...
+
     def list_enrollments(self, params: UkmaDataPageParams, *, year: int) -> ud.EnrollmentPage: ...
 
     def get_status(self) -> UkmaDataStatus: ...
@@ -55,6 +59,7 @@ def record_enrollments_run(run: SyncRun, reader: EnrollmentReader) -> SyncRun:
         year_rows = read_year(reader, year)
         rows.extend(year_rows)
         cursors[year] = max((row.change_no for row in year_rows), default=0)
+    held = held_offerings(reader)
     # UKMA Data numbers each list batch after every earlier one is visible, so a
     # read to the end of each year is one consistent state. A batch committed
     # after a year was read would show past its cursor: then the two years, or
@@ -66,7 +71,13 @@ def record_enrollments_run(run: SyncRun, reader: EnrollmentReader) -> SyncRun:
         raise EnrollmentDataChangedError()
 
     ru = load_enrollment_snapshot(academic_year)
-    proposals = propose_enrollment_changes(latest_rows(rows).values(), ru)
+    latest = latest_rows(rows).values()
+    # САЗ keeps listing the students of a course it cancelled; `cancelled_offering`
+    # drops them, so proposing them here would undo it every night.
+    proposals = propose_enrollment_changes([row for row in latest if row.offering_id in held], ru)
+    not_held = {row.offering_id for row in latest} & (ru.offerings.keys() - held)
+    if not_held:
+        proposals.skipped[NOT_HELD_OFFERING] = not_held
     dropped = sum(1 for draft in proposals.drafts if draft.kind == "dropped_enrollment")
     if proposals.compared and dropped > proposals.compared * MAX_DROP_SHARE:
         raise MassDropError(dropped, proposals.compared)
@@ -76,6 +87,15 @@ def record_enrollments_run(run: SyncRun, reader: EnrollmentReader) -> SyncRun:
     run.data_updated_at = before
     run.save(update_fields=["cursor_from", "cursor_to", "data_updated_at"])
     return finish_run(run, [draft.to_model() for draft in proposals.drafts], proposals.counts())
+
+
+def held_offerings(reader: EnrollmentReader) -> set[str]:
+    """The offerings САЗ lists now and does not mark «Курс не відбувся»."""
+    return {
+        offering.id
+        for offering in read_list(reader.list_offerings).values()
+        if offering.removed_at is None and offering.status != ud.Status5.not_held
+    }
 
 
 def read_year(reader: EnrollmentReader, year: int) -> list[ud.Enrollment]:
