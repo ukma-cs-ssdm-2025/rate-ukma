@@ -99,6 +99,11 @@ export function PlanSemesterGrid({
 										<PlanCourseRow
 											key={course.course_id}
 											course={course}
+											onDemote={
+												ownPick && showBackups
+													? () => actions.demote(target, course.course_id ?? "")
+													: undefined
+											}
 											onRemove={
 												ownPick
 													? () => actions.remove(course.course_id ?? "")
