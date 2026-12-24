@@ -183,7 +183,8 @@ class PersonalPlanService:
         Compulsory courses of the speciality that almost none of its earlier cohorts took.
         A cohort is the speciality's students in the course's study year in a past
         academic year it was compulsory; a student's first study year is the first
-        one they attended anything in. A cohort member counts as having taken the course
+        one they attended anything in (for a master's student, anything but a
+        bachelor's course). A cohort member counts as having taken the course
         whenever they took it, so taking it a year late is not read as skipping it.
         """
         cohorts, took = self._cohorts(
@@ -319,13 +320,35 @@ class PersonalPlanService:
         # САЗ history comes first: the stored programme start is often years off. A
         # student with neither is a first-year.
         fallback_start = student.program_start_academic_year_start or current_start
-        enrollment_start = min(starts, default=fallback_start)
+        enrollment_start = self._programme_start(student, taken, current_start)
+        if enrollment_start is None:
+            enrollment_start = min(starts, default=fallback_start)
         last_taken_year = max((start - enrollment_start + 1 for start in starts), default=0)
         return PlanTimeline(
             enrollment_year_start=enrollment_start,
             current_year_start=current_start,
             year_count=max(self.STUDY_YEARS, last_taken_year),
         )
+
+    def _programme_start(
+        self, student: Student, taken: list[TakenCourse], current_start: int
+    ) -> int | None:
+        """
+        A master's student's record can also hold their bachelor's enrollments, and
+        their stored programme start is then the bachelor's one. Their programme
+        starts at their first master's course; with none yet, the year after their
+        last bachelor's course. None for anyone else: their first course starts it.
+        """
+        if student.education_level != EducationLevel.MASTER:
+            return None
+        bachelor = [t for t in taken if t.course.education_level == EducationLevel.BACHELOR]
+        master = [t for t in taken if t.course.education_level != EducationLevel.BACHELOR]
+        if master:
+            return min(self._load_year_start(load) for t in master for load in t.offering.loads)
+        if bachelor:
+            last = max(self._load_year_start(load) for t in bachelor for load in t.offering.loads)
+            return min(last + 1, current_start)
+        return None
 
     def _load_year_start(self, load: OfferingTermLoad) -> int:
         return self.semester_service.get_academic_year_start(load.year, load.term)

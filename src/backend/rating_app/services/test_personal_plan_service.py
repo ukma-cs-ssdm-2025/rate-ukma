@@ -16,7 +16,7 @@ from rating_app.application_schemas.personal_plan import (
     TakenCourse,
 )
 from rating_app.application_schemas.student import Student
-from rating_app.models.choices import CourseTypeKind, PlanSlot, SemesterTerm
+from rating_app.models.choices import CourseTypeKind, EducationLevel, PlanSlot, SemesterTerm
 from rating_app.services.personal_plan_service import PersonalPlanService
 from rating_app.services.semester_service import SemesterService
 
@@ -24,13 +24,15 @@ TODAY = "2024-10-15"
 SPECIALITY_ID = uuid.uuid4()
 
 
-def _make_student(program_start: int | None = None) -> Student:
+def _make_student(
+    program_start: int | None = None, education_level: EducationLevel | None = None
+) -> Student:
     return Student(
         id=uuid.uuid4(),
         first_name="Тест",
         last_name="Студент",
         patronymic=None,
-        education_level=None,
+        education_level=education_level,
         speciality_id=SPECIALITY_ID,
         program_start_academic_year_start=program_start,
     )
@@ -51,9 +53,15 @@ def _make_offering(
     )
 
 
-def _make_course(*offerings: PlanOffering) -> PlanCourseSource:
+def _make_course(
+    *offerings: PlanOffering, education_level: EducationLevel | None = None
+) -> PlanCourseSource:
     return PlanCourseSource(
-        course_id=uuid.uuid4(), title="Курс", faculty_name="ФІ", offerings=offerings
+        course_id=uuid.uuid4(),
+        title="Курс",
+        faculty_name="ФІ",
+        offerings=offerings,
+        education_level=education_level,
     )
 
 
@@ -277,6 +285,73 @@ def test_get_plan_leaves_out_fall_mandatory_course_once_spring_starts(get_plan, 
 
     assert _semester(plan, 1, SemesterTerm.FALL).main == []
     assert [c.course_id for c in _semester(plan, 1, SemesterTerm.SPRING).main] == [spring.course_id]
+
+
+def _taken(year: int, education_level: EducationLevel) -> TakenCourse:
+    offering = _make_offering(year, SemesterTerm.FALL)
+    return TakenCourse(
+        course=_make_course(offering, education_level=education_level), offering=offering
+    )
+
+
+@freeze_time(TODAY)
+def test_get_plan_starts_master_plan_at_first_master_course_after_bachelor_history(
+    get_plan, plan_repo
+):
+    thesis = _make_course(education_level=EducationLevel.MASTER)
+    plan_repo.get_taken_courses.return_value = [
+        *(_taken(year, EducationLevel.BACHELOR) for year in range(2020, 2024)),
+        _taken(2024, EducationLevel.MASTER),
+    ]
+    plan_repo.get_mandatory_courses.return_value = [
+        _make_mandatory(thesis, _compulsory_offering(2024), study_year=2)
+    ]
+
+    plan = get_plan(_make_student(program_start=2020, education_level=EducationLevel.MASTER))
+
+    assert plan.enrollment_year_start == 2024
+    assert [c.course_id for c in _semester(plan, 2, SemesterTerm.FALL).main] == [thesis.course_id]
+
+
+@pytest.mark.parametrize(
+    ("taken", "start"),
+    [
+        pytest.param(
+            [(2023, EducationLevel.MASTER), (2024, EducationLevel.MASTER)],
+            2023,
+            id="only master's courses",
+        ),
+        pytest.param(
+            [(2021, EducationLevel.BACHELOR), (2023, EducationLevel.BACHELOR)],
+            2024,
+            id="only bachelor's courses, master's not started yet",
+        ),
+        pytest.param(
+            [(2023, EducationLevel.MASTER), (2024, EducationLevel.BACHELOR)],
+            2023,
+            id="bachelor's elective during the master's",
+        ),
+    ],
+)
+@freeze_time(TODAY)
+def test_get_plan_starts_master_plan_at_master_programme(get_plan, plan_repo, taken, start):
+    plan_repo.get_taken_courses.return_value = [_taken(year, level) for year, level in taken]
+
+    plan = get_plan(_make_student(program_start=2019, education_level=EducationLevel.MASTER))
+
+    assert plan.enrollment_year_start == start
+
+
+@freeze_time(TODAY)
+def test_get_plan_starts_bachelor_plan_at_first_course_of_any_level(get_plan, plan_repo):
+    plan_repo.get_taken_courses.return_value = [
+        _taken(2022, EducationLevel.BACHELOR),
+        _taken(2024, EducationLevel.MASTER),
+    ]
+
+    plan = get_plan(_make_student(program_start=2023, education_level=EducationLevel.BACHELOR))
+
+    assert plan.enrollment_year_start == 2022
 
 
 def _earlier_cohort(course: PlanCourseSource, size: int, took: int) -> list[CourseAttendance]:
