@@ -59,7 +59,7 @@ export default function Header() {
 				data-testid={testIds.header.root}
 			>
 				<div className="container mx-auto px-6 max-w-7xl flex h-16 items-center justify-between">
-					<div className="flex items-center gap-1">
+					<div className="flex items-center">
 						<Logo />
 						<ProductSwitcher />
 					</div>

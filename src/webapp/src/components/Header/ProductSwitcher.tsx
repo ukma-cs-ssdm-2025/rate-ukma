@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useId } from "react";
 
 import { Link } from "@tanstack/react-router";
-import { Check, LayoutGrid } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 
 import { ProductEventNameEnum } from "@/lib/api/generated";
 import { sendProductEvent } from "@/lib/events/sendProductEvent";
@@ -46,10 +46,10 @@ export function ProductSwitcher() {
 					size="icon"
 					aria-label={PRODUCT_MENU_LABEL}
 					title={PRODUCT_MENU_LABEL}
-					className="text-muted-foreground"
+					className="size-10 justify-start pl-1 text-muted-foreground md:h-7 md:w-6"
 					data-testid={testIds.header.productSwitcher}
 				>
-					<LayoutGrid />
+					<ChevronDown />
 				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="start" collisionPadding={8} className="w-72">
