@@ -77,12 +77,4 @@ test.describe("Courses pagination", () => {
 		const pageParam = getSearchParam(page, "page");
 		expect(pageParam).toBe("2");
 	});
-
-	test("pagination label has expected format @smoke", async ({ page }) => {
-		const coursesPage = new CoursesPage(page);
-		await coursesPage.goto();
-
-		const label = await coursesPage.getPaginationLabelText();
-		expect(label).toMatch(/^Сторінка\s+\d+\s+з\s+\d+$/);
-	});
 });

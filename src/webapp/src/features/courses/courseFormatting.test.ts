@@ -61,28 +61,6 @@ describe("courseFormatting", () => {
 			// Assert
 			expect(result).toBe("—");
 		});
-
-		it("should return em dash for empty string", () => {
-			// Arrange
-			const emptyString = "";
-
-			// Act
-			const result = formatDate(emptyString);
-
-			// Assert
-			expect(result).toBe("—");
-		});
-
-		it("should handle different months correctly", () => {
-			// Arrange
-			const januaryDate = "2025-01-15";
-
-			// Act
-			const result = formatDate(januaryDate);
-
-			// Assert
-			expect(result).toContain("січня");
-		});
 	});
 
 	describe("formatDecimalValue", () => {

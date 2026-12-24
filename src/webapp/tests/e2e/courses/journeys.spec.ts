@@ -6,7 +6,7 @@ import { TEST_QUERIES } from "./fixtures/courses";
 import { getSearchParam } from "../shared/url-assertions";
 
 test.describe("Courses integration", () => {
-	test("search → filter → sort → paginate → reset", async ({ page }) => {
+	test("search → filter → sort → paginate → reset @smoke", async ({ page }) => {
 		const coursesPage = new CoursesPage(page);
 		await coursesPage.goto();
 

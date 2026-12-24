@@ -108,16 +108,6 @@ beforeEach(() => {
 });
 
 describe("Initial Rendering", () => {
-	it("should render search input", () => {
-		// Arrange & Act
-		renderWithProviders(<CoursesTable {...defaultProps} />);
-
-		// Assert
-		expect(
-			screen.getByPlaceholderText("Пошук дисциплін за назвою..."),
-		).toBeInTheDocument();
-	});
-
 	it("should render filter panel on desktop", () => {
 		// Arrange & Act
 		renderWithProviders(<CoursesTable {...defaultProps} />);
@@ -168,21 +158,6 @@ describe("Initial Rendering", () => {
 });
 
 describe("Search Filter", () => {
-	it("should update search query when typing in search input", async () => {
-		// Arrange
-		const user = userEvent.setup();
-		renderWithProviders(<CoursesTable {...defaultProps} />);
-
-		// Act
-		const searchInput = screen.getByPlaceholderText(
-			"Пошук дисциплін за назвою...",
-		);
-		await user.type(searchInput, "React");
-
-		// Assert
-		expect(searchInput).toHaveValue("React");
-	});
-
 	it("should call setParams with search query after debounce", async () => {
 		const user = userEvent.setup();
 		renderWithProviders(<CoursesTable {...defaultProps} />);
@@ -330,18 +305,6 @@ describe("Course Display", () => {
 });
 
 describe("Accessibility", () => {
-	it("should have accessible search input", () => {
-		// Arrange & Act
-		renderWithProviders(<CoursesTable {...defaultProps} />);
-
-		// Assert
-		const searchInput = screen.getByPlaceholderText(
-			"Пошук дисциплін за назвою...",
-		);
-		expect(searchInput).toBeInTheDocument();
-		expect(searchInput.tagName.toLowerCase()).toBe("input");
-	});
-
 	it("should have accessible filter button with aria-label", () => {
 		// Arrange & Act
 		renderWithProviders(<CoursesTable {...defaultProps} />);

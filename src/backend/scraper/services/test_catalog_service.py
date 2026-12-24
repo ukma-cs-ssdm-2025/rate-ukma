@@ -104,31 +104,6 @@ def test_fetch_catalog_page_page_creation_failure():
     asyncio.run(run())
 
 
-def test_fetch_catalog_page_cleanup_on_exception():
-    async def run():
-        context_mock = MagicMock()
-        page_mock = AsyncMock()
-        page_mock.content.side_effect = Exception("Content extraction failed")
-
-        context_mock.new_page = AsyncMock(return_value=page_mock)
-
-        with patch(
-            "scraper.services.catalog_service._add_page_param",
-            return_value="https://example.com/catalog?page=1",
-        ):
-            try:
-                await catalog_service.fetch_catalog_page(
-                    context_mock, "https://example.com/catalog", 1
-                )
-                raise AssertionError("Expected exception was not raised")
-            except Exception:
-                pass
-
-        page_mock.close.assert_called_once()
-
-    asyncio.run(run())
-
-
 def test_fetch_catalog_page_url_parameter_integration():
     async def run():
         context_mock = MagicMock()

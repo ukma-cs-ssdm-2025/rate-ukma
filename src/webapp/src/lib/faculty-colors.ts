@@ -97,39 +97,3 @@ export function getFacultyColors(facultyName: string): ColorConfig {
 export function getFacultyHexColor(facultyName: string): string {
 	return getFacultyColors(facultyName).hex;
 }
-
-export function getFacultyContrastTextColor(
-	hex: string,
-): "#ffffff" | "#1a1a1a" {
-	const match = /^#([\dA-Fa-f]{6})$/.exec(hex.trim());
-	if (!match?.[1]) {
-		return "#ffffff";
-	}
-
-	const channels = [0, 2, 4].map((offset) => {
-		const channel =
-			Number.parseInt(match[1].slice(offset, offset + 2), 16) / 255;
-		return channel <= 0.03928
-			? channel / 12.92
-			: ((channel + 0.055) / 1.055) ** 2.4;
-	});
-
-	const [red = 0, green = 0, blue = 0] = channels;
-	const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-	return luminance > 0.179 ? "#1a1a1a" : "#ffffff";
-}
-
-export interface FacultyAccent {
-	background: string;
-	foreground: string;
-}
-
-export function getFacultyAccent(
-	facultyName: string | null | undefined,
-): FacultyAccent | null {
-	if (!facultyName) {
-		return null;
-	}
-	const background = getFacultyHexColor(facultyName);
-	return { background, foreground: getFacultyContrastTextColor(background) };
-}

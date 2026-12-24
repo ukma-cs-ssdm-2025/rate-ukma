@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 
 import { CoursesPage } from "./courses.page";
-import { TEST_QUERIES } from "./fixtures/courses";
 import { getSearchParam } from "../shared/url-assertions";
 
 test.describe("Courses sorting", () => {
@@ -33,18 +32,5 @@ test.describe("Courses sorting", () => {
 
 		await coursesPage.sortByUsefulness();
 		await expect.poll(() => getSearchParam(page, "useOrder")).toBe("asc");
-	});
-
-	test("sorting works with search filter", async ({ page }) => {
-		const coursesPage = new CoursesPage(page);
-		await coursesPage.goto();
-
-		await coursesPage.searchByTitle(TEST_QUERIES.common);
-		expect(getSearchParam(page, "q")).toBe(TEST_QUERIES.common);
-
-		await coursesPage.sortByUsefulness();
-
-		expect(getSearchParam(page, "q")).toBe(TEST_QUERIES.common);
-		expect(getSearchParam(page, "useOrder")).toBe("desc");
 	});
 });

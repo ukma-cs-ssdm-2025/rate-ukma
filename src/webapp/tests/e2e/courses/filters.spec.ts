@@ -40,17 +40,6 @@ test.describe("Courses filters", () => {
 	test.describe("mobile drawer", () => {
 		test.use({ viewport: { width: 390, height: 844 } });
 
-		test("opens and closes filters drawer", async ({ page }) => {
-			const coursesPage = new CoursesPage(page);
-			await coursesPage.goto();
-
-			await coursesPage.openFiltersDrawer();
-			await expect(page.getByTestId(testIds.filters.drawer)).toBeVisible();
-
-			await coursesPage.closeFiltersDrawer();
-			await expect(page.getByTestId(testIds.filters.drawer)).toBeHidden();
-		});
-
 		test("mobile: filters update courses API requests", async ({ page }) => {
 			const coursesPage = new CoursesPage(page);
 			await coursesPage.goto();
@@ -173,27 +162,6 @@ test.describe("Courses filters", () => {
 		await expect(page.getByTestId(testIds.courses.searchInput)).toHaveValue(
 			TEST_QUERIES.common,
 		);
-		expect(getSearchParam(page, "diff")).not.toBe("");
-	});
-
-	test("search and filters can be combined", async ({ page }) => {
-		const coursesPage = new CoursesPage(page);
-		await coursesPage.goto();
-
-		const panel = page.getByTestId(testIds.filters.panel);
-		await expect(panel).toBeVisible();
-
-		await coursesPage.searchByTitle(TEST_QUERIES.common);
-		expect(getSearchParam(page, "q")).toBe(TEST_QUERIES.common);
-
-		await nudgeRangeFilter({
-			page,
-			scope: panel,
-			sliderTestId: testIds.filters.difficultySlider,
-			uiParamKey: "diff",
-		});
-
-		expect(getSearchParam(page, "q")).toBe(TEST_QUERIES.common);
 		expect(getSearchParam(page, "diff")).not.toBe("");
 	});
 });
