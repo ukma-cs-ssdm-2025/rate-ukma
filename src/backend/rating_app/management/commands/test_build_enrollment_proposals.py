@@ -4,13 +4,26 @@ from typing import Any
 from unittest.mock import patch
 
 from django.core.management import call_command
+from django.utils import timezone
 
 import pytest
 from structlog.testing import capture_logs
 
 from rating_app.application_schemas import ukma_data_api as ud
 from rating_app.application_schemas.ukma_data_params import UkmaDataKey, UkmaDataStatus
-from rating_app.models import SyncChange, SyncChangeState, SyncRun, SyncRunStatus, SyncSource
+from rating_app.models import (
+    Enrollment,
+    Student,
+    SyncApproval,
+    SyncApprovalAction,
+    SyncApprovalOutcome,
+    SyncChange,
+    SyncChangeState,
+    SyncPolicyMode,
+    SyncRun,
+    SyncRunStatus,
+    SyncSource,
+)
 from rating_app.models.choices import EnrollmentStatus, SemesterTerm
 
 COMMAND = "rating_app.management.commands.build_enrollment_proposals"
@@ -52,6 +65,40 @@ def _row(student: str, *, offering: str = "ud-off", change_no: int = 1) -> ud.En
     )
 
 
+def _offering(
+    offering_id: str, *, status: str, removed_at: str | None, change_no: int = 1
+) -> ud.Offering:
+    return ud.Offering.model_validate(
+        {
+            "id": offering_id,
+            "courseId": "ud-course",
+            "sazCode": "900001",
+            "academicYear": YEAR,
+            "title": "Тестова дисципліна",
+            "facultyId": None,
+            "departmentId": None,
+            "level": "bachelor",
+            "format": "full-time",
+            "credits": 3.0,
+            "hours": 90,
+            "studyYear": 1,
+            "status": status,
+            "isPractical": False,
+            "annotation": None,
+            "maxStudents": None,
+            "maxGroups": None,
+            "computedMaxStudents": None,
+            "groupSizeMin": 5,
+            "groupSizeMax": 30,
+            "enrolledActive": None,
+            "terms": [],
+            "programmes": [],
+            "changeNo": change_no,
+            "removedAt": removed_at,
+        }
+    )
+
+
 class FakeUkmaData:
     def __init__(
         self,
@@ -60,8 +107,16 @@ class FakeUkmaData:
         scopes: tuple[str, ...] = ("catalog:read", "students:read"),
         statuses: tuple[datetime.datetime, ...] = (DATA_UPDATED_AT,),
         late: tuple[ud.Enrollment, ...] = (),
+        offering_status: str = "held",
+        offering_removed_at: str | None = None,
+        cancelled_after_read: bool = False,
     ) -> None:
         self.rows = rows
+        self.offering_status = offering_status
+        self.offering_removed_at = offering_removed_at
+        # САЗ's cancellation lands right after the offerings were read.
+        self.cancelled_after_read = cancelled_after_read
+        self.offerings_change_no = 1
         # Rows a list batch commits after the read reached the end of their year.
         self.late = late
         self.scopes = scopes
@@ -81,6 +136,23 @@ class FakeUkmaData:
             key_expires_at=datetime.datetime(2030, 1, 1, tzinfo=datetime.UTC),
             data_updated_at=self.statuses[index],
         )
+
+    def list_offerings(self, params) -> ud.OfferingPage:
+        items = [
+            _offering(
+                offering_id,
+                status=self.offering_status,
+                removed_at=self.offering_removed_at,
+                change_no=self.offerings_change_no,
+            )
+            for offering_id in sorted({row.offering_id for row in self.rows})
+            if self.offerings_change_no > (params.after or 0)
+        ]
+        if self.cancelled_after_read:
+            self.cancelled_after_read = False
+            self.offering_status = "not_held"
+            self.offerings_change_no += 1
+        return ud.OfferingPage(items=items, cursor=1, has_more=False, data_updated_at=None)
 
     def list_enrollments(self, params, *, year: int) -> ud.EnrollmentPage:
         self.years.append(year)
@@ -213,6 +285,130 @@ def test_the_mass_drop_guard_counts_only_the_offerings_read(
 @pytest.mark.integration
 def test_fails_when_a_list_batch_lands_after_the_read(offering):
     run_command(FakeUkmaData((_row("u1"),), late=(_row("u2", change_no=9),)))
+
+    run = SyncRun.objects.get()
+    assert (run.status, run.error) == (SyncRunStatus.FAILED, "data_changed")
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.usefixtures("free_sync_lock")
+def test_auto_policies_apply_new_students_and_enrollments_and_leave_the_rest_waiting(
+    offering,
+    course_offering_factory,
+    semester_factory,
+    student_factory,
+    enrollment_factory,
+    sync_policy_factory,
+    run_catalog_sync,
+    admin,
+):
+    for kind in ("new_student", "new_enrollment"):
+        sync_policy_factory(kind=kind, mode=SyncPolicyMode.AUTO)
+    second = course_offering_factory(
+        code="900002",
+        ukma_data_id="ud-off-2",
+        semester=semester_factory(year=YEAR, term=SemesterTerm.FALL),
+    )
+    known = student_factory(ukma_data_id="u-known")
+    unlinked = student_factory(email="u-link@example.test", first_name="Тарас")
+    attending = {
+        name: enrollment_factory(student=student_factory(ukma_data_id=name), offering=offering)
+        for name in ("u-gone", "u-forced", "u-stay-1", "u-stay-2", "u-stay-3")
+    }
+    forced = _row("u-forced", change_no=1).model_copy(update={"is_forced": True})
+    rows = (
+        forced,
+        _row("u-stay-1", change_no=2),
+        _row("u-stay-2", change_no=3),
+        _row("u-stay-3", change_no=4),
+        _row("u-new", change_no=5),
+        _row("u-known", change_no=6),
+        # Two courses of one student whose link nobody approved yet.
+        _row("u-link", change_no=7),
+        _row("u-link", offering="ud-off-2", change_no=8),
+    )
+
+    run_command(FakeUkmaData(rows, statuses=(timezone.now(),)))
+
+    states = {(c.kind, c.key): c.state for c in SyncChange.objects.all()}
+    assert states == {
+        ("new_student", "u-new"): SyncChangeState.APPLIED,
+        ("new_enrollment", f"{offering.pk}:u-new"): SyncChangeState.APPLIED,
+        ("new_enrollment", f"{offering.pk}:u-known"): SyncChangeState.APPLIED,
+        ("link_student", "u-link"): SyncChangeState.PROPOSED,
+        ("new_enrollment", f"{offering.pk}:u-link"): SyncChangeState.PROPOSED,
+        ("new_enrollment", f"{second.pk}:u-link"): SyncChangeState.PROPOSED,
+        ("change_enrollment", str(attending["u-forced"].pk)): SyncChangeState.PROPOSED,
+        ("dropped_enrollment", str(attending["u-gone"].pk)): SyncChangeState.PROPOSED,
+    }
+    created = Student.objects.get(ukma_data_id="u-new")
+    added = Enrollment.objects.filter(student__in=[created, known])
+    assert set(added.values_list("student_id", "offering_id", "status")) == {
+        (created.pk, offering.pk, EnrollmentStatus.ENROLLED),
+        (known.pk, offering.pk, EnrollmentStatus.ENROLLED),
+    }
+    assert not Enrollment.objects.filter(student=unlinked).exists()
+    for row in attending.values():
+        row.refresh_from_db()
+        assert row.status == EnrollmentStatus.ENROLLED
+
+    approval = SyncApproval.objects.get()
+    assert approval.user is None
+    assert (approval.action, approval.outcome) == (
+        SyncApprovalAction.APPLY,
+        SyncApprovalOutcome.APPLIED,
+    )
+    assert approval.counts["applied"] == 3
+
+    by = ("--by", admin.username, "--yes")
+    run_catalog_sync("policy", "new_enrollment", "needs_approval", *by)
+    run_catalog_sync("revert", str(approval.pk), *by)
+
+    assert set(added.values_list("status", flat=True)) == {EnrollmentStatus.DROPPED}
+    assert Student.objects.filter(pk=created.pk).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "cancelled",
+    [{"offering_status": "not_held"}, {"offering_removed_at": "2026-12-01T00:00:00Z"}],
+    ids=["not_held", "removed"],
+)
+def test_a_cancelled_course_gets_no_additions_until_it_is_held_again(
+    cancelled, offering, student_factory, enrollment_factory, sync_policy_factory
+):
+    for kind in ("new_student", "new_enrollment"):
+        sync_policy_factory(kind=kind, mode=SyncPolicyMode.AUTO)
+    dropped = enrollment_factory(
+        student=student_factory(ukma_data_id="u-dropped"),
+        offering=offering,
+        status=EnrollmentStatus.DROPPED,
+    )
+    rows = (_row("u-dropped"), _row("u-new", change_no=2))
+    now = (timezone.now(),)
+
+    run_command(FakeUkmaData(rows, statuses=now, **cancelled))
+
+    run = SyncRun.objects.get()
+    assert run.status == SyncRunStatus.SUCCEEDED
+    assert run.counts["skipped"] == {"not_held_offering": 1}
+    assert not SyncChange.objects.exists()
+    assert not Student.objects.filter(ukma_data_id="u-new").exists()
+
+    run_command(FakeUkmaData(rows, statuses=now))
+
+    assert Enrollment.objects.get(student__ukma_data_id="u-new").status == EnrollmentStatus.ENROLLED
+    back = SyncChange.objects.get(kind="change_enrollment")
+    assert (back.target_id, back.state) == (str(dropped.pk), SyncChangeState.PROPOSED)
+    assert back.after["status"] == EnrollmentStatus.ENROLLED
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_fails_when_a_course_is_cancelled_after_the_offerings_were_read(offering):
+    run_command(FakeUkmaData((_row("u1"),), cancelled_after_read=True))
 
     run = SyncRun.objects.get()
     assert (run.status, run.error) == (SyncRunStatus.FAILED, "data_changed")

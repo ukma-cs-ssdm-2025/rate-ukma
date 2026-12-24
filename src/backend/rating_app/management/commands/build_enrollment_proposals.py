@@ -11,6 +11,7 @@ from rating_app.exception.ukma_data_exceptions import (
 from rating_app.models.sync import SyncSource
 from rating_app.scheduler.lock import advisory_lock
 from rating_app.services.ukma_data_service import UkmaDataService
+from rating_app.sync.apply import apply_by_policy
 from rating_app.sync.constants import ENROLLMENTS_SWITCH_NAME, ENROLLMENTS_SYNC_LOCK_KEY
 from rating_app.sync.enrollments.runner import (
     EnrollmentDataChangedError,
@@ -53,7 +54,7 @@ class Command(BaseCommand):
             self._record(service)
 
     def _record(self, service: UkmaDataService) -> None:
-        # Every enrollment kind needs a person, so a run only proposes.
+        # A failed run is logged and retried at its next time; enrollments stay untouched.
         run = start_run(SyncSource.ENROLLMENTS)
         try:
             record_enrollments_run(run, service)
@@ -80,3 +81,11 @@ class Command(BaseCommand):
             fail_run(run, "build_failed")
         else:
             logger.info("enrollment_proposals_recorded", run_id=run.pk, counts=run.counts)
+            try:
+                apply_by_policy(run, lock_held=True)
+            except Exception as exc:
+                logger.error(
+                    "enrollment_proposals_auto_apply_failed",
+                    run_id=run.pk,
+                    error=type(exc).__name__,
+                )

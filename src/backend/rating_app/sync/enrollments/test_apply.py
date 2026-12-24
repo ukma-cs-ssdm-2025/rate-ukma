@@ -83,22 +83,20 @@ def _enrollment_after(offering, student: str, status: str) -> dict[str, Any]:
     }
 
 
-def test_every_enrollment_kind_needs_a_person():
+def test_only_additions_can_apply_without_a_person():
     kinds = {name for name, kind in KIND_BY_NAME.items() if kind.source == SyncSource.ENROLLMENTS}
 
-    assert kinds == {
+    assert kinds - set(NEVER_AUTO_KINDS) == {"new_student", "new_enrollment"}
+    assert kinds & set(NEVER_AUTO_KINDS) == {
         "link_student",
-        "new_student",
-        "new_enrollment",
         "change_enrollment",
         "dropped_enrollment",
     }
-    assert kinds <= set(NEVER_AUTO_KINDS)
 
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_the_nightly_job_applies_no_enrollment_change(
+def test_a_new_enrollment_waits_while_its_policy_is_not_auto(
     make_change, run, student_factory, course_offering_factory
 ):
     offering = course_offering_factory()

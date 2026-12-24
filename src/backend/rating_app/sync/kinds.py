@@ -29,9 +29,8 @@ class SyncKind:
     group: str
     order: int
     moves_ratings: bool = False
-    # Needs a person for another reason: a student's identity, a drop from a
-    # partial crawl, or enrollments until a month of runs has matched the
-    # reviews (ADR-0027).
+    # Needs a person for another reason: matching a student to a site account, or
+    # changing an enrollment a student already has (ADR-0027).
     never_auto: bool = False
 
 
@@ -66,8 +65,8 @@ KINDS: tuple[SyncKind, ...] = (
     SyncKind("cancelled_offering", CATALOG, REMOVED, 72),
     # Students first, so an enrollment finds the student it names.
     SyncKind("link_student", ENROLLMENTS, LINK, 80, never_auto=True),
-    SyncKind("new_student", ENROLLMENTS, NEW, 81, never_auto=True),
-    SyncKind("new_enrollment", ENROLLMENTS, NEW, 82, never_auto=True),
+    SyncKind("new_student", ENROLLMENTS, NEW, 81),
+    SyncKind("new_enrollment", ENROLLMENTS, NEW, 82),
     SyncKind("change_enrollment", ENROLLMENTS, CHANGE, 83, never_auto=True),
     SyncKind("dropped_enrollment", ENROLLMENTS, REMOVED, 84, never_auto=True),
 )
