@@ -304,17 +304,16 @@ class CourseRepository(
             courses = courses.filter(**course_filters)
 
         if offering_query is not None:
-            courses = courses.filter(Exists(offering_query))
+            courses = courses.filter(pk__in=offering_query.values("course_id"))
 
         return courses
-
-    def _base_offering_subquery(self) -> QuerySet[CourseOffering]:
-        return CourseOffering.objects.filter(course_id=OuterRef("pk"))
 
     def _build_offering_filter_queryset(
         self, filters: CourseFilterCriteriaInternal
     ) -> QuerySet[CourseOffering] | None:
-        offering_query = self._base_offering_subquery()
+        # Not correlated with the course: Postgres reads the offerings once and hashes
+        # them, where a correlated EXISTS reads them again for every course.
+        offering_query = CourseOffering.objects.all()
         has_offering_filter = False
 
         runs_in_filtered_semesters = self._runs_in_filtered_semesters_q(filters)
@@ -359,7 +358,9 @@ class CourseRepository(
         if not search_str:
             return courses
 
-        code_q = Exists(self._base_offering_subquery().filter(code__icontains=search_str))
+        code_q = Q(
+            pk__in=CourseOffering.objects.filter(code__icontains=search_str).values("course_id")
+        )
 
         if search_str.isdigit():
             return courses.filter(code_q)
@@ -367,9 +368,7 @@ class CourseRepository(
         title_q = Q(title__icontains=search_str)
         return courses.filter(title_q | code_q)
 
-    def _runs_in_filtered_semesters_q(
-        self, filters: CourseFilterCriteriaInternal
-    ) -> Q | Exists | None:
+    def _runs_in_filtered_semesters_q(self, filters: CourseFilterCriteriaInternal) -> Q | None:
         """Match an offering when any of its terms falls in the filtered semesters.
 
         `CourseOffering.semester` holds only the last term, so a fall+spring
@@ -387,10 +386,13 @@ class CourseRepository(
             return None
 
         matching_semesters = Semester.objects.filter(semester_q)
-        terms = CourseOfferingTerm.objects.filter(offering_id=OuterRef("pk"))
-        has_matching_term = Exists(terms.filter(semester__in=matching_semesters))
-        termless_in_matching_semester = ~Exists(terms) & Q(semester__in=matching_semesters)
-        return has_matching_term | termless_in_matching_semester
+        has_matching_term = Q(
+            pk__in=CourseOfferingTerm.objects.filter(semester__in=matching_semesters).values(
+                "offering_id"
+            )
+        )
+        has_terms = Exists(CourseOfferingTerm.objects.filter(offering_id=OuterRef("pk")))
+        return has_matching_term | (Q(semester__in=matching_semesters) & ~has_terms)
 
     def _build_academic_year_q(self, academic_year: str) -> Q | None:
         parsed = self._parse_academic_year(academic_year)
@@ -422,27 +424,25 @@ class CourseRepository(
 
         if filters.type_kind:
             courses = courses.filter(
-                Exists(
-                    in_filtered_semesters.filter(
-                        speciality_id=filters.speciality,
-                        type_kind=filters.type_kind,
-                    )
-                )
+                pk__in=in_filtered_semesters.filter(
+                    speciality_id=filters.speciality,
+                    type_kind=filters.type_kind,
+                ).values("offering__course_id")
             )
 
         if filters.exclude_type_kinds and filters.speciality:
             courses = courses.exclude(
-                Exists(
-                    in_filtered_semesters.filter(
-                        speciality_id=filters.speciality,
-                        type_kind__in=filters.exclude_type_kinds,
-                    )
-                )
+                pk__in=in_filtered_semesters.filter(
+                    speciality_id=filters.speciality,
+                    type_kind__in=filters.exclude_type_kinds,
+                ).values("offering__course_id")
             )
 
         if filters.speciality and not filters.type_kind and not filters.exclude_type_kinds:
             courses = courses.filter(
-                Exists(in_filtered_semesters.filter(speciality_id=filters.speciality))
+                pk__in=in_filtered_semesters.filter(speciality_id=filters.speciality).values(
+                    "offering__course_id"
+                )
             )
 
         return courses
@@ -450,7 +450,7 @@ class CourseRepository(
     def _speciality_links_in_filtered_semesters(
         self, filters: CourseFilterCriteriaInternal
     ) -> QuerySet[CourseOfferingSpeciality]:
-        links = CourseOfferingSpeciality.objects.filter(offering__course_id=OuterRef("pk"))
+        links = CourseOfferingSpeciality.objects.all()
         runs_in_filtered_semesters = self._runs_in_filtered_semesters_q(filters)
         if runs_in_filtered_semesters is not None:
             links = links.filter(

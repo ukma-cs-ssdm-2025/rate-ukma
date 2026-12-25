@@ -124,6 +124,8 @@ DATABASES = {
         "CONN_HEALTH_CHECKS": True,
         "OPTIONS": {
             "connect_timeout": 10,
+            # Compiling a query with JIT took up to 90% of a slow course filter's time.
+            "options": "-c jit=off",
         },
     }
 }
