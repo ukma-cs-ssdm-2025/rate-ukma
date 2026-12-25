@@ -27,7 +27,8 @@ export default defineConfig({
 		screenshot: "only-on-failure",
 		actionTimeout: timeoutMs,
 		navigationTimeout: timeoutMs,
-		trace: isCI ? "on-first-retry" : "off",
+		// A trace holds the test account's sign-in cookies, and CI artifacts are public.
+		trace: "off",
 		video: isCI ? "on-first-retry" : "off",
 	},
 	projects: [
@@ -57,5 +58,5 @@ export default defineConfig({
 			},
 		},
 	],
-	reporter: isCI ? [["html"], ["github"]] : "line",
+	reporter: isCI ? "github" : "line",
 });
