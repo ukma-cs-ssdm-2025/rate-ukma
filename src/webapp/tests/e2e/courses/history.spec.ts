@@ -6,7 +6,7 @@ import { TEST_QUERIES } from "./fixtures/courses";
 import { getSearchParam } from "../shared/url-assertions";
 
 test.describe("Courses navigation", () => {
-	test("browser back preserves courses filters", async ({ page }) => {
+	test("browser back preserves courses filters @smoke", async ({ page }) => {
 		const coursesPage = new CoursesPage(page);
 		await coursesPage.goto();
 

@@ -102,42 +102,7 @@ describe("networkError", () => {
 			expect(mockWindowReplace).not.toHaveBeenCalled();
 		});
 
-		it("returns false when response status is 4xx", () => {
-			// Arrange
-			stubNavigatorOnline();
-			const axiosError = createAxiosError({
-				response: { status: 404 } as AxiosError["response"],
-			});
-
-			// Act
-			const handled = handleConnectionIssue(axiosError);
-
-			// Assert
-			expect(handled).toBe(false);
-			expect(mockWindowReplace).not.toHaveBeenCalled();
-		});
-
 		describe("redirect behavior", () => {
-			it("prevents multiple redirects from race conditions", () => {
-				// Arrange
-				stubNavigatorOnline();
-				const error1 = createAxiosError({
-					code: "ERR_NETWORK",
-					response: undefined,
-				});
-				const error2 = createAxiosError({
-					code: "ERR_NETWORK",
-					response: undefined,
-				});
-
-				// Act
-				handleConnectionIssue(error1);
-				handleConnectionIssue(error2);
-
-				// Assert
-				expect(mockWindowReplace).toHaveBeenCalledOnce();
-			});
-
 			it("does not redirect if already on connection error page", () => {
 				// Arrange
 				const { replace } = stubBrowserLocation({

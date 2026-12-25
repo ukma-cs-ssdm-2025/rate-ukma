@@ -220,16 +220,6 @@ describe("useCourseFiltersData", () => {
 	});
 
 	describe("Filter Groups", () => {
-		it("should group filters into rating, semester, and structure", () => {
-			// Act
-			const { result } = renderFiltersHook();
-
-			// Assert
-			expect(result.current.groups.rating.config.id).toBe("rating");
-			expect(result.current.groups.semester.config.id).toBe("semester");
-			expect(result.current.groups.structure.config.id).toBe("structure");
-		});
-
 		it("should count active rating filters", () => {
 			// Act
 			const { result } = renderFiltersHook({

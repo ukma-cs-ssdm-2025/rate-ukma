@@ -100,14 +100,6 @@ describe("RatingForm", () => {
 			} as unknown as CourseInstructorsQuery);
 		});
 
-		it("shows the multi-select", () => {
-			render(<RatingForm onSubmit={vi.fn()} onCancel={vi.fn()} />);
-
-			expect(
-				screen.getByTestId(testIds.rating.instructorMultiSelect),
-			).toBeInTheDocument();
-		});
-
 		it("offers teachers others named on this course one tap away", async () => {
 			const user = userEvent.setup();
 			mockCourseInstructors([

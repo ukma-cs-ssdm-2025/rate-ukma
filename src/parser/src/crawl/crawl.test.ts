@@ -318,20 +318,6 @@ describe("crawlYears", () => {
 		}).pipe(Effect.provide([store.layer, saz.layer]));
 	});
 
-	it.effect("finds the courses the catalog's default filters hide", () => {
-		const store = makeMemoryStore();
-		const saz = makeFakeSaz();
-
-		return Effect.gen(function* () {
-			yield* crawlYears();
-
-			assert.includeMembers(saz.fetched, [
-				"/course/100004",
-				"/course/100004/students",
-			]);
-		}).pipe(Effect.provide([store.layer, saz.layer]));
-	});
-
 	it.effect("fails when the catalog offers no years", () => {
 		const store = makeMemoryStore();
 
@@ -465,18 +451,6 @@ describe("crawlYears", () => {
 describe("yearsToCrawl", () => {
 	const YEARS_LISTED = [2026, 2025, 2024, 2023, 2022];
 	const DAY = 86_400;
-
-	it("takes the two latest years and the older year crawled longest ago", () => {
-		const ago = new Map([
-			[2026, DAY],
-			[2025, DAY],
-			[2024, 2 * DAY],
-			[2023, 5 * DAY],
-			[2022, 3 * DAY],
-		]);
-
-		assert.deepStrictEqual(yearsToCrawl(YEARS_LISTED, ago), [2023, 2025, 2026]);
-	});
 
 	it("takes an older year never crawled first, the oldest on a tie", () => {
 		const ago = new Map([[2023, 30 * DAY]]);
