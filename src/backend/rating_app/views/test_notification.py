@@ -1,3 +1,5 @@
+from unittest.mock import MagicMock
+
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -5,6 +7,8 @@ from rest_framework.test import APIClient
 import pytest
 from freezegun import freeze_time
 
+from rateukma.caching.patterns import course_ratings_namespace
+from rating_app.ioc_container.services import rating_vote_cache_invalidator
 from rating_app.models import Notification
 from rating_app.models.choices import RatingVoteStrType
 from rating_app.tests.semester_dates import (
@@ -47,6 +51,10 @@ def enrolled_voter_setup(
 def _cast_vote(client, rating_id, vote_type=RatingVoteStrType.UPVOTE):
     url = f"/api/v1/ratings/{rating_id}/votes/"
     return client.put(url, data={"vote_type": vote_type}, format="json")
+
+
+def _remove_vote(client, rating_id):
+    return client.delete(f"/api/v1/ratings/{rating_id}/votes/")
 
 
 def _create_comment(client, rating_id, *, is_anonymous=False, content="Comment"):
@@ -367,3 +375,66 @@ def test_mark_group_read_rejects_missing_group_key_when_body_empty(token_client)
 
     assert response.status_code == 400
     assert "group_key" in response.json()["fields"]
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.parametrize("vote_type", [RatingVoteStrType.UPVOTE, RatingVoteStrType.DOWNVOTE])
+@freeze_time(DEFAULT_AFTER_MIDTERM_DATE)
+def test_removing_vote_removes_its_notification(token_client, enrolled_voter_setup, vote_type):
+    rating = enrolled_voter_setup["rating"]
+    author_client = _make_author_client(rating.student)
+    _cast_vote(token_client, rating.id, vote_type)
+    assert len(author_client.get(NOTIFICATIONS_URL).json()) == 1
+
+    response = _remove_vote(token_client, rating.id)
+
+    assert response.status_code == 204
+    assert author_client.get(NOTIFICATIONS_URL).json() == []
+    assert author_client.get(UNREAD_COUNT_URL).json()["count"] == 0
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@freeze_time(DEFAULT_AFTER_MIDTERM_DATE)
+def test_removing_vote_keeps_other_notifications_about_the_rating(
+    token_client,
+    enrolled_voter_setup,
+    user_factory,
+    student_factory,
+    enrollment_factory,
+):
+    rating = enrolled_voter_setup["rating"]
+    other_voter = student_factory(user=user_factory())
+    enrollment_factory(offering=enrolled_voter_setup["offering"], student=other_voter)
+    _cast_vote(_make_client(other_voter.user), rating.id)
+    _cast_vote(token_client, rating.id)
+    assert _create_comment(token_client, rating.id).status_code == 201
+
+    _remove_vote(token_client, rating.id)
+
+    groups = _make_author_client(rating.student).get(NOTIFICATIONS_URL).json()
+    assert {group["event_type"]: group["count"] for group in groups} == {
+        "RATING_UPVOTED": 1,
+        "RATING_COMMENT_CREATED": 1,
+    }
+    remaining_vote = Notification.objects.get(event_type="RATING_UPVOTED")
+    assert remaining_vote.actor_id == other_voter.user_id
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@freeze_time(DEFAULT_AFTER_MIDTERM_DATE)
+def test_removing_vote_refreshes_cached_course_ratings(
+    token_client, enrolled_voter_setup, monkeypatch
+):
+    rating = enrolled_voter_setup["rating"]
+    _cast_vote(token_client, rating.id)
+    cache_manager = MagicMock()
+    monkeypatch.setattr(rating_vote_cache_invalidator(), "cache_manager", cache_manager)
+
+    _remove_vote(token_client, rating.id)
+
+    cache_manager.bump_version.assert_called_once_with(
+        course_ratings_namespace(str(rating.course_offering.course_id))
+    )
