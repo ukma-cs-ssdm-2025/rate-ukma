@@ -3,20 +3,26 @@ import { defineConfig, devices } from "@playwright/test";
 const isCI = process.env.CI === "true";
 const timeoutMs = 30_000;
 
-const authenticatedProject = {
-	dependencies: ["leftover-ratings"],
-	testIgnore: ["**/login.spec.ts", "**/logout.spec.ts"],
-	use: {
-		storageState: "playwright/.auth/microsoft.json",
-	},
+const authenticatedUse = {
+	...devices["Desktop Chrome"],
+	storageState: "playwright/.auth/microsoft.json",
 };
+
+// These specs write to the one shared account, so they run one at a time and
+// only after every other spec has finished.
+const writingSpecs = [
+	"**/ratings/comments.spec.ts",
+	"**/ratings/instructor-multiselect.spec.ts",
+	"**/ratings/rate-course.spec.ts",
+	"**/personal-plan/plan.spec.ts",
+];
 
 export default defineConfig({
 	testDir: "./tests/e2e",
 	fullyParallel: true,
 	forbidOnly: isCI,
 	retries: isCI ? 2 : 0,
-	workers: isCI ? 1 : undefined,
+	workers: isCI ? 4 : undefined,
 	timeout: timeoutMs * 2,
 	expect: {
 		timeout: timeoutMs,
@@ -35,27 +41,33 @@ export default defineConfig({
 		{
 			name: "login",
 			testMatch: "**/login.spec.ts",
+			workers: 1,
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{
 			name: "leftover-ratings",
 			dependencies: ["login"],
 			testMatch: "**/leftover-ratings.setup.ts",
-			use: { ...authenticatedProject.use, ...devices["Desktop Chrome"] },
+			use: authenticatedUse,
 		},
 		{
 			name: "chromium-auth",
-			...authenticatedProject,
-			use: { ...authenticatedProject.use, ...devices["Desktop Chrome"] },
+			dependencies: ["leftover-ratings"],
+			testIgnore: ["**/login.spec.ts", "**/logout.spec.ts", ...writingSpecs],
+			use: authenticatedUse,
+		},
+		{
+			name: "chromium-auth-writes",
+			dependencies: ["chromium-auth"],
+			testMatch: writingSpecs,
+			workers: 1,
+			use: authenticatedUse,
 		},
 		{
 			name: "chromium-auth-logout",
-			dependencies: ["chromium-auth"],
+			dependencies: ["chromium-auth-writes"],
 			testMatch: "**/logout.spec.ts",
-			use: {
-				...authenticatedProject.use,
-				...devices["Desktop Chrome"],
-			},
+			use: authenticatedUse,
 		},
 	],
 	reporter: isCI ? "github" : "line",
