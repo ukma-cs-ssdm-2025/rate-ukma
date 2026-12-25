@@ -49,7 +49,7 @@ export function ProductSwitcher() {
 					className="size-10 justify-start pl-1 text-muted-foreground md:h-7 md:w-6"
 					data-testid={testIds.header.productSwitcher}
 				>
-					<ChevronDown />
+					<ChevronDown className="size-3.5" />
 				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="start" collisionPadding={8} className="w-72">
