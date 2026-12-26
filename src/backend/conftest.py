@@ -1,3 +1,4 @@
+import socket
 from contextlib import contextmanager
 
 from django.conf import settings
@@ -50,6 +51,20 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if item.get_closest_marker("postgres"):
             item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def no_outside_connections(monkeypatch):
+    """Fails a test that looks up a host other than this machine."""
+    real_getaddrinfo = socket.getaddrinfo
+
+    def local_only(host, *args, **kwargs):
+        if host not in (None, "", "localhost", "127.0.0.1", "::1"):
+            # pytest.fail is a BaseException, so `except Exception` cannot hide it.
+            pytest.fail(f"The test connects to {host}: fake it at the HTTP edge")
+        return real_getaddrinfo(host, *args, **kwargs)
+
+    monkeypatch.setattr(socket, "getaddrinfo", local_only)
 
 
 @pytest.fixture

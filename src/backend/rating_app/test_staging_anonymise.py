@@ -1,14 +1,10 @@
 from pathlib import Path
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.management import call_command
-from django.db import connection, connections
+from django.db import connection, transaction
 from django.db.utils import DatabaseError
 
-import psycopg2
 import pytest
-from decouple import config
 
 from rating_app.models import (
     Comment,
@@ -22,78 +18,8 @@ from rating_app.models import (
 
 ANONYMISE_SQL = Path(__file__).resolve().parents[3] / "scripts" / "staging" / "anonymise.sql"
 PLACEHOLDER = "Текст прихований на staging."
-SCRATCH_DB = "rateukma_anonymise_test"
 
 User = get_user_model()
-
-
-def _postgres_settings():
-    return {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": SCRATCH_DB,
-        "USER": config("POSTGRES_USER", default=""),
-        "PASSWORD": config("POSTGRES_PASSWORD", default=""),
-        "HOST": config("POSTGRES_HOST", default=""),
-        "PORT": config("POSTGRES_PORT", default="5432"),
-        "OPTIONS": {"connect_timeout": 5},
-        "ATOMIC_REQUESTS": False,
-        "AUTOCOMMIT": True,
-        "CONN_MAX_AGE": 0,
-        "CONN_HEALTH_CHECKS": False,
-        "TIME_ZONE": None,
-        "TEST": {
-            "NAME": SCRATCH_DB,
-            "MIRROR": None,
-            "CHARSET": None,
-            "COLLATION": None,
-            "MIGRATE": True,
-        },
-    }
-
-
-@pytest.fixture(scope="module")
-def postgres_db(django_db_blocker):
-    """A scratch PostgreSQL database that anonymise.sql needs but SQLite cannot run."""
-    pg = _postgres_settings()
-    try:
-        admin = psycopg2.connect(
-            dbname="postgres",
-            user=pg["USER"],
-            password=pg["PASSWORD"],
-            host=pg["HOST"],
-            port=pg["PORT"],
-            connect_timeout=2,
-        )
-    except psycopg2.OperationalError as exc:
-        pytest.skip(f"PostgreSQL is not reachable: {exc}")
-
-    admin.autocommit = True
-    with admin.cursor() as cursor:
-        cursor.execute(f'DROP DATABASE IF EXISTS "{pg["NAME"]}"')
-        cursor.execute(f'CREATE DATABASE "{pg["NAME"]}"')
-    admin.close()
-
-    previous = settings.DATABASES["default"]
-    connections.close_all()
-    try:
-        del connections["default"]
-    except AttributeError:
-        pass
-    settings.DATABASES["default"] = pg
-
-    with django_db_blocker.unblock():
-        with connection.cursor() as cursor:
-            cursor.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")
-        call_command("migrate", run_syncdb=True, verbosity=0, interactive=False)
-
-    yield
-
-    connections.close_all()
-    try:
-        del connections["default"]
-    except AttributeError:
-        pass
-    settings.DATABASES["default"] = previous
 
 
 def _anonymise(*, allow_test):
@@ -103,10 +29,10 @@ def _anonymise(*, allow_test):
         cursor.execute(ANONYMISE_SQL.read_text(encoding="utf-8"))
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 @pytest.mark.integration
+@pytest.mark.postgres
 def test_anonymise_removes_personal_data_and_keeps_row_counts(
-    postgres_db,
     user_factory,
     student_factory,
     instructor_factory,
@@ -251,17 +177,14 @@ def test_anonymise_removes_personal_data_and_keeps_row_counts(
     assert feed_post.body == PLACEHOLDER
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 @pytest.mark.integration
-def test_anonymise_refuses_without_the_test_setting_outside_rateukma_anon(
-    postgres_db, user_factory
-):
+@pytest.mark.postgres
+def test_anonymise_refuses_without_the_test_setting_outside_rateukma_anon(user_factory):
     user_factory(email="guard@ukma.edu.ua", first_name="Вартовий")
 
-    with pytest.raises(DatabaseError, match="refusing to anonymise"):
+    with pytest.raises(DatabaseError, match="refusing to anonymise"), transaction.atomic():
         _anonymise(allow_test=False)
-    with connection.cursor() as cursor:
-        cursor.execute("ROLLBACK")
 
     assert User.objects.filter(email="guard@ukma.edu.ua", first_name="Вартовий").exists()
 
@@ -335,9 +258,10 @@ NO_PERSONAL_DATA = {
 }
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 @pytest.mark.integration
-def test_every_table_is_reviewed_for_personal_data(postgres_db):
+@pytest.mark.postgres
+def test_every_table_is_reviewed_for_personal_data():
     with connection.cursor() as cursor:
         cursor.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
         tables = {row[0] for row in cursor.fetchall()}

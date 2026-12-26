@@ -1,9 +1,7 @@
-import os
 from contextlib import contextmanager
 from unittest.mock import patch
 
 from django.core.management import call_command
-from django.db.utils import ConnectionHandler
 
 import pytest
 from structlog.testing import capture_logs
@@ -218,30 +216,12 @@ def test_fails_the_run_naming_the_year_of_a_short_read(course_offering_factory, 
     assert short[0]["years"] == [YEAR]
 
 
-DSN = os.environ.get("ADVISORY_LOCK_TEST_POSTGRES")
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.postgres
+def test_a_second_holder_of_the_advisory_lock_is_refused():
+    with advisory_lock(864_999) as first, advisory_lock(864_999) as second:
+        assert (first, second) == (True, False)
 
-
-@pytest.mark.skipif(
-    not DSN, reason="needs Postgres: set ADVISORY_LOCK_TEST_POSTGRES=host:port:db:user:password"
-)
-def test_a_second_holder_of_the_advisory_lock_is_refused(django_db_blocker):
-    host, port, name, user, password = (DSN or "").split(":")
-    postgres = ConnectionHandler(
-        {
-            "default": {
-                "ENGINE": "django.db.backends.postgresql",
-                "HOST": host,
-                "PORT": port,
-                "NAME": name,
-                "USER": user,
-                "PASSWORD": password,
-            }
-        }
-    )
-
-    with django_db_blocker.unblock(), patch("rating_app.scheduler.lock.connections", postgres):
-        with advisory_lock(864_999) as first, advisory_lock(864_999) as second:
-            assert (first, second) == (True, False)
-
-        with advisory_lock(864_999) as again:
-            assert again is True
+    with advisory_lock(864_999) as again:
+        assert again is True
