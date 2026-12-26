@@ -1,29 +1,18 @@
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useStudentsMeRatingSuggestionsList } from "@/lib/api/generated";
-import { sendProductEvent } from "@/lib/events/sendProductEvent";
-import { render, screen } from "@/test-utils/render";
+import { fakeApi } from "@/test-utils/api";
+import { render, screen, waitFor } from "@/test-utils/render";
 import { RatingSuggestionPrompt } from "./RatingSuggestionPrompt";
 
-vi.mock("@/lib/api/generated", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("@/lib/api/generated")>();
-	return { ...actual, useStudentsMeRatingSuggestionsList: vi.fn() };
-});
+const { fetcherMock } = vi.hoisted(() => ({ fetcherMock: vi.fn() }));
 
-vi.mock("@/lib/auth/useAuth", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("@/lib/auth/useAuth")>();
-	return {
-		...actual,
-		useAuth: () => ({ ...actual.useAuth(), isStudent: true }),
-	};
-});
-
-vi.mock("./RatingModal", () => ({ RatingModal: () => null }));
-
-vi.mock("@/lib/events/sendProductEvent", () => ({
-	sendProductEvent: vi.fn(),
+vi.mock("@/lib/api/apiClient", async () => ({
+	...(await vi.importActual("@/lib/api/apiClient")),
+	authorizedFetcher: fetcherMock,
 }));
+
+const SUGGESTIONS_URL = "/api/v1/students/me/rating-suggestions/";
 
 const SUGGESTION = {
 	course_id: "c-db",
@@ -33,18 +22,27 @@ const SUGGESTION = {
 	ratings_count: 0,
 };
 
-function renderPrompt(flags: Record<string, boolean>, flagsReady = true) {
-	vi.mocked(useStudentsMeRatingSuggestionsList).mockClear();
-	vi.mocked(useStudentsMeRatingSuggestionsList).mockImplementation(((
-		_params: unknown,
-		options?: {
-			query?: { enabled?: boolean };
-		},
-	) => ({
-		data: options?.query?.enabled === false ? undefined : [SUGGESTION],
-	})) as unknown as typeof useStudentsMeRatingSuggestionsList);
-	render(<RatingSuggestionPrompt />, { flags, flagsReady });
+function requestsTo(url: string) {
+	return fetcherMock.mock.calls.filter(([config]) => config.url === url);
 }
+
+function renderPrompt(flags: Record<string, boolean>, flagsReady = true) {
+	render(<RatingSuggestionPrompt />, {
+		flags,
+		flagsReady,
+		auth: { isStudent: true },
+	});
+}
+
+beforeEach(() => {
+	fetcherMock.mockReset();
+	fetcherMock.mockImplementation(
+		fakeApi({
+			[`GET ${SUGGESTIONS_URL}`]: [SUGGESTION],
+			"POST /api/v1/events/": undefined,
+		}),
+	);
+});
 
 describe("RatingSuggestionPrompt behind fe_rate_flow", () => {
 	it.each([
@@ -52,39 +50,39 @@ describe("RatingSuggestionPrompt behind fe_rate_flow", () => {
 		["unresolved", { fe_rate_flow: true }, false],
 	])(
 		"renders nothing and requests nothing when the flag is %s",
-		(_name, flags, ready) => {
+		async (_name, flags, ready) => {
 			renderPrompt(flags, ready);
 
+			await waitFor(() => expect(requestsTo(SUGGESTIONS_URL)).toHaveLength(0));
 			expect(
 				screen.queryByRole("region", { name: "Що оцінити далі" }),
 			).toBeNull();
-			const calls = vi.mocked(useStudentsMeRatingSuggestionsList).mock.calls;
-			expect(calls.length).toBeGreaterThan(0);
-			for (const [, options] of calls) {
-				expect(options?.query?.enabled).toBe(false);
-			}
 		},
 	);
 });
 
 describe("RatingSuggestionPrompt events", () => {
 	it("reports the form opened for the suggested course", async () => {
-		// Arrange
-		vi.mocked(sendProductEvent).mockClear();
 		renderPrompt({ fe_rate_flow: true });
 
-		// Act
 		await userEvent.click(
-			screen.getByRole("button", { name: "Оцінити «Бази даних»" }),
+			await screen.findByRole("button", { name: "Оцінити «Бази даних»" }),
 		);
 
-		// Assert
-		expect(sendProductEvent).toHaveBeenCalledOnce();
-		expect(sendProductEvent).toHaveBeenCalledWith({
-			name: "rating_form_opened",
-			page: "/courses/$courseId",
-			course: "c-db",
-			source: "rate_next",
-		});
+		await waitFor(() =>
+			expect(requestsTo("/api/v1/events/")).toEqual([
+				[
+					expect.objectContaining({
+						method: "POST",
+						data: {
+							name: "rating_form_opened",
+							page: "/courses/$courseId",
+							course: "c-db",
+							source: "rate_next",
+						},
+					}),
+				],
+			]),
+		);
 	});
 });

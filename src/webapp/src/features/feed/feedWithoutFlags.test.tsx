@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FeedStrip } from "@/features/feed/components/FeedStrip";
@@ -15,14 +13,16 @@ vi.mock("@/lib/api/apiClient", async () => ({
 	authorizedFetcher: fetcherMock,
 }));
 
-vi.mock("@/components/Layout", () => ({
-	default: ({ children }: { children: ReactNode }) => <>{children}</>,
-}));
-
 vi.mock("@tanstack/react-router", async () => ({
 	...(await vi.importActual("@tanstack/react-router")),
 	Link: (await import("@/test-utils/router")).MockLink,
 }));
+
+function feedRequests() {
+	return fetcherMock.mock.calls.filter(
+		([config]) => config.url === "/api/v1/feed/",
+	);
+}
 
 describe("feed requests before the feature flags load", () => {
 	beforeEach(() => {
@@ -33,12 +33,12 @@ describe("feed requests before the feature flags load", () => {
 	it("starts the strip's feed request while the flags are pending", async () => {
 		renderWithProviders(<FeedStrip />, { flagsReady: false });
 
-		await waitFor(() => expect(fetcherMock).toHaveBeenCalled());
+		await waitFor(() => expect(feedRequests()).toHaveLength(1));
 	});
 
 	it("starts the feed page's request while the flags are pending", async () => {
 		renderWithProviders(<FeedPage />, { flagsReady: false });
 
-		await waitFor(() => expect(fetcherMock).toHaveBeenCalled());
+		await waitFor(() => expect(feedRequests()).toHaveLength(1));
 	});
 });

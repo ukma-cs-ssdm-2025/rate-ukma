@@ -215,7 +215,7 @@ def test_new_department_finds_its_faculty_by_ukma_data_id(faculty_factory):
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_new_department_without_its_faculty_writes_nothing(department_factory):
-    with pytest.raises(LookupError):
+    with pytest.raises(LookupError, match="faculty_missing"):
         handler("new_department").apply(
             change(
                 "new_department",
