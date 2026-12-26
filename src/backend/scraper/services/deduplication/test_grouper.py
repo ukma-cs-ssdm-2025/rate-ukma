@@ -165,9 +165,7 @@ def test_course_grouper_handles_different_academic_years(course_grouper):
         pytest.param(None, None, True, id="unknown-credits-and-hours"),
     ],
 )
-def test_course_grouper_drops_a_course_only_when_credits_or_hours_are_not_positive(
-    course_grouper, credits, hours, kept
-):
+def test_course_grouper_drops_non_positive_credits_or_hours(course_grouper, credits, hours, kept):
     def course(title, credits, hours):
         return ParsedCourseDetails(
             **_course_kwargs(

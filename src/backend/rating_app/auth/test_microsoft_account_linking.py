@@ -50,7 +50,7 @@ def test_oauth_existing_user_reconnects_to_account(
     photo_download.assert_called_once()
     sociallogin.connect.assert_called_once_with(http_request, user)
     assert result == "ok"
-    mock_super.assert_called_once()
+    mock_super.assert_called_once_with(adapter, http_request, sociallogin)
 
 
 @pytest.mark.django_db
