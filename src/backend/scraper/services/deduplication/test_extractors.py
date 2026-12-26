@@ -139,10 +139,10 @@ def test_student_extractor_preserves_speciality_email_and_program_start_year():
         students=[
             {
                 "index": "1",
-                "name": "Валеня Андрій Іванович",
+                "name": "Приклад Олекса Тестович",
                 "course": "3",
                 "specialty": "Комп`ютерні науки",
-                "email": "a.valenia@ukma.edu.ua",
+                "email": "o.pryklad@example.com",
                 "status": "записано",
             }
         ],
@@ -153,7 +153,7 @@ def test_student_extractor_preserves_speciality_email_and_program_start_year():
     assert len(result) == 1
     student = result[0].student
     assert student.speciality == "Комп`ютерні науки"
-    assert student.email == "a.valenia@ukma.edu.ua"
+    assert student.email == "o.pryklad@example.com"
     assert student.education_level == EducationLevel.BACHELOR
     assert student.program_start_academic_year_start == 2025
 
