@@ -1,7 +1,5 @@
 from django.contrib.contenttypes.models import ContentType
 
-import structlog
-
 from rating_app.application_schemas.notification import (
     NotificationCreateData,
     NotificationGroup,
@@ -10,8 +8,6 @@ from rating_app.repositories.notification_repository import (
     NotificationCursorRepository,
     NotificationRepository,
 )
-
-logger = structlog.get_logger(__name__)
 
 DEFAULT_NOTIFICATION_PAGE_SIZE = 20
 

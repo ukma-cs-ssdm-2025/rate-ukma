@@ -51,7 +51,3 @@ class CourseOfferingTerm(models.Model):
 
     def __str__(self) -> str:
         return f"{self.offering.course.title} @ {self.semester}"
-
-    @property
-    def total_hours(self) -> int:
-        return int(self.credits * 30)

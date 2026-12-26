@@ -16,11 +16,11 @@ from rating_app.models.sync import (
 from rating_app.sync.kinds import KINDS, NEVER_AUTO_KINDS
 
 ENDPOINTS = [
-    ("get", "ukma-data-sync-runs", {}),
-    ("get", "ukma-data-sync-run-changes", {"run_id": 1}),
-    ("get", "ukma-data-sync-pending", {}),
-    ("get", "ukma-data-sync-policies", {}),
-    ("get", "ukma-data-sync-policy-changes", {}),
+    ("ukma-data-sync-runs", {}),
+    ("ukma-data-sync-run-changes", {"run_id": 1}),
+    ("ukma-data-sync-pending", {}),
+    ("ukma-data-sync-policies", {}),
+    ("ukma-data-sync-policy-changes", {}),
 ]
 
 
@@ -49,20 +49,16 @@ def _run_changes_url(run):
 
 @pytest.mark.django_db
 @pytest.mark.integration
-@pytest.mark.parametrize(("method", "route", "kwargs"), ENDPOINTS)
-def test_sync_endpoints_return_403_when_not_superuser(token_client, method, route, kwargs):
-    response = getattr(token_client, method)(
-        reverse(route, kwargs=kwargs), {"mode": "auto"}, format="json"
-    )
+@pytest.mark.parametrize(("route", "kwargs"), ENDPOINTS)
+def test_sync_endpoints_return_403_when_not_superuser(token_client, route, kwargs):
+    response = token_client.get(reverse(route, kwargs=kwargs))
 
     assert response.status_code == 403
 
 
-@pytest.mark.parametrize(("method", "route", "kwargs"), ENDPOINTS)
-def test_sync_endpoints_return_403_when_anonymous(api_client, method, route, kwargs):
-    response = getattr(api_client, method)(
-        reverse(route, kwargs=kwargs), {"mode": "auto"}, format="json"
-    )
+@pytest.mark.parametrize(("route", "kwargs"), ENDPOINTS)
+def test_sync_endpoints_return_403_when_anonymous(api_client, route, kwargs):
+    response = api_client.get(reverse(route, kwargs=kwargs))
 
     assert response.status_code == 403
 

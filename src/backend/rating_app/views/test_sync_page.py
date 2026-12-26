@@ -62,21 +62,15 @@ def _term(practice_type, *, credits="3.0", year=2025, term="FALL"):
 @pytest.fixture
 def offering_change(make_change, course_offering_factory):
     def build(key, old, new, *, credits="3.0"):
-        return _offering_change(
-            make_change, key, old, new, str(course_offering_factory().pk), credits=credits
+        return make_change(
+            "change_offering",
+            key,
+            target_id=str(course_offering_factory().pk),
+            after={"terms": [_term(new, credits=credits)]},
+            before={"terms": [_term(old)]},
         )
 
     return build
-
-
-def _offering_change(make_change, key, old, new, target_id, *, credits="3.0"):
-    return make_change(
-        "change_offering",
-        key,
-        target_id=target_id,
-        after={"terms": [_term(new, credits=credits)]},
-        before={"terms": [_term(old)]},
-    )
 
 
 def _new_offering(make_change, key, year, term):
