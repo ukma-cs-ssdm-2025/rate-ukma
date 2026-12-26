@@ -7,6 +7,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 import pytest
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from rateukma.caching.cache_manager import ICacheManager, InMemoryCacheManager, RedisCacheManager
 from rateukma.caching.decorators import (
@@ -199,6 +200,51 @@ class TestRCachedComponents:
     def test_bump_version_sets_ttl(self, cache_manager, mock_redis_client):
         cache_manager.bump_version("courses:list")
         mock_redis_client.expire.assert_called_with("test:version:courses:list", 60 * 60 * 24 * 30)
+
+
+@pytest.mark.integration
+class TestRCachedOverRedis:
+    @dataclass(frozen=True)
+    class _Course:
+        title: str
+        credits: int
+
+    @pytest.fixture
+    def get_course(self, cache_manager, monkeypatch):
+        monkeypatch.setattr(
+            "rateukma.caching.decorators.redis_cache_manager", lambda: cache_manager
+        )
+
+        @rcached(ttl=60, versioned_by="courses:list")
+        def get_course(course_id: str) -> TestRCachedOverRedis._Course:
+            return self._Course(title="computed", credits=4)
+
+        return get_course
+
+    @pytest.fixture
+    def stored_key(self, get_course) -> str:
+        name = f"{get_course.__module__}.{get_course.__qualname__}"
+        return f"""test:{name}:{{"arg_0": "'c1'"}}:v:courses:list=3"""
+
+    def test_reads_an_already_stored_entry(self, get_course, stored_key, mock_redis_client):
+        entry = b'{"title": "stored", "credits": 4}'
+        stored = {"test:version:courses:list": b"3", stored_key: entry}
+        mock_redis_client.get.side_effect = stored.get
+
+        assert get_course("c1") == self._Course(title="stored", credits=4)
+
+    def test_stores_a_miss_in_the_same_format(self, get_course, stored_key, mock_redis_client):
+        mock_redis_client.get.side_effect = {"test:version:courses:list": b"3"}.get
+
+        assert get_course("c1") == self._Course(title="computed", credits=4)
+        entry = b'{"title": "computed", "credits": 4}'
+        mock_redis_client.setex.assert_called_once_with(stored_key, 60, entry)
+
+    def test_computes_the_value_when_redis_is_down(self, get_course, mock_redis_client):
+        mock_redis_client.get.side_effect = RedisConnectionError("down")
+        mock_redis_client.setex.side_effect = RedisConnectionError("down")
+
+        assert get_course("c1") == self._Course(title="computed", credits=4)
 
 
 @pytest.mark.integration
