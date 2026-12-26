@@ -4,7 +4,7 @@ Hetzner Cloud's server backups cover the live server, with its Postgres. Per [He
 
 The backups belong to the server: [deleting the server deletes them](https://docs.hetzner.com/general/security-and-identify/technical-and-organizational-measures/). To keep one longer, convert it to a snapshot.
 
-Delete protection is on for the live server, because deleting it deletes the backups. Turn it off only for a rebuild or a planned removal.
+Delete protection is on for the live server, because deleting it deletes the backups. Turn it off only for a rebuild or a planned removal, and turn it on again right after a rebuild.
 
 To restore ([Hetzner's FAQ](https://docs.hetzner.com/cloud/servers/backups-snapshots/faq/)), use a new server first:
 
