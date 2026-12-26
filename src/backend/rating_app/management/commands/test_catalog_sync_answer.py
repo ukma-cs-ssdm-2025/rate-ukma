@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from django.core.management.base import CommandError
 
 import pytest
@@ -61,7 +63,7 @@ def test_answer_yes_requires_by(run_catalog_sync, merge_question):
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_answer_names_the_choices_a_question_takes(run_catalog_sync, admin, merge_question):
-    with pytest.raises(CommandError, match="відповіді: keep_apart | merge"):
+    with pytest.raises(CommandError, match=re.escape("відповіді: keep_apart | merge.")):
         run_catalog_sync("answer", str(merge_question.pk), "move", "--by", admin.username)
 
 

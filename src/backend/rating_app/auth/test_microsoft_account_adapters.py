@@ -1,7 +1,9 @@
+from http import HTTPStatus
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 from allauth.core.exceptions import ImmediateHttpResponse
 from faker import Faker
 
@@ -91,8 +93,11 @@ def test_pre_social_login_connects_existing_user(
     social_login.connect = MagicMock()
     settings.LOGIN_ERROR_URL = "/login-error"
     email = faker.email(domain="ukma.edu.ua")
+    no_photo = requests.Response()
+    no_photo.status_code = HTTPStatus.NOT_FOUND
 
     with (
+        patch("requests.Session.request", return_value=no_photo),
         patch("rating_app.auth.microsoft_account_adapters.user_email", return_value=email),
         patch("rating_app.auth.microsoft_account_adapters._find_user_by_email") as mock_find_user,
         patch(
