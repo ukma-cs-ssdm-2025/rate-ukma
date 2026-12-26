@@ -188,9 +188,7 @@ class RedisCacheManager(ICacheManager):
     def _serialize(self, value: Any) -> bytes:
         return json.dumps(value, cls=CacheJsonDataEncoder).encode("utf-8")
 
-    def _deserialize(self, value: bytes | str | None) -> Any | None:
-        if value is None:
-            return None
+    def _deserialize(self, value: bytes | str) -> Any:
         if isinstance(value, bytes):
             return json.loads(value.decode("utf-8"))
         return json.loads(value)

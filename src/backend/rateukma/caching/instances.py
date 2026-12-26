@@ -1,7 +1,6 @@
 from typing import cast
 
 from django.conf import settings
-from rest_framework.response import Response
 
 from redis import Redis
 
@@ -15,7 +14,6 @@ from ..ioc.decorators import once
 from .types_extensions import (
     CacheKeyContextProvider,
     CacheTypeExtensionRegistry,
-    DRFResponseCacheTypeExtension,
     TypeAdapterCacheExtension,
 )
 
@@ -51,9 +49,7 @@ def cache_key_context_provider() -> CacheKeyContextProvider:
 @once
 def cache_type_extension_registry() -> CacheTypeExtensionRegistry:
     registry = CacheTypeExtensionRegistry(
-        custom_extensions={
-            Response: DRFResponseCacheTypeExtension(cache_key_context_provider()),
-        },
+        custom_extensions={},
         generic_extension=TypeAdapterCacheExtension(cache_key_context_provider()),
     )
 
