@@ -15,9 +15,10 @@ from rating_app.repositories import (
     RatingVoteRepository,
 )
 from rating_app.services import CourseOfferingService, RatingService, SemesterService
+from rating_app.services.vote_events import VoteAction, VoteEvent
 
 
-class RatingFeedbackService(IObservable[RatingVoteDTO]):
+class RatingFeedbackService(IObservable[VoteEvent]):
     def __init__(
         self,
         vote_repository: RatingVoteRepository,
@@ -35,15 +36,15 @@ class RatingFeedbackService(IObservable[RatingVoteDTO]):
         self.course_offering_service = course_offering_service
         self.semester_service = semester_service
         self.vote_mapper = vote_mapper
-        self._listeners: list[IEventListener[RatingVoteDTO]] = []
+        self._listeners: list[IEventListener[VoteEvent]] = []
 
     @implements
-    def notify(self, event: RatingVoteDTO, *args, **kwargs) -> None:
+    def notify(self, event: VoteEvent, *args, **kwargs) -> None:
         for listener in self._listeners:
             listener.on_event(event, *args, **kwargs)
 
     @implements
-    def add_observer(self, observer: IEventListener[RatingVoteDTO]) -> None:
+    def add_observer(self, observer: IEventListener[VoteEvent]) -> None:
         self._listeners.append(observer)
 
     def upsert(self, params: RatingVoteCreateSchema) -> tuple[RatingVoteDTO, bool]:
@@ -64,7 +65,8 @@ class RatingFeedbackService(IObservable[RatingVoteDTO]):
             else self.vote_repository.create_vote(params)
         )
 
-        self.notify(vote)
+        action = VoteAction.UPDATED if existing else VoteAction.CREATED
+        self.notify(VoteEvent(vote=vote, action=action))
         return vote, not existing
 
     def delete_vote_by_student(self, student_id: str, rating_id: str) -> None:
@@ -73,7 +75,7 @@ class RatingFeedbackService(IObservable[RatingVoteDTO]):
         )
         if vote:
             self.vote_repository.delete(str(vote.id))
-            self.notify(vote)
+            self.notify(VoteEvent(vote=vote, action=VoteAction.DELETED))
 
     def get_votes_by_rating_id(self, rating_id: str) -> list[RatingVoteDTO]:
         return self.vote_repository.get_by_rating_id(rating_id)
