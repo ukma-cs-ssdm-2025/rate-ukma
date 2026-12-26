@@ -7301,11 +7301,15 @@ components:
       - page_view
       - rating_form_opened
       - rating_edit_opened
+      - product_menu_opened
+      - schedule_opened
       type: string
       description: |-
         * `page_view` - Page View
         * `rating_form_opened` - Rating Form Opened
         * `rating_edit_opened` - Rating Edit Opened
+        * `product_menu_opened` - Product Menu Opened
+        * `schedule_opened` - Schedule Opened
     PromoBanner:
       type: object
       properties:

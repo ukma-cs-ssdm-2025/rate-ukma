@@ -701,3 +701,28 @@ def test_uncovered_demand_ranks_courses_without_a_review_by_viewers(
         {"course_id": popular.id, "title": "Popular", "viewers": 2},
         {"course_id": reviewed_by_excluded.id, "title": "Reviewed by excluded", "viewers": 1},
     ]
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.postgres
+def test_product_menu_use_counts_people_and_clicks_per_action(
+    user_factory, excluded_account_factory, product_event_factory
+):
+    reader, visitor = user_factory(), user_factory()
+    excluded = excluded_account_factory().user
+    opened, went = ProductEventName.PRODUCT_MENU_OPENED, ProductEventName.SCHEDULE_OPENED
+    for user, name in [
+        (reader, opened),
+        (reader, opened),
+        (visitor, opened),
+        (visitor, went),
+        (visitor, ProductEventName.PAGE_VIEW),
+        (excluded, went),
+    ]:
+        product_event_factory(user=user, name=name)
+
+    assert _rows("product_menu_use") == [
+        {"action": "product_menu_opened", "users": 2, "clicks": 3},
+        {"action": "schedule_opened", "users": 1, "clicks": 1},
+    ]
