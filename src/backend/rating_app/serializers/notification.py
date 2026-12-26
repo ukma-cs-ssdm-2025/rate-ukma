@@ -1,12 +1,9 @@
 from rest_framework import serializers
 
-import structlog
 from drf_spectacular.utils import extend_schema_field
 
 from rating_app.models import Rating
 from rating_app.models.choices import NotificationEventType
-
-logger = structlog.get_logger(__name__)
 
 NOTIFICATION_MESSAGE_TEMPLATES = {
     NotificationEventType.RATING_UPVOTED: {

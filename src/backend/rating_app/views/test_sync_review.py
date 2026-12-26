@@ -19,10 +19,10 @@ from rating_app.sync import decisions
 from rating_app.sync.kinds import KIND_BY_NAME
 
 ENDPOINTS = [
-    ("get", "ukma-data-sync-summary", {}),
-    ("get", "ukma-data-sync-questions", {}),
-    ("get", "ukma-data-sync-run-approvals", {"run_id": 1}),
-    ("get", "ukma-data-sync-run-export", {"run_id": 1}),
+    ("ukma-data-sync-summary", {}),
+    ("ukma-data-sync-questions", {}),
+    ("ukma-data-sync-run-approvals", {"run_id": 1}),
+    ("ukma-data-sync-run-export", {"run_id": 1}),
 ]
 
 
@@ -79,8 +79,7 @@ def _change(
         kind=kind,
         key=key,
         target_id=target_id,
-        ukma_data_id=ukma_data_id
-        or ((after or {}).get("ukma_data_id") if isinstance(after, dict) else None),
+        ukma_data_id=ukma_data_id or (after or {}).get("ukma_data_id"),
         after=after or {},
         before=before or {},
         ratings=ratings,
@@ -150,7 +149,7 @@ def review_fixture(
     rating_factory(course_offering=exact_offering)
     rating_factory(course_offering=other_offering)
 
-    exact_link = _change(
+    _change(
         sync_change_factory,
         catalog_run,
         kind="link_faculty",
@@ -208,7 +207,7 @@ def review_fixture(
         [(rated, 3), (other, 0)],
         ratings=3,
     )
-    place = _change(
+    _change(
         sync_change_factory,
         catalog_run,
         kind="place_offering",
@@ -236,7 +235,7 @@ def review_fixture(
             "display": {"course": _card("Основи програмування")},
         },
     )
-    new_offering = _change(
+    _change(
         sync_change_factory,
         catalog_run,
         kind="new_offering",
@@ -253,7 +252,7 @@ def review_fixture(
         after={"max_students": 45, "display": {}},
         before={"max_students": 60},
     )
-    terms_change = _change(
+    _change(
         sync_change_factory,
         catalog_run,
         kind="change_offering",
@@ -262,7 +261,7 @@ def review_fixture(
         after={"terms": [{"year": 2025}], "display": {}},
         before={"terms": []},
     )
-    removed_change = _change(
+    _change(
         sync_change_factory,
         catalog_run,
         kind="removed_course",
@@ -275,41 +274,28 @@ def review_fixture(
     catalog_run.save(update_fields=["counts", "skipped_rated"])
     return {
         "run": catalog_run,
-        "faculty": faculty,
-        "department": department,
-        "exact": exact,
-        "review": review,
         "rated": rated,
-        "other": other,
-        "place_course": place_course,
-        "exact_offering": exact_offering,
-        "other_offering": other_offering,
-        "exact_link": exact_link,
         "link_offering": link_offering,
         "exact_course_link": exact_course_link,
         "review_course_link": review_course_link,
         "merge": merge,
-        "place": place,
         "new_similar": new_similar,
-        "new_offering": new_offering,
         "field_change": field_change,
-        "terms_change": terms_change,
-        "removed_change": removed_change,
     }
 
 
 @pytest.mark.django_db
 @pytest.mark.integration
-@pytest.mark.parametrize(("method", "route", "kwargs"), ENDPOINTS)
-def test_review_endpoints_return_403_when_not_superuser(token_client, method, route, kwargs):
-    response = getattr(token_client, method)(reverse(route, kwargs=kwargs), {}, format="json")
+@pytest.mark.parametrize(("route", "kwargs"), ENDPOINTS)
+def test_review_endpoints_return_403_when_not_superuser(token_client, route, kwargs):
+    response = token_client.get(reverse(route, kwargs=kwargs))
 
     assert response.status_code == 403
 
 
-@pytest.mark.parametrize(("method", "route", "kwargs"), ENDPOINTS)
-def test_review_endpoints_return_403_when_anonymous(api_client, method, route, kwargs):
-    response = getattr(api_client, method)(reverse(route, kwargs=kwargs), {}, format="json")
+@pytest.mark.parametrize(("route", "kwargs"), ENDPOINTS)
+def test_review_endpoints_return_403_when_anonymous(api_client, route, kwargs):
+    response = api_client.get(reverse(route, kwargs=kwargs))
 
     assert response.status_code == 403
 

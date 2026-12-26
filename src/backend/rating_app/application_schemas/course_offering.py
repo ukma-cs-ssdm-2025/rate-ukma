@@ -52,18 +52,6 @@ class CourseOfferingInput:
 
 
 @dataclass(frozen=True)
-class CourseOfferingTermInput:
-    offering_id: uuid.UUID
-    semester_id: uuid.UUID
-    credits: Decimal
-    weekly_hours: int
-    exam_type: ExamType
-    lecture_count: int | None = None
-    practice_count: int | None = None
-    practice_type: PracticeType | None = None
-
-
-@dataclass(frozen=True)
 class CourseOfferingTerm:
     id: uuid.UUID
     offering_id: uuid.UUID

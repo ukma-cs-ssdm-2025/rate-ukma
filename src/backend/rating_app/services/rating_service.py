@@ -4,8 +4,6 @@ from typing import Any
 
 from django.db import transaction
 
-import structlog
-
 from rateukma.caching.decorators import rcached
 from rateukma.caching.patterns import course_ratings_namespace
 from rateukma.protocols import implements
@@ -45,8 +43,6 @@ from rating_app.services.comment_normalizer import CommentNormalizer
 from rating_app.services.course_offering_service import CourseOfferingService
 from rating_app.services.rating_events import RatingAction, RatingEvent
 from rating_app.services.semester_service import SemesterService
-
-logger = structlog.get_logger(__name__)
 
 
 def _ratings_course_namespace(

@@ -3,7 +3,6 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-import structlog
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from pydantic import ValidationError as ModelValidationError
 
@@ -17,7 +16,6 @@ from rating_app.serializers.analytics import CourseAnalyticsSerializer
 from rating_app.services import CourseService
 from rating_app.views.responses import R_ANALYTICS
 
-logger = structlog.get_logger(__name__)
 to_openapi = pydantic_to_openapi_request_mapper().map
 
 

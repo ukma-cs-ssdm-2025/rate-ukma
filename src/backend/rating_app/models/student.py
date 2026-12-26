@@ -3,7 +3,6 @@ from __future__ import annotations
 import uuid
 from typing import TYPE_CHECKING
 
-from django.apps import apps
 from django.conf import settings
 from django.db import models
 from django.db.models.manager import Manager
@@ -72,27 +71,3 @@ class Student(Person):
             f"<Student id={self.id} name={self.first_name} "
             f"last_name={self.last_name} education_level={self.education_level}>"
         )
-
-    @property
-    def overall_rated_courses(self) -> int:
-        return self._rating_qs().values("course_offering__course").distinct().count()
-
-    @property
-    def rated_courses_this_sem(self) -> int:
-        latest_sem = self._latest_semester()
-        if not latest_sem:
-            return 0
-        return (
-            self._rating_qs()
-            .filter(course_offering__semester=latest_sem)
-            .values("course_offering__course")
-            .distinct()
-            .count()
-        )
-
-    def _rating_qs(self):
-        return self.ratings.all()
-
-    def _latest_semester(self):
-        Semester = apps.get_model("rating_app", "Semester")
-        return Semester.objects.order_by("-year", "-term").first()

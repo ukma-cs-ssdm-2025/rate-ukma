@@ -24,7 +24,6 @@ from .pagination import PaginationMetadata
 RatingValue = Annotated[int, Field(ge=MIN_RATING_VALUE, le=MAX_RATING_VALUE)]
 
 OrderOption = Literal["asc", "desc"]
-PopularityOrderOption = Literal["desc"]
 
 
 class RatingCourseFilterParams(BaseModel):
@@ -43,16 +42,6 @@ class RatingRetrieveParams(BaseModel):
     }
 
     rating_id: uuid.UUID = Field(description="Unique identifier of rating")
-
-
-class StudentCourseRatingsParams(BaseModel):
-    model_config = {
-        "alias_generator": to_snake,
-        "populate_by_name": True,
-    }
-
-    student_id: uuid.UUID = Field(description="Unique identifier of the student")
-    course_id: uuid.UUID = Field(description="Unique identifier of a course")
 
 
 class RatingListQueryParams(BaseModel):
