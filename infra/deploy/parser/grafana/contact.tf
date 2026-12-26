@@ -1,16 +1,44 @@
+# One message holds every alert of one rule, so its texts and links are written once, from the first alert.
+# An alert without an item annotation (a test message, a rule from outside this folder) shows its name and summary.
+# Telegram takes 4096 characters and Grafana cuts the end off a longer message, so the list has at most 15 lines of 100.
 resource "grafana_message_template" "telegram" {
   name     = "ukma-data-telegram"
   template = <<-EOT
+    {{ define "ukma_data.title" -}}
+    {{ if .Annotations.item }}{{ .Annotations.summary }}{{ else }}{{ .Labels.alertname }}{{ end }}
+    {{- end }}
+
+    {{ define "ukma_data.items" -}}
+    {{ range $i, $alert := . }}{{ if lt $i 15 }}
+    • {{ or .Annotations.item .Annotations.summary .Labels.alertname | reReplaceAll "(?s)^(.{99}).{2,}$" "$1…" }}
+    {{- end }}{{ end }}
+    {{- if gt (len .) 15 }}
+    • … {{ len . }} in total
+    {{- end }}
+    {{- end }}
+
     {{ define "ukma_data.telegram" -}}
-    {{ range .Alerts.Firing }}FIRING [{{ .Labels.severity }}] {{ .Labels.alertname }}
-    {{ .Annotations.summary }}
-    {{ .Annotations.runbook_url }}
+    {{ with .Alerts.Firing -}}
+    {{ $first := index . 0 -}}
+    {{ if eq $first.Labels.severity "critical" }}🔴{{ else }}⚠️{{ end }} {{ template "ukma_data.title" $first }}
+    {{- template "ukma_data.items" . }}
+    {{ with $first.Annotations.action }}
+    What to do: {{ . }}
+    {{- end }}
+    {{- with $first.Annotations.runbook_url }}
+    Runbook: {{ . }}
+    {{- end }}
+    {{- with $first.GeneratorURL }}
+    Grafana: {{ . }}
+    {{- end }}
+    {{- end }}
+    {{- with .Alerts.Resolved }}
+    {{- if $.Alerts.Firing }}
 
     {{ end -}}
-    {{ range .Alerts.Resolved }}RESOLVED {{ .Labels.alertname }}
-    {{ .Annotations.summary }}
-
-    {{ end -}}
+    🟢 Resolved: {{ template "ukma_data.title" (index . 0) }}
+    {{- template "ukma_data.items" . }}
+    {{- end }}
     {{- end }}
   EOT
 }

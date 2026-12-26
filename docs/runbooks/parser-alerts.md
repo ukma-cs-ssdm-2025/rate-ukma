@@ -5,6 +5,13 @@ The numbers here are the defaults in [`variables.tf`](../../infra/deploy/parser/
 The rules are in [`infra/deploy/parser/grafana/rules.tf`](../../infra/deploy/parser/grafana/rules.tf), decided in [ADR-0024](../architecture/decisions/0024-parser-alerting.md).
 Setup and changes are in the [infrastructure README](../../infra/deploy/parser/README.md#alerts-grafana).
 
+## The Telegram message
+
+🔴 is critical, ⚠️ is a warning, 🟢 is resolved.
+One message covers one alert: what broke, for which sources or pods, the first step, and links to the entry below and to the alert's rule in Grafana.
+The rule's page shows the graph of its query and every instance.
+Editing a "check" step here? Change the alert's `action` in `rules.tf` too.
+
 ## Where to look
 
 - **Dashboard:** "UKMA Data" in Grafana.
@@ -99,13 +106,14 @@ No worker container has reported for 15 minutes.
 
 A container was killed for using more memory than its limit.
 The counter can miss a kill whose container disappears before the next scrape, so restarts without this alert can still be memory.
+Check memory per pod on the dashboard.
 
 ## Node
 
 ### Disk space low
 
 Less than 20% of the node's disk is free.
-The database volume, container images and unarchived WAL are the usual growth.
+The database volume, container images and unarchived WAL are the usual growth, so check which of them grew.
 `local-path` doesn't enforce volume sizes.
 
 ### Disk almost full
@@ -142,15 +150,18 @@ Check the pod and its logs.
 
 Fewer than 2 `parser-db` instances have answered for 10 minutes.
 A failover or restart explains a short gap, not this long one.
+Check the cluster and its pods.
 
 ### Replica not streaming
 
 The primary has no streaming standby, so a failover has nowhere to go.
+Check the cluster and its pods.
 
 ### Replication lag
 
 The standby is more than 5 minutes behind.
 A failover now would lose those writes.
+Check the cluster and its pods.
 
 ### WAL archiving failing
 
@@ -161,12 +172,13 @@ Unarchived WAL grows until the disk is full: follow "If the bucket is unreachabl
 
 No WAL was archived for 26 hours.
 An idle database is normal for hours, but the daily base backup should have produced WAL.
+Check archiving and the base backup as in [Backups](../../infra/deploy/parser/README.md#backups).
 
 ### WAL never archived
 
 Postgres has recorded no archived WAL at all for 26 hours.
 A new primary or a statistics reset starts this way, but the daily base backup should have produced WAL since.
-Check archiving as in [Backups](../../infra/deploy/parser/README.md#backups).
+Check archiving and the base backup as in [Backups](../../infra/deploy/parser/README.md#backups).
 
 ### Base backup old
 

@@ -1,7 +1,15 @@
 # Every alert, keyed by its anchor in docs/runbooks/parser-alerts.md.
+# title is the rule's name, which notifications group by. The message shows the other texts:
+#   summary: what broke, the same for every source or pod, so it holds no labels
+#   item:    what it broke for, one line per firing alert. It also stands in the resolved message, so it must stay true there
+#   action:  what to do, from the alert's runbook entry
 # Notifications carry names, ids and counts only: log queries count lines and never quote them.
 # cluster="parser-live" is the label Alloy adds (k8s/platform/monitoring/config.alloy).
 locals {
+  # saz-courses:2026-27 becomes САЗ 2026-27, smart-ukma becomes smart.ukma, and smart-ukma:2026-09-01 (one run) becomes smart.ukma 2026-09-01.
+  # Any other source keeps its raw name.
+  source_name = "{{ $labels.source_part | reReplaceAll `^saz-courses:` `САЗ ` | reReplaceAll `^smart-ukma:` `smart.ukma ` | reReplaceAll `^smart-ukma$` `smart.ukma` }}"
+
   alert_specs = {
     # Crawls
 
@@ -14,7 +22,9 @@ locals {
       EOT
       operator  = "lt"
       threshold = var.thresholds.failed_run_hours * 3600
-      summary   = "A run of {{ $labels.source_part }} failed in the last ${var.thresholds.failed_run_hours}h."
+      summary   = "A crawl run failed in the last ${var.thresholds.failed_run_hours} h"
+      item      = local.source_name
+      action    = "read the run's report and the worker's \"Page failed\" log lines. The next crawl tries again by itself."
     }
 
     daily-source-stale = {
@@ -27,7 +37,9 @@ locals {
       operator  = "gt"
       threshold = var.thresholds.daily_stale_hours * 3600
       no_data   = "KeepLast"
-      summary   = "{{ $labels.source_part }} has had no successful run for over ${var.thresholds.daily_stale_hours}h."
+      summary   = "Data has not updated for over ${var.thresholds.daily_stale_hours} h"
+      item      = local.source_name
+      action    = "check that the worker runs, that it could sign in, and whether its runs fail."
     }
 
     older-year-stale = {
@@ -40,7 +52,9 @@ locals {
       operator  = "gt"
       threshold = var.thresholds.rotation_stale_days * 86400
       no_data   = "KeepLast"
-      summary   = "{{ $labels.source_part }} has had no successful run for over ${var.thresholds.rotation_stale_days} days."
+      summary   = "An older academic year has not updated for over ${var.thresholds.rotation_stale_days} days"
+      item      = local.source_name
+      action    = "check that year's latest run."
     }
 
     crawl-stalled = {
@@ -52,7 +66,9 @@ locals {
       EOT
       operator  = "gt"
       threshold = var.thresholds.stalled_crawl_minutes * 60
-      summary   = "A run is open and no page has finished for over ${var.thresholds.stalled_crawl_minutes} minutes."
+      summary   = "A crawl is stuck: no page finished for over ${var.thresholds.stalled_crawl_minutes} min"
+      item      = "Running crawl"
+      action    = "check the worker's logs and the database."
     }
 
     # Logs
@@ -69,7 +85,9 @@ locals {
       EOT
       operator   = "gt"
       threshold  = 0
-      summary    = "The {{ $labels.source }} sign-in failed. Its crawls stay stopped until the worker restarts, even after this alert resolves."
+      summary    = "The parser could not sign in"
+      item       = "{{ $labels.source }}: crawls stay stopped until the worker restarts"
+      action     = "check the account first, because each try sends the password. Then restart the worker."
     }
 
     error-logged = {
@@ -84,7 +102,9 @@ locals {
       EOT
       operator   = "gt"
       threshold  = 0
-      summary    = "The parser {{ $labels.component }} logged an error in the last 15 minutes."
+      summary    = "The parser logged an error in the last 15 min"
+      item       = "parser-{{ $labels.component }}"
+      action     = "read the lines around it in Loki."
     }
 
     saz-rate-limit = {
@@ -98,7 +118,9 @@ locals {
       EOT
       operator   = "gt"
       threshold  = var.thresholds.saz_rate_limited_pages
-      summary    = "More than ${var.thresholds.saz_rate_limited_pages} pages failed with HTTP 429 in the last hour."
+      summary    = "САЗ asks us to slow down: over ${var.thresholds.saz_rate_limited_pages} pages got HTTP 429 in an hour"
+      item       = "САЗ"
+      action     = "check that only one crawl runs against the account, and consider a longer request gap."
     }
 
     saz-server-errors = {
@@ -112,7 +134,9 @@ locals {
       EOT
       operator   = "gt"
       threshold  = var.thresholds.saz_server_error_pages
-      summary    = "More than ${var.thresholds.saz_server_error_pages} pages failed with HTTP 5xx in the last hour."
+      summary    = "САЗ is unwell: over ${var.thresholds.saz_server_error_pages} pages got HTTP 5xx in an hour"
+      item       = "САЗ"
+      action     = "check САЗ in a browser and let the next crawl retry."
     }
 
     # Service
@@ -128,7 +152,9 @@ locals {
       threshold = 1
       pending   = "5m"
       no_data   = "Alerting"
-      summary   = "data.rateukma.com/health fails from every probe, or the check reports nothing."
+      summary   = "The API is down, or its outside check reports nothing"
+      item      = "data.rateukma.com/health"
+      action    = "check the node, the parser-api pods, Traefik, DNS and the certificate."
     }
 
     worker-missing = {
@@ -141,7 +167,9 @@ locals {
       operator  = "gt"
       threshold = 0
       pending   = "15m"
-      summary   = "No worker container has reported for 15 minutes."
+      summary   = "The worker has not been running for 15 min"
+      item      = "parser-worker"
+      action    = "list the pods in the parser namespace, then describe the worker pod."
     }
 
     oom-kill = {
@@ -153,7 +181,9 @@ locals {
       EOT
       operator  = "gt"
       threshold = 0
-      summary   = "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) was OOM killed."
+      summary   = "A container ran out of memory and was killed"
+      item      = "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }})"
+      action    = "check memory per pod on the UKMA Data dashboard."
     }
 
     # Node
@@ -168,7 +198,9 @@ locals {
       operator  = "lt"
       threshold = var.thresholds.disk_free_warning_percent
       pending   = "15m"
-      summary   = "The node has less than ${var.thresholds.disk_free_warning_percent}% disk space free."
+      summary   = "Less than ${var.thresholds.disk_free_warning_percent}% of the disk is free"
+      item      = "Parser node"
+      action    = "check what grew: the database volume, container images or unarchived WAL."
     }
 
     disk-almost-full = {
@@ -181,7 +213,9 @@ locals {
       operator  = "lt"
       threshold = var.thresholds.disk_free_critical_percent
       pending   = "5m"
-      summary   = "The node has less than ${var.thresholds.disk_free_critical_percent}% disk space free."
+      summary   = "The disk is almost full: less than ${var.thresholds.disk_free_critical_percent}% is free"
+      item      = "Parser node"
+      action    = "check WAL archiving first, because Postgres stops when the disk has no room."
     }
 
     memory-low = {
@@ -194,7 +228,9 @@ locals {
       operator  = "lt"
       threshold = var.thresholds.memory_available_percent
       pending   = "15m"
-      summary   = "The node has had less than ${var.thresholds.memory_available_percent}% memory available for 15 minutes."
+      summary   = "Less than ${var.thresholds.memory_available_percent}% of memory has been available for 15 min"
+      item      = "Parser node"
+      action    = "check memory per pod on the UKMA Data dashboard."
     }
 
     certificate-expiring = {
@@ -207,7 +243,9 @@ locals {
       operator  = "lt"
       threshold = var.thresholds.certificate_days_left
       no_data   = "KeepLast"
-      summary   = "Certificate {{ $labels.name }} expires in under ${var.thresholds.certificate_days_left} days."
+      summary   = "A certificate expires in under ${var.thresholds.certificate_days_left} days and was not renewed"
+      item      = "{{ $labels.namespace }}/{{ $labels.name }}"
+      action    = "check the certificate, its request and its challenge. Renewal needs port 80 and the DNS record."
     }
 
     certificate-not-ready = {
@@ -221,7 +259,9 @@ locals {
       threshold = 0
       pending   = "1h"
       no_data   = "KeepLast"
-      summary   = "Certificate {{ $labels.name }} has not been ready for an hour."
+      summary   = "A certificate has not been ready for an hour"
+      item      = "{{ $labels.namespace }}/{{ $labels.name }}"
+      action    = "describe the certificate with kubectl."
     }
 
     # Database
@@ -238,7 +278,9 @@ locals {
       threshold = 1
       pending   = "5m"
       no_data   = "KeepLast"
-      summary   = "The exporter of {{ $labels.pod }} can't reach Postgres."
+      summary   = "Postgres does not answer its metrics exporter"
+      item      = "{{ $labels.pod }}"
+      action    = "check the pod and its logs."
     }
 
     postgres-instance-missing = {
@@ -251,7 +293,9 @@ locals {
       operator  = "lt"
       threshold = 2
       pending   = "10m"
-      summary   = "Fewer than 2 parser-db instances are up."
+      summary   = "Fewer than 2 Postgres instances are up"
+      item      = "parser-db"
+      action    = "check the parser-db cluster and its pods. A failover or restart does not take this long."
     }
 
     replica-not-streaming = {
@@ -265,7 +309,9 @@ locals {
       threshold = 1
       pending   = "15m"
       no_data   = "KeepLast"
-      summary   = "The parser-db primary has no streaming replica."
+      summary   = "Postgres has no standby to fail over to"
+      item      = "parser-db"
+      action    = "check the parser-db cluster and its pods."
     }
 
     replication-lag = {
@@ -279,7 +325,9 @@ locals {
       threshold = var.thresholds.replication_lag_seconds
       pending   = "10m"
       no_data   = "KeepLast"
-      summary   = "{{ $labels.pod }} is more than ${var.thresholds.replication_lag_seconds}s behind the primary."
+      summary   = "The Postgres standby is over ${var.thresholds.replication_lag_seconds} s behind"
+      item      = "{{ $labels.pod }}"
+      action    = "check the parser-db cluster and its pods. A failover now would lose the latest writes."
     }
 
     wal-archiving-failing = {
@@ -292,7 +340,9 @@ locals {
       operator  = "gt"
       threshold = 0
       no_data   = "KeepLast"
-      summary   = "parser-db failed to archive WAL in the last 30 minutes. WAL piles up on the node's disk."
+      summary   = "Postgres failed to archive WAL to the backups in the last 30 min"
+      item      = "parser-db"
+      action    = "check the backup bucket and its keys. Unarchived WAL grows until the disk is full."
     }
 
     wal-archive-stale = {
@@ -306,7 +356,9 @@ locals {
       operator  = "gt"
       threshold = var.thresholds.wal_archive_age_hours * 3600
       no_data   = "KeepLast"
-      summary   = "parser-db has archived no WAL for over ${var.thresholds.wal_archive_age_hours}h."
+      summary   = "Postgres has archived no WAL to the backups for over ${var.thresholds.wal_archive_age_hours} h"
+      item      = "parser-db"
+      action    = "check WAL archiving and the daily base backup."
     }
 
     wal-never-archived = {
@@ -322,7 +374,9 @@ locals {
       threshold = 0
       pending   = "${var.thresholds.wal_archive_age_hours}h"
       no_data   = "KeepLast"
-      summary   = "parser-db has recorded no archived WAL for over ${var.thresholds.wal_archive_age_hours}h."
+      summary   = "Postgres has no record of archiving WAL to the backups for over ${var.thresholds.wal_archive_age_hours} h"
+      item      = "parser-db"
+      action    = "check WAL archiving and the daily base backup."
     }
 
     base-backup-old = {
@@ -336,7 +390,9 @@ locals {
       threshold = var.thresholds.base_backup_age_hours * 3600
       pending   = "15m"
       no_data   = "Alerting"
-      summary   = "parser-db has had no successful base backup for over ${var.thresholds.base_backup_age_hours}h, or reports none."
+      summary   = "No database backup has succeeded for over ${var.thresholds.base_backup_age_hours} h, or none is reported"
+      item      = "parser-db"
+      action    = "check the scheduled backup and the plugin-barman-cloud container's logs."
     }
 
     # Telemetry: without these, a broken pipeline would look healthy.
@@ -353,7 +409,9 @@ locals {
       pending   = "5m"
       no_data   = "Alerting"
       on_error  = "Alerting"
-      summary   = "No node metrics for 10 minutes: the node or Alloy is down. Other alerts can't be trusted."
+      summary   = "No metrics for 10 min: the node or Alloy is down"
+      item      = "Parser node"
+      action    = "check https://data.rateukma.com/health, then the node. Do not trust the other alerts until this resolves."
     }
 
     scrape-down = {
@@ -366,7 +424,9 @@ locals {
       operator  = "lt"
       threshold = 1
       pending   = "15m"
-      summary   = "Alloy can't scrape {{ $labels.job }} at {{ $labels.instance }}."
+      summary   = "Alloy cannot read metrics from a target"
+      item      = "{{ $labels.job }} at {{ $labels.instance }}"
+      action    = "check that the target's pod runs and read Alloy's logs."
     }
 
     crawl-metrics-missing = {
@@ -379,7 +439,9 @@ locals {
       operator  = "gt"
       threshold = 0
       pending   = "30m"
-      summary   = "Postgres reports no crawl metrics, so the crawl alerts see nothing. Check the CNPG query errors."
+      summary   = "Crawl metrics are missing, so the crawl alerts see nothing"
+      item      = "parser-db"
+      action    = "read the CNPG instance logs, which name the failing query."
     }
 
     no-logs = {
@@ -395,7 +457,9 @@ locals {
       pending    = "15m"
       no_data    = "Alerting"
       on_error   = "Alerting"
-      summary    = "No logs for 2 hours, or Loki cannot be queried, so the log alerts see nothing."
+      summary    = "No logs for 2 h, or Loki cannot be queried, so the log alerts see nothing"
+      item       = "UKMA Data logs"
+      action     = "check Alloy's logs."
     }
   }
 }

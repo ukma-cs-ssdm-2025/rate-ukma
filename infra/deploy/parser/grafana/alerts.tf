@@ -57,6 +57,8 @@ resource "grafana_rule_group" "alerts" {
 
       annotations = {
         summary     = rule.value.summary
+        item        = rule.value.item
+        action      = rule.value.action
         runbook_url = "${local.runbook}#${rule.key}"
       }
 

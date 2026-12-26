@@ -363,6 +363,7 @@ What each alert means: [the runbook](../../../docs/runbooks/parser-alerts.md).
 [`.github/workflows/parser-alerts.yml`](../../../.github/workflows/parser-alerts.yml) runs it like the VM's Terraform: pull requests check format and validate, a push to `main` runs `plan` followed by a reviewed `apply`, and **Actions → Parser Alerts → Run workflow** runs `plan`, or `plan` followed by a reviewed `apply`, by hand.
 The rules are read-only in the Grafana UI.
 Change a rule in `rules.tf` or a threshold's default in `variables.tf`, through a PR.
+An alert's Telegram text is its `summary`, `item` and `action` in `rules.tf`; the message around them is the template in `contact.tf`.
 Terraform owns the stack's whole notification policy, so routes added in the UI are removed by the next apply.
 
 Apply **Parser Platform** before **Parser Alerts** when a change adds a metric and its alert, so the metric exists first.
