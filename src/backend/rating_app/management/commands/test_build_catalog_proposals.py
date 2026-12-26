@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.core.management import call_command
+from django.db import DatabaseError
 
 import pytest
 from structlog.testing import capture_logs
@@ -445,3 +446,28 @@ def test_a_failed_auto_apply_is_logged_and_recorded_by_type_and_the_run_still_su
         SyncApprovalOutcome.FAILED,
         "apply_failed:RuntimeError",
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_a_failed_auto_apply_that_cannot_be_recorded_is_logged_by_type_only():
+    secret = "teacher.person@example.test"
+
+    with (
+        patch(f"{COMMAND}.waffle.switch_is_active", return_value=True),
+        patch(f"{COMMAND}.advisory_lock", lock_free),
+        patch(f"{COMMAND}.UkmaDataService", return_value=FakeUkmaData(faculties=(_faculty(),))),
+        patch(f"{COMMAND}.apply_by_policy", side_effect=RuntimeError(secret)),
+        patch.object(SyncApproval.objects, "create", side_effect=DatabaseError(secret)),
+        capture_logs() as logs,
+    ):
+        call_command("build_catalog_proposals")
+
+    failures = [log for log in logs if log["log_level"] == "error"]
+    assert [log["event"] for log in failures] == [
+        "catalog_proposals_auto_apply_failed",
+        "sync_auto_apply_failure_not_recorded",
+    ]
+    assert (failures[1]["err"], failures[1]["record_err"]) == ("RuntimeError", "DatabaseError")
+    assert not any("exc_info" in log for log in logs)
+    assert secret not in repr(logs)

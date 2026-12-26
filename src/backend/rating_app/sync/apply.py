@@ -417,15 +417,28 @@ def apply_by_policy(run: SyncRun, *, lock_held: bool = False) -> SyncApproval | 
 
 def record_failed_auto_apply(run: SyncRun, exc: Exception) -> None:
     """Leave a failed approval for an error :func:`apply_by_policy` raised, which
-    may have come before it wrote one. The nightly update alert reads it."""
-    SyncApproval.objects.create(
-        run=run,
-        run_ref=run.pk,
-        action=SyncApprovalAction.APPLY,
-        scope=SyncApprovalScope.KIND,
-        outcome=SyncApprovalOutcome.FAILED,
-        error=f"apply_failed:{type(exc).__name__}",
-    )
+    may have come before it wrote one. The nightly update alert reads it.
+
+    Never raises: the scheduler would log the traceback, and with it ``exc``,
+    whose text can quote a name.
+    """
+    try:
+        SyncApproval.objects.create(
+            run=run,
+            run_ref=run.pk,
+            action=SyncApprovalAction.APPLY,
+            scope=SyncApprovalScope.KIND,
+            outcome=SyncApprovalOutcome.FAILED,
+            error=f"apply_failed:{type(exc).__name__}",
+        )
+    except Exception as record_exc:
+        logger.error(
+            "sync_auto_apply_failure_not_recorded",
+            run_id=run.pk,
+            source=run.source,
+            err=type(exc).__name__,
+            record_err=type(record_exc).__name__,
+        )
 
 
 def _split_cancellations(units: list[_Unit]) -> list[list[_Unit]]:
