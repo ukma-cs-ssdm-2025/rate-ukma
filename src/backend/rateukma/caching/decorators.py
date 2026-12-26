@@ -28,8 +28,8 @@ def rcached[**P, RT](
             return 42
 
         @rcached(ttl=300)
-        def my_service_method(self) -> MyPydanticModel:
-            return MyPydanticModel(name="Test", age=20)
+        def my_service_method(self) -> MyDataclass:
+            return MyDataclass(name="Test", age=20)
     """
 
     def decorator(func: Callable[P, RT]) -> Callable[P, RT]:
