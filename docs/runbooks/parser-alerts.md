@@ -7,7 +7,9 @@ Setup and changes are in the [infrastructure README](../../infra/deploy/parser/R
 
 ## The Telegram message
 
-🔴 is critical, ⚠️ is a warning, 🟢 is resolved.
+🔴 is critical, ⚠️ is a warning, 🟢 is over, ⚪ is no longer reported.
+🟢 says what is true now. "No new errors" or "No failed crawl run" only means that time passed, not that somebody fixed it.
+⚪ means that the alert ended without a normal value: its series is gone, or its rule was changed, paused or deleted. Check it yourself.
 One message covers one alert: what broke, for which sources or pods, the first step, and links to the entry below and to the alert's rule in Grafana.
 The rule's page shows the graph of its query and every instance.
 Editing a "check" step here? Change the alert's `action` in `rules.tf` too.
@@ -60,7 +62,9 @@ A run that stays `running` with nothing working on it keeps this alert firing.
 ### Sign in failed
 
 A source refused the sign-in, and its crawls stopped until the worker restarts.
-**The alert resolves after an hour although nothing is fixed.**
+The alert keeps firing until the worker signs in to that source again, however long that takes.
+After a restart that is at the source's next crawl, which can be a day away.
+Changing the rule's query or pausing the rule in the meantime ends the alert with ⚪ although nothing is fixed. [Daily source stale](#daily-source-stale) still fires after 36 hours.
 Each try sends the password, so check the account first.
 To change it, see [Before the first deploy](../../infra/deploy/parser/README.md#before-the-first-deploy), then restart:
 

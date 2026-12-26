@@ -1,8 +1,11 @@
 # Every alert, keyed by its anchor in docs/runbooks/parser-alerts.md.
 # title is the rule's name, which notifications group by. The message shows the other texts:
 #   summary: what broke, the same for every source or pod, so it holds no labels
-#   item:    what it broke for, one line per firing alert. It also stands in the resolved message, so it must stay true there
+#   item:    what it broke for, one line per alert, firing or resolved
 #   action:  what to do, from the alert's runbook entry
+#   fixed:   the resolved text of an alert that ends because the problem is gone
+#   cleared: the resolved text of an alert that can end just because time passed. It says what is true and claims no fix
+# Each alert has either fixed or cleared.
 # Notifications carry names, ids and counts only: log queries count lines and never quote them.
 # cluster="parser-live" is the label Alloy adds (k8s/platform/monitoring/config.alloy).
 locals {
@@ -25,6 +28,7 @@ locals {
       summary   = "A crawl run failed in the last ${var.thresholds.failed_run_hours} h"
       item      = local.source_name
       action    = "read the run's report and the worker's \"Page failed\" log lines. The next crawl tries again by itself."
+      cleared   = "No failed crawl run in the last ${var.thresholds.failed_run_hours} h"
     }
 
     daily-source-stale = {
@@ -40,6 +44,7 @@ locals {
       summary   = "Data has not updated for over ${var.thresholds.daily_stale_hours} h"
       item      = local.source_name
       action    = "check that the worker runs, that it could sign in, and whether its runs fail."
+      fixed     = "Data updated again"
     }
 
     older-year-stale = {
@@ -55,6 +60,7 @@ locals {
       summary   = "An older academic year has not updated for over ${var.thresholds.rotation_stale_days} days"
       item      = local.source_name
       action    = "check that year's latest run."
+      fixed     = "The older academic year updated again"
     }
 
     crawl-stalled = {
@@ -69,6 +75,7 @@ locals {
       summary   = "A crawl is stuck: no page finished for over ${var.thresholds.stalled_crawl_minutes} min"
       item      = "Running crawl"
       action    = "check the worker's logs and the database."
+      cleared   = "No stuck crawl is reported now"
     }
 
     # Logs
@@ -78,16 +85,26 @@ locals {
       title      = "Source sign-in failed"
       severity   = "critical"
       datasource = "loki"
-      expr       = <<-EOT
-        sum by (source) (count_over_time({cluster="parser-live", namespace="parser", component="worker"}
-          |= "Crawling stopped until the worker restarts"
-          | regexp `the (?P<source>\S+) sign-in failed` [1h]))
+      # 1 when a source's last sign-in failed, 0 when it worked.
+      # An hour after that log line the query finds nothing, and the alert keeps its state until the next sign-in:
+      # no_data covers a query with no result, missing_evals one where only the other source has a line.
+      # So the window stays short, which the log query quota needs.
+      expr      = <<-EOT
+        max by (source) (last_over_time({cluster="parser-live", namespace="parser", component="worker"}
+          |~ "Crawling stopped until the worker restarts|Signed in to "
+          | regexp `(?P<event>restarts: the|Signed in to) (?P<source>\S+)`
+          | label_format failed=`{{ if eq .event "Signed in to" }}0{{ else }}1{{ end }}`
+          | unwrap failed [1h]) by (source))
       EOT
-      operator   = "gt"
-      threshold  = 0
-      summary    = "The parser could not sign in"
-      item       = "{{ $labels.source }}: crawls stay stopped until the worker restarts"
-      action     = "check the account first, because each try sends the password. Then restart the worker."
+      operator  = "gt"
+      threshold = 0
+      no_data   = "KeepLast"
+      # 30 days of evaluations.
+      missing_evals = 8640
+      summary       = "The parser could not sign in"
+      item          = "{{ $labels.source }}"
+      action        = "check the account first, because each try sends the password. Then restart the worker: the crawls stay stopped until then."
+      fixed         = "The parser signed in again"
     }
 
     error-logged = {
@@ -105,6 +122,7 @@ locals {
       summary    = "The parser logged an error in the last 15 min"
       item       = "parser-{{ $labels.component }}"
       action     = "read the lines around it in Loki."
+      cleared    = "No new errors in the logs for 15 min"
     }
 
     saz-rate-limit = {
@@ -121,6 +139,7 @@ locals {
       summary    = "САЗ asks us to slow down: over ${var.thresholds.saz_rate_limited_pages} pages got HTTP 429 in an hour"
       item       = "САЗ"
       action     = "check that only one crawl runs against the account, and consider a longer request gap."
+      cleared    = "No more than ${var.thresholds.saz_rate_limited_pages} pages got HTTP 429 in the last hour"
     }
 
     saz-server-errors = {
@@ -137,6 +156,7 @@ locals {
       summary    = "САЗ is unwell: over ${var.thresholds.saz_server_error_pages} pages got HTTP 5xx in an hour"
       item       = "САЗ"
       action     = "check САЗ in a browser and let the next crawl retry."
+      cleared    = "No more than ${var.thresholds.saz_server_error_pages} pages got HTTP 5xx in the last hour"
     }
 
     # Service
@@ -155,6 +175,7 @@ locals {
       summary   = "The API is down, or its outside check reports nothing"
       item      = "data.rateukma.com/health"
       action    = "check the node, the parser-api pods, Traefik, DNS and the certificate."
+      fixed     = "The API answers from outside again"
     }
 
     worker-missing = {
@@ -170,6 +191,7 @@ locals {
       summary   = "The worker has not been running for 15 min"
       item      = "parser-worker"
       action    = "list the pods in the parser namespace, then describe the worker pod."
+      fixed     = "The worker container reports again"
     }
 
     oom-kill = {
@@ -184,6 +206,7 @@ locals {
       summary   = "A container ran out of memory and was killed"
       item      = "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }})"
       action    = "check memory per pod on the UKMA Data dashboard."
+      cleared   = "No new out-of-memory kill seen for 15 min"
     }
 
     # Node
@@ -201,6 +224,7 @@ locals {
       summary   = "Less than ${var.thresholds.disk_free_warning_percent}% of the disk is free"
       item      = "Parser node"
       action    = "check what grew: the database volume, container images or unarchived WAL."
+      fixed     = "At least ${var.thresholds.disk_free_warning_percent}% of the disk is free again"
     }
 
     disk-almost-full = {
@@ -216,6 +240,7 @@ locals {
       summary   = "The disk is almost full: less than ${var.thresholds.disk_free_critical_percent}% is free"
       item      = "Parser node"
       action    = "check WAL archiving first, because Postgres stops when the disk has no room."
+      fixed     = "At least ${var.thresholds.disk_free_critical_percent}% of the disk is free again"
     }
 
     memory-low = {
@@ -231,6 +256,7 @@ locals {
       summary   = "Less than ${var.thresholds.memory_available_percent}% of memory has been available for 15 min"
       item      = "Parser node"
       action    = "check memory per pod on the UKMA Data dashboard."
+      fixed     = "At least ${var.thresholds.memory_available_percent}% of memory is available again"
     }
 
     certificate-expiring = {
@@ -246,6 +272,7 @@ locals {
       summary   = "A certificate expires in under ${var.thresholds.certificate_days_left} days and was not renewed"
       item      = "{{ $labels.namespace }}/{{ $labels.name }}"
       action    = "check the certificate, its request and its challenge. Renewal needs port 80 and the DNS record."
+      fixed     = "The certificate has ${var.thresholds.certificate_days_left} days or more left again"
     }
 
     certificate-not-ready = {
@@ -262,6 +289,7 @@ locals {
       summary   = "A certificate has not been ready for an hour"
       item      = "{{ $labels.namespace }}/{{ $labels.name }}"
       action    = "describe the certificate with kubectl."
+      fixed     = "The certificate is ready again"
     }
 
     # Database
@@ -281,6 +309,7 @@ locals {
       summary   = "Postgres does not answer its metrics exporter"
       item      = "{{ $labels.pod }}"
       action    = "check the pod and its logs."
+      fixed     = "Postgres answers its metrics exporter again"
     }
 
     postgres-instance-missing = {
@@ -296,6 +325,7 @@ locals {
       summary   = "Fewer than 2 Postgres instances are up"
       item      = "parser-db"
       action    = "check the parser-db cluster and its pods. A failover or restart does not take this long."
+      fixed     = "At least 2 Postgres instances are up again"
     }
 
     replica-not-streaming = {
@@ -312,6 +342,7 @@ locals {
       summary   = "Postgres has no standby to fail over to"
       item      = "parser-db"
       action    = "check the parser-db cluster and its pods."
+      fixed     = "Postgres has a streaming standby again"
     }
 
     replication-lag = {
@@ -328,6 +359,7 @@ locals {
       summary   = "The Postgres standby is over ${var.thresholds.replication_lag_seconds} s behind"
       item      = "{{ $labels.pod }}"
       action    = "check the parser-db cluster and its pods. A failover now would lose the latest writes."
+      fixed     = "The Postgres standby is no longer over ${var.thresholds.replication_lag_seconds} s behind"
     }
 
     wal-archiving-failing = {
@@ -343,6 +375,7 @@ locals {
       summary   = "Postgres failed to archive WAL to the backups in the last 30 min"
       item      = "parser-db"
       action    = "check the backup bucket and its keys. Unarchived WAL grows until the disk is full."
+      cleared   = "No new WAL archiving failure for 30 min"
     }
 
     wal-archive-stale = {
@@ -359,6 +392,7 @@ locals {
       summary   = "Postgres has archived no WAL to the backups for over ${var.thresholds.wal_archive_age_hours} h"
       item      = "parser-db"
       action    = "check WAL archiving and the daily base backup."
+      cleared   = "WAL was archived in the last ${var.thresholds.wal_archive_age_hours} h, or its record was reset"
     }
 
     wal-never-archived = {
@@ -377,6 +411,7 @@ locals {
       summary   = "Postgres has no record of archiving WAL to the backups for over ${var.thresholds.wal_archive_age_hours} h"
       item      = "parser-db"
       action    = "check WAL archiving and the daily base backup."
+      fixed     = "Postgres recorded an archived WAL file"
     }
 
     base-backup-old = {
@@ -393,6 +428,7 @@ locals {
       summary   = "No database backup has succeeded for over ${var.thresholds.base_backup_age_hours} h, or none is reported"
       item      = "parser-db"
       action    = "check the scheduled backup and the plugin-barman-cloud container's logs."
+      fixed     = "A database backup succeeded in the last ${var.thresholds.base_backup_age_hours} h"
     }
 
     # Telemetry: without these, a broken pipeline would look healthy.
@@ -412,6 +448,7 @@ locals {
       summary   = "No metrics for 10 min: the node or Alloy is down"
       item      = "Parser node"
       action    = "check https://data.rateukma.com/health, then the node. Do not trust the other alerts until this resolves."
+      fixed     = "Metrics arrive again"
     }
 
     scrape-down = {
@@ -427,6 +464,7 @@ locals {
       summary   = "Alloy cannot read metrics from a target"
       item      = "{{ $labels.job }} at {{ $labels.instance }}"
       action    = "check that the target's pod runs and read Alloy's logs."
+      fixed     = "Alloy reads metrics from the target again"
     }
 
     crawl-metrics-missing = {
@@ -442,6 +480,7 @@ locals {
       summary   = "Crawl metrics are missing, so the crawl alerts see nothing"
       item      = "parser-db"
       action    = "read the CNPG instance logs, which name the failing query."
+      fixed     = "Crawl metrics arrive again"
     }
 
     no-logs = {
@@ -460,6 +499,7 @@ locals {
       summary    = "No logs for 2 h, or Loki cannot be queried, so the log alerts see nothing"
       item       = "UKMA Data logs"
       action     = "check Alloy's logs."
+      fixed      = "Logs arrive again"
     }
   }
 }
