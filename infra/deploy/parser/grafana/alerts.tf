@@ -18,10 +18,13 @@ locals {
 
   alerts = {
     for key, alert in local.alert_specs : key => merge({
-      datasource = "prometheus"
-      pending    = "0s"
-      no_data    = "OK"
-      on_error   = "KeepLast"
+      datasource    = "prometheus"
+      pending       = "0s"
+      no_data       = "OK"
+      on_error      = "KeepLast"
+      missing_evals = null
+      fixed         = null
+      cleared       = null
     }, alert)
   }
 
@@ -50,15 +53,22 @@ resource "grafana_rule_group" "alerts" {
       no_data_state  = rule.value.no_data
       exec_err_state = rule.value.on_error
 
+      missing_series_evals_to_resolve = rule.value.missing_evals
+
       labels = {
         service  = "ukma-data"
         severity = rule.value.severity
       }
 
-      annotations = {
-        summary     = rule.value.summary
-        runbook_url = "${local.runbook}#${rule.key}"
-      }
+      annotations = merge(
+        {
+          summary     = rule.value.summary
+          item        = rule.value.item
+          action      = rule.value.action
+          runbook_url = "${local.runbook}#${rule.key}"
+        },
+        rule.value.fixed != null ? { fixed = rule.value.fixed } : { cleared = rule.value.cleared },
+      )
 
       # A: the raw value.
       data {
