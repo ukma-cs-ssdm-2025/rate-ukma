@@ -11,7 +11,7 @@ from rating_app.exception.ukma_data_exceptions import (
 from rating_app.models.sync import SyncSource
 from rating_app.scheduler.lock import advisory_lock
 from rating_app.services.ukma_data_service import UkmaDataService
-from rating_app.sync.apply import apply_by_policy
+from rating_app.sync.apply import apply_by_policy, record_failed_auto_apply
 from rating_app.sync.catalog.runner import CatalogDataChangedError, record_catalog_run
 from rating_app.sync.constants import CATALOG_SYNC_LOCK_KEY, SWITCH_NAME
 from rating_app.sync.errors import ShortReadError, StalledReadError
@@ -82,3 +82,4 @@ class Command(BaseCommand):
                     run_id=run.pk,
                     error=type(exc).__name__,
                 )
+                record_failed_auto_apply(run, exc)

@@ -17,6 +17,8 @@ from rating_app.exception.ukma_data_exceptions import (
 )
 from rating_app.models import (
     Faculty,
+    SyncApproval,
+    SyncApprovalOutcome,
     SyncChange,
     SyncChangeGroup,
     SyncChangeState,
@@ -416,7 +418,7 @@ def test_a_dropped_year_that_held_linked_offerings_is_still_short():
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_a_failed_auto_apply_is_logged_by_type_and_the_run_still_succeeds():
+def test_a_failed_auto_apply_is_logged_and_recorded_by_type_and_the_run_still_succeeds():
     fake = FakeUkmaData(faculties=(_faculty(name="Факультет тестових даних"),))
     secret = "teacher.person@example.test"
 
@@ -436,3 +438,10 @@ def test_a_failed_auto_apply_is_logged_by_type_and_the_run_still_succeeds():
     assert len(failed) == 1
     assert failed[0]["error"] == "RuntimeError"
     assert secret not in repr(logs)
+    approval = SyncApproval.objects.get()
+    assert (approval.run, approval.user, approval.outcome, approval.error) == (
+        run,
+        None,
+        SyncApprovalOutcome.FAILED,
+        "apply_failed:RuntimeError",
+    )
