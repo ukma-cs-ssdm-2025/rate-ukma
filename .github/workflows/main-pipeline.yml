@@ -113,8 +113,15 @@ jobs:
           echo "Release needed: $RELEASE_NEEDED -> $VERSION_TAG"
 
   deploy-staging:
-    needs: [version, build]
-    if: ${{ !failure() && !cancelled() && needs.build.result == 'success' }}
+    needs: [changes-filter, version, build]
+    # An infra-only push builds no image: deploy.yml then takes the newest images up to the version,
+    # as it does on live. A branch run has no version to look them up by, so it still skips.
+    if: >-
+      ${{ !failure() && !cancelled() &&
+      (needs.build.result == 'success' ||
+      (needs.build.result == 'skipped' &&
+      needs.version.result == 'success' &&
+      needs.changes-filter.outputs.infra_changed == 'true')) }}
     uses: ./.github/workflows/deploy.yml
     with:
       environment: staging
@@ -125,9 +132,15 @@ jobs:
     secrets: inherit
 
   release:
-    needs: [version, deploy-staging, release-needed]
+    needs: [changes-filter, version, deploy-staging, release-needed]
+    # Live deploys only a released version, so this is what keeps an untested one off live.
+    # Without a change that cuts a version, the version is an earlier one that may have failed on staging.
     if: >-
       ${{ !failure() && !cancelled() &&
+      needs.deploy-staging.result == 'success' &&
+      (needs.changes-filter.outputs.backend_changed == 'true' ||
+      needs.changes-filter.outputs.webapp_changed == 'true' ||
+      needs.changes-filter.outputs.infra_changed == 'true') &&
       github.ref_name == github.event.repository.default_branch &&
       needs.release-needed.result == 'success' &&
       needs.release-needed.outputs.release_needed == 'true' }}
