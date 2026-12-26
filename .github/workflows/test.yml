@@ -32,6 +32,7 @@ env:
   SRC_DIR: src
   BRANCH: ${{ github.head_ref || github.ref_name }}
   COVERAGE_BADGE_FILE: coverage.svg
+  WEBAPP_COVERAGE_BADGE_FILE: coverage-webapp.svg
   BADGE_COMMIT_MESSAGE: "chore(ci): update coverage badge"
 
 jobs:
@@ -231,17 +232,16 @@ jobs:
         uses: MishaKav/pytest-coverage-comment@4cfb48edc8f875ac019afdcfd97c48d78ad2b723 # v1.13.1
         with:
           pytest-xml-coverage-path: ${{ env.BACKEND_DIR }}/coverage.xml
+          coverage-path-prefix: ${{ env.BACKEND_DIR }}/
+          # The full table is over GitHub's comment limit; it stays in the coverage-report artifact.
+          report-only-changed-files: true
           junitxml-path: ${{ env.BACKEND_DIR }}/junit.xml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Generate coverage badge
         if: success() && github.ref_name != github.event.repository.default_branch
-        uses: tj-actions/coverage-badge-py@1788babcb24544eb5bbb6e0d374df5d1e54e670f # v2.0.4
-        with:
-          working-directory: ${{ env.BACKEND_DIR }}
-          output: ${{ github.workspace }}/${{ env.COVERAGE_BADGE_FILE }}
-          overwrite: true
+        run: python3 .github/scripts/coverage-badge.py Backend "$BACKEND_DIR/coverage.xml" "$COVERAGE_BADGE_FILE"
 
       - name: Commit coverage badge to repo (current branch)
         if: success() && github.ref_name != github.event.repository.default_branch
@@ -250,12 +250,17 @@ jobs:
           add: |
             ${{ env.COVERAGE_BADGE_FILE }}
           message: ${{ env.BADGE_COMMIT_MESSAGE }}
+          # The other test job may have pushed its badge to this branch meanwhile.
+          pull: --rebase --autostash
           default_author: github_actions
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
   test-webapp:
     if: inputs.webapp_changed == true && github.actor != 'github-actions[bot]'
     runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: write
+      contents: write
     steps:
       - uses: actions/checkout@v5
         with:
@@ -267,11 +272,14 @@ jobs:
         with:
           working-directory: ${{ env.WEBAPP_DIR }}
 
-      - name: Run frontend unit tests
+      - name: Run frontend unit tests with coverage
         working-directory: ${{ env.WEBAPP_DIR }}
         env:
           CI: true
-        run: pnpm test
+        run: >-
+          pnpm test --coverage
+          --reporter=default --reporter=github-actions
+          --reporter=junit --outputFile.junit=junit.xml
 
       - name: Install Chromium for the layout checks
         working-directory: ${{ env.WEBAPP_DIR }}
@@ -282,3 +290,49 @@ jobs:
         env:
           CI: true
         run: pnpm exec playwright test --config playwright.shots.config.ts tests/shots/layout-behaviour.spec.ts
+
+      - name: Store coverage report
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report-webapp
+          path: |
+            ${{ env.WEBAPP_DIR }}/coverage
+            ${{ env.WEBAPP_DIR }}/junit.xml
+          retention-days: 7
+
+      # The comment action averages lines and branches when the report has both.
+      # The backend report has lines only, so keep the two numbers comparable.
+      - name: Keep only line coverage for the PR comment
+        run: >-
+          sed -E 's/ branches-(valid|covered)="[0-9]+"/ branches-\1="0"/g; s/ branch="true"/ branch="false"/g'
+          "$WEBAPP_DIR/coverage/cobertura-coverage.xml" > "$WEBAPP_DIR/coverage/lines.xml"
+
+      - name: PR coverage comment
+        if: success() && (github.event_name == 'pull_request' || github.event_name == 'workflow_run' || inputs.is_pr_run == true)
+        uses: MishaKav/pytest-coverage-comment@4cfb48edc8f875ac019afdcfd97c48d78ad2b723 # v1.13.1
+        with:
+          title: Webapp Coverage Report
+          badge-title: Webapp
+          pytest-xml-coverage-path: ${{ env.WEBAPP_DIR }}/coverage/lines.xml
+          junitxml-path: ${{ env.WEBAPP_DIR }}/junit.xml
+          coverage-path-prefix: ${{ env.WEBAPP_DIR }}/
+          report-only-changed-files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate coverage badge
+        if: success() && github.ref_name != github.event.repository.default_branch
+        run: python3 .github/scripts/coverage-badge.py Webapp "$WEBAPP_DIR/coverage/lines.xml" "$WEBAPP_COVERAGE_BADGE_FILE"
+
+      - name: Commit coverage badge to repo (current branch)
+        if: success() && github.ref_name != github.event.repository.default_branch
+        uses: EndBug/add-and-commit@v10
+        with:
+          add: |
+            ${{ env.WEBAPP_COVERAGE_BADGE_FILE }}
+          message: ${{ env.BADGE_COMMIT_MESSAGE }}
+          # The other test job may have pushed its badge to this branch meanwhile.
+          pull: --rebase --autostash
+          default_author: github_actions
+          github_token: ${{ secrets.GITHUB_TOKEN }}
