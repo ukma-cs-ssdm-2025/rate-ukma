@@ -94,7 +94,7 @@ export function CourseSpecialityBadges({
 									size === "sm" ? "px-1.5 py-0" : "px-2 py-0.5",
 									colors.bg,
 									colors.text,
-									colors.border,
+									"border-transparent",
 								)}
 							>
 								{abbreviation}

@@ -62,8 +62,6 @@ code {
 	--card: oklch(1 0 0);
 	--card-foreground: oklch(0.141 0.005 285.823);
 	--card-user: oklch(0.97 0.014 230);
-	--card-user-foreground: oklch(0.141 0.005 285.823);
-	--avatar-ring-color: var(--background);
 	--popover: oklch(1 0 0);
 	--popover-foreground: oklch(0.141 0.005 285.823);
 	--primary: oklch(0.52 0.18 230);
@@ -80,12 +78,8 @@ code {
 	--caution-foreground: oklch(0.3 0.07 60);
 	--tint-success: oklch(0.95 0.035 150);
 	--tint-success-foreground: oklch(0.42 0.11 150);
-	--tint-primary: oklch(0.95 0.03 230);
-	--tint-primary-foreground: oklch(0.45 0.15 230);
 	--tint-caution: oklch(0.97 0.03 85);
 	--tint-caution-foreground: oklch(0.42 0.12 50);
-	--tint-info: oklch(0.97 0.018 230);
-	--tint-info-border: oklch(0.9 0.04 230);
 	--term-fall: oklch(0.5 0.11 65);
 	--term-spring: oklch(0.52 0.19 355);
 	--term-summer: oklch(0.5 0.11 165);
@@ -119,24 +113,9 @@ code {
 	--border: oklch(0.92 0.004 286.32);
 	--input: oklch(0.92 0.004 286.32);
 	--ring: oklch(0.52 0.18 230);
-	--chart-1: oklch(0.52 0.18 230);
 	--chart-2: oklch(0.6 0.118 184.704);
-	--chart-3: oklch(0.398 0.07 227.392);
-	--chart-4: oklch(0.828 0.189 84.429);
 	--chart-5: oklch(0.769 0.188 70.08);
-	--difficulty: oklch(0.769 0.188 70.08);
-	--difficulty-foreground: oklch(0.38 0.13 55);
-	--usefulness: oklch(0.72 0.11 184.704);
-	--usefulness-foreground: oklch(0.34 0.09 184);
 	--radius: 0.625rem;
-	--sidebar: oklch(0.985 0 0);
-	--sidebar-foreground: oklch(0.141 0.005 285.823);
-	--sidebar-primary: oklch(0.52 0.18 230);
-	--sidebar-primary-foreground: oklch(0.985 0 0);
-	--sidebar-accent: oklch(0.967 0.001 286.375);
-	--sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-	--sidebar-border: oklch(0.92 0.004 286.32);
-	--sidebar-ring: oklch(0.52 0.18 230);
 
 	@variant dark {
 		color-scheme: dark;
@@ -145,7 +124,6 @@ code {
 		--card: oklch(0.22 0.006 285.823);
 		--card-foreground: oklch(0.96 0.002 285.823);
 		--card-user: oklch(0.23 0.02 230);
-		--card-user-foreground: oklch(0.96 0.002 285.823);
 		--popover: oklch(0.24 0.006 285.823);
 		--popover-foreground: oklch(0.96 0.002 285.823);
 		--primary: oklch(0.68 0.14 230);
@@ -162,12 +140,8 @@ code {
 		--caution-foreground: oklch(0.95 0.05 85);
 		--tint-success: oklch(0.28 0.05 150);
 		--tint-success-foreground: oklch(0.84 0.12 150);
-		--tint-primary: oklch(0.3 0.06 230);
-		--tint-primary-foreground: oklch(0.85 0.09 230);
 		--tint-caution: oklch(0.29 0.05 70);
 		--tint-caution-foreground: oklch(0.88 0.1 80);
-		--tint-info: oklch(0.24 0.03 230);
-		--tint-info-border: oklch(0.35 0.05 230);
 		--term-fall: oklch(0.83 0.12 80);
 		--term-spring: oklch(0.82 0.11 350);
 		--term-summer: oklch(0.83 0.13 165);
@@ -201,23 +175,8 @@ code {
 		--border: oklch(0.32 0.008 286.033);
 		--input: oklch(0.3 0.007 286.033);
 		--ring: oklch(0.76 0.14 230);
-		--chart-1: oklch(0.52 0.18 230);
 		--chart-2: oklch(0.696 0.17 162.48);
-		--chart-3: oklch(0.769 0.188 70.08);
-		--chart-4: oklch(0.627 0.265 303.9);
 		--chart-5: oklch(0.645 0.246 16.439);
-		--difficulty: oklch(0.769 0.188 70.08);
-		--difficulty-foreground: oklch(0.35 0.12 55);
-		--usefulness: oklch(0.696 0.17 162.48);
-		--usefulness-foreground: oklch(0.32 0.08 162);
-		--sidebar: oklch(0.18 0.006 285.885);
-		--sidebar-foreground: oklch(0.96 0.002 285.823);
-		--sidebar-primary: oklch(0.68 0.14 230);
-		--sidebar-primary-foreground: oklch(0.18 0.02 230);
-		--sidebar-accent: oklch(0.25 0.006 286.033);
-		--sidebar-accent-foreground: oklch(0.96 0.002 285.823);
-		--sidebar-border: oklch(0.32 0.008 286.033);
-		--sidebar-ring: oklch(0.76 0.14 230);
 	}
 }
 
@@ -227,7 +186,6 @@ code {
 	--color-card: var(--card);
 	--color-card-foreground: var(--card-foreground);
 	--color-card-user: var(--card-user);
-	--color-card-user-foreground: var(--card-user-foreground);
 	--color-popover: var(--popover);
 	--color-popover-foreground: var(--popover-foreground);
 	--color-primary: var(--primary);
@@ -244,12 +202,8 @@ code {
 	--color-caution-foreground: var(--caution-foreground);
 	--color-tint-success: var(--tint-success);
 	--color-tint-success-foreground: var(--tint-success-foreground);
-	--color-tint-primary: var(--tint-primary);
-	--color-tint-primary-foreground: var(--tint-primary-foreground);
 	--color-tint-caution: var(--tint-caution);
 	--color-tint-caution-foreground: var(--tint-caution-foreground);
-	--color-tint-info: var(--tint-info);
-	--color-tint-info-border: var(--tint-info-border);
 	--color-term-fall: var(--term-fall);
 	--color-term-spring: var(--term-spring);
 	--color-term-summer: var(--term-summer);
@@ -282,27 +236,12 @@ code {
 	--color-border: var(--border);
 	--color-input: var(--input);
 	--color-ring: var(--ring);
-	--color-chart-1: var(--chart-1);
 	--color-chart-2: var(--chart-2);
-	--color-chart-3: var(--chart-3);
-	--color-chart-4: var(--chart-4);
 	--color-chart-5: var(--chart-5);
-	--color-difficulty: var(--difficulty);
-	--color-difficulty-foreground: var(--difficulty-foreground);
-	--color-usefulness: var(--usefulness);
-	--color-usefulness-foreground: var(--usefulness-foreground);
 	--radius-sm: calc(var(--radius) - 4px);
 	--radius-md: calc(var(--radius) - 2px);
 	--radius-lg: var(--radius);
 	--radius-xl: calc(var(--radius) + 4px);
-	--color-sidebar: var(--sidebar);
-	--color-sidebar-foreground: var(--sidebar-foreground);
-	--color-sidebar-primary: var(--sidebar-primary);
-	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-	--color-sidebar-accent: var(--sidebar-accent);
-	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-	--color-sidebar-border: var(--sidebar-border);
-	--color-sidebar-ring: var(--sidebar-ring);
 }
 
 @layer base {
