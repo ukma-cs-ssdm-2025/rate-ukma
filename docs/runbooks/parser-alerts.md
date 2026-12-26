@@ -35,8 +35,8 @@ To mute an alert during planned work, add a silence in Grafana (Alerting → Sil
 
 A run ended `failed` in the last 24 hours.
 A failed catalog page, a long rate limit or a failed sign-in fails a САЗ run, and any failed list fails a smart.ukma run.
-Read the run's `report` and the worker's `Page failed` lines.
-The next crawl tries again by itself.
+Check the sign-in first: if it failed, the crawls stay stopped until the worker restarts ([Sign in failed](#sign-in-failed)).
+If it worked, read the run's `report` and the worker's `Page failed` lines. The next crawl then tries again by itself.
 
 ### Daily source stale
 

@@ -27,7 +27,7 @@ locals {
       threshold = var.thresholds.failed_run_hours * 3600
       summary   = "A crawl run failed in the last ${var.thresholds.failed_run_hours} h"
       item      = local.source_name
-      action    = "read the run's report and the worker's \"Page failed\" log lines. The next crawl tries again by itself."
+      action    = "check the sign-in first: if it failed, the crawls stay stopped until the worker restarts. If it worked, read the run's report and the worker's \"Page failed\" log lines. The next crawl then tries again by itself."
       cleared   = "No failed crawl run in the last ${var.thresholds.failed_run_hours} h"
     }
 
@@ -90,11 +90,11 @@ locals {
       # no_data covers a query with no result, missing_evals one where only the other source has a line.
       # So the window stays short, which the log query quota needs.
       expr      = <<-EOT
-        max by (source) (last_over_time({cluster="parser-live", namespace="parser", component="worker"}
+        last_over_time({cluster="parser-live", namespace="parser", component="worker"}
           |~ "Crawling stopped until the worker restarts|Signed in to "
           | regexp `(?P<event>restarts: the|Signed in to) (?P<source>\S+)`
           | label_format failed=`{{ if eq .event "Signed in to" }}0{{ else }}1{{ end }}`
-          | unwrap failed [1h]) by (source))
+          | unwrap failed [1h]) by (source)
       EOT
       operator  = "gt"
       threshold = 0
