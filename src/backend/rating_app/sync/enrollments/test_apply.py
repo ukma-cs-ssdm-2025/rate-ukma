@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-from contextlib import contextmanager
 from typing import Any
 
 from django.core.management import call_command
@@ -21,8 +20,7 @@ from rating_app.models import (
     SyncSource,
 )
 from rating_app.models.choices import EnrollmentStatus
-from rating_app.sync import apply, decisions
-from rating_app.sync import revert as revert_service
+from rating_app.sync import decisions
 from rating_app.sync.apply import apply_by_policy, approve, reject
 from rating_app.sync.handlers import ChangeStaleError
 from rating_app.sync.handlers.enrollments import (
@@ -35,15 +33,9 @@ from rating_app.sync.kinds import KIND_BY_NAME, NEVER_AUTO_KINDS
 APPLIED = SyncApprovalOutcome.APPLIED
 
 
-@contextmanager
-def _lock_free(_key: int):
-    yield True
-
-
 @pytest.fixture(autouse=True)
-def free_locks(monkeypatch):
-    monkeypatch.setattr(apply, "advisory_lock", _lock_free)
-    monkeypatch.setattr(revert_service, "advisory_lock", _lock_free)
+def free_locks(free_sync_lock):
+    """Every test here needs the lock free."""
 
 
 @pytest.fixture

@@ -27,22 +27,6 @@ ENDPOINTS = [
 
 
 @pytest.fixture
-def superuser_client(token_client):
-    token_client.user.is_superuser = True
-    token_client.user.save()
-    return token_client
-
-
-@pytest.fixture
-def catalog_run(sync_run_factory):
-    return sync_run_factory(
-        source=SyncSource.CATALOG,
-        status=SyncRunStatus.SUCCEEDED,
-        finished_at=timezone.now(),
-    )
-
-
-@pytest.fixture
 def make_offering(course_offering_factory, semester_factory):
     semester = semester_factory(year=2025, term="FALL")
     return lambda course: course_offering_factory(course=course, semester=semester)

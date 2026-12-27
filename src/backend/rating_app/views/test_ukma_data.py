@@ -185,13 +185,6 @@ def ukma_data(settings):
 
 
 @pytest.fixture
-def superuser_client(token_client):
-    token_client.user.is_superuser = True
-    token_client.user.save()
-    return token_client
-
-
-@pytest.fixture
 def offerings_url():
     return reverse("ukma-data-offerings")
 

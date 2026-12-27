@@ -8,13 +8,6 @@ from rating_app.models.choices import SemesterTerm
 URL = "ukma-data-records"
 
 
-@pytest.fixture
-def superuser_client(token_client):
-    token_client.user.is_superuser = True
-    token_client.user.save()
-    return token_client
-
-
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_records_name_disciplines_semesters_and_proposed_records_in_order(
