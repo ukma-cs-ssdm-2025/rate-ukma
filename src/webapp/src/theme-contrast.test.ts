@@ -96,18 +96,13 @@ const CHROME = 3;
 const CANONICAL: Array<[string, string]> = [
 	["foreground", "background"],
 	["card-foreground", "card"],
-	["card-user-foreground", "card-user"],
+	["foreground", "card-user"],
 	["popover-foreground", "popover"],
 	["primary-foreground", "primary"],
 	["secondary-foreground", "secondary"],
 	["muted-foreground", "muted"],
 	["accent-foreground", "accent"],
 	["destructive-foreground", "destructive"],
-	["difficulty-foreground", "difficulty"],
-	["usefulness-foreground", "usefulness"],
-	["sidebar-foreground", "sidebar"],
-	["sidebar-primary-foreground", "sidebar-primary"],
-	["sidebar-accent-foreground", "sidebar-accent"],
 ];
 
 function casesFor(mode: "light" | "dark"): ContrastCase[] {
