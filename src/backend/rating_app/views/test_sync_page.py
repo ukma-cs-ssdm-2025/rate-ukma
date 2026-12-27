@@ -1,28 +1,10 @@
 from __future__ import annotations
 
 from django.urls import reverse
-from django.utils import timezone
 
 import pytest
 
-from rating_app.models import SyncRunStatus, SyncSource
 from rating_app.sync.kinds import KIND_BY_NAME
-
-
-@pytest.fixture
-def superuser_client(token_client):
-    token_client.user.is_superuser = True
-    token_client.user.save()
-    return token_client
-
-
-@pytest.fixture
-def catalog_run(sync_run_factory):
-    return sync_run_factory(
-        source=SyncSource.CATALOG,
-        status=SyncRunStatus.SUCCEEDED,
-        finished_at=timezone.now(),
-    )
 
 
 @pytest.fixture

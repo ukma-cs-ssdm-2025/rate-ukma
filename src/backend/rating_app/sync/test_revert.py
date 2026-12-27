@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from contextlib import contextmanager
-
 from django.utils import timezone
 
 import pytest
@@ -18,7 +16,7 @@ from rating_app.models import (
     SyncChangeState,
     SyncPolicyMode,
 )
-from rating_app.sync import apply, decisions
+from rating_app.sync import decisions
 from rating_app.sync import revert as revert_service
 from rating_app.sync.kinds import KIND_BY_NAME
 
@@ -26,20 +24,9 @@ REVERT = SyncApprovalAction.REVERT
 APPLIED = SyncApprovalOutcome.APPLIED
 
 
-@contextmanager
-def _lock_free(_key: int):
-    yield True
-
-
 @pytest.fixture(autouse=True)
-def free_locks(monkeypatch):
-    monkeypatch.setattr(apply, "advisory_lock", _lock_free)
-    monkeypatch.setattr(revert_service, "advisory_lock", _lock_free)
-
-
-@pytest.fixture
-def catalog_run(sync_run_factory):
-    return sync_run_factory(source="catalog", status="succeeded", finished_at=timezone.now())
+def free_locks(free_sync_lock):
+    """Every test here needs the lock free."""
 
 
 @pytest.fixture

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from contextlib import contextmanager
-
 import pytest
 
 from rating_app.application_schemas import ukma_data_api as ud
@@ -17,7 +15,6 @@ from rating_app.models import (
 )
 from rating_app.models.choices import InstructorRole
 from rating_app.repositories.instructor_repository import current_academic_year_start
-from rating_app.sync import apply
 from rating_app.sync.apply import apply_by_policy, approve
 from rating_app.sync.errors import ShortReadError, StalledReadError
 from rating_app.sync.runs import start_run
@@ -28,14 +25,9 @@ ROLE = InstructorRole.LECTURE_INSTRUCTOR.value
 PRACTICE = InstructorRole.PRACTICUM_INSTRUCTOR.value
 
 
-@contextmanager
-def _lock_free(_key: int):
-    yield True
-
-
 @pytest.fixture(autouse=True)
-def lock_free(monkeypatch):
-    monkeypatch.setattr(apply, "advisory_lock", _lock_free)
+def lock_free(free_sync_lock):
+    """Every test here needs the lock free."""
 
 
 def teacher(

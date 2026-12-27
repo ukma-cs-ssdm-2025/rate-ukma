@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import uuid
-from contextlib import contextmanager
 
 from django.utils import timezone
 
@@ -20,14 +19,8 @@ from rating_app.sync.handlers import Handler
 from rating_app.sync.kinds import KIND_BY_NAME
 
 
-@contextmanager
-def _lock_free(_key: int):
-    yield True
-
-
 @pytest.fixture
-def admin(user_factory, monkeypatch):
-    monkeypatch.setattr(apply, "advisory_lock", _lock_free)
+def admin(user_factory, free_sync_lock):
     return user_factory(is_superuser=True)
 
 
@@ -41,15 +34,6 @@ def quiet_catalog(monkeypatch):
 def teacher_run(sync_run_factory):
     return sync_run_factory(
         source=SyncSource.TEACHERS,
-        status=SyncRunStatus.SUCCEEDED,
-        finished_at=timezone.now(),
-    )
-
-
-@pytest.fixture
-def catalog_run(sync_run_factory):
-    return sync_run_factory(
-        source=SyncSource.CATALOG,
         status=SyncRunStatus.SUCCEEDED,
         finished_at=timezone.now(),
     )
@@ -196,7 +180,7 @@ def test_filter_ids_takes_the_other_group(catalog_run, quiet_catalog, make_catal
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_moved_counts_leave_out_a_merge_applied_earlier(
-    admin, catalog_run, sync_change_factory, sync_approval_factory, course_factory, monkeypatch
+    admin, catalog_run, sync_change_factory, sync_approval_factory, make_title_change, monkeypatch
 ):
     earlier = sync_approval_factory(run=catalog_run, user=admin, change_ids=[])
     merged = sync_change_factory(
@@ -210,17 +194,7 @@ def test_moved_counts_leave_out_a_merge_applied_earlier(
         decided_at=timezone.now(),
         after={"merge_source": None, "courses": []},
     )
-    course = course_factory(title="Тестова дисципліна А")
-    fresh = sync_change_factory(
-        run=catalog_run,
-        source=SyncSource.CATALOG,
-        group="change",
-        kind="change_course",
-        key=str(course.pk),
-        target_id=str(course.pk),
-        before={"title": "Тестова дисципліна А"},
-        after={"title": "Тестова дисципліна Б"},
-    )
+    _, fresh = make_title_change(catalog_run)
     counted: list[list[int]] = []
 
     def moved_counts(changes):
@@ -238,19 +212,9 @@ def test_moved_counts_leave_out_a_merge_applied_earlier(
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_approve_rolls_back_when_the_deadline_passes_after_the_last_write(
-    admin, catalog_run, course_factory, sync_change_factory, monkeypatch
+    admin, catalog_run, make_title_change, monkeypatch
 ):
-    course = course_factory(title="Тестова дисципліна А")
-    change = sync_change_factory(
-        run=catalog_run,
-        source="catalog",
-        group="change",
-        kind="change_course",
-        key=str(course.pk),
-        target_id=str(course.pk),
-        before={"title": "Тестова дисципліна А"},
-        after={"title": "Тестова дисципліна Б"},
-    )
+    course, change = make_title_change(catalog_run)
     clock = {"now": 0.0}
     monkeypatch.setattr(apply, "monotonic", lambda: clock["now"])
     write_catalog = apply._apply_catalog
@@ -302,19 +266,9 @@ def test_approve_refuses_a_preview_token_for_a_different_selection_of_the_same_s
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_approve_rolls_everything_back_past_its_deadline(
-    admin, catalog_run, course_factory, sync_change_factory, monkeypatch
+    admin, catalog_run, make_title_change, monkeypatch
 ):
-    course = course_factory(title="Тестова дисципліна А")
-    change = sync_change_factory(
-        run=catalog_run,
-        source="catalog",
-        group="change",
-        kind="change_course",
-        key=str(course.pk),
-        target_id=str(course.pk),
-        before={"title": "Тестова дисципліна А"},
-        after={"title": "Тестова дисципліна Б"},
-    )
+    course, change = make_title_change(catalog_run)
     ticks = iter([0.0, 100.0])
     monkeypatch.setattr(apply, "monotonic", lambda: next(ticks))
 
@@ -334,20 +288,10 @@ def test_approve_rolls_everything_back_past_its_deadline(
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_approve_returns_the_first_result_for_a_repeated_client_key(
-    admin, catalog_run, course_factory, sync_change_factory
+    admin, catalog_run, make_title_change
 ):
     key = uuid.uuid4()
-    course = course_factory(title="Тестова дисципліна А")
-    change = sync_change_factory(
-        run=catalog_run,
-        source="catalog",
-        group="change",
-        kind="change_course",
-        key=str(course.pk),
-        target_id=str(course.pk),
-        before={"title": "Тестова дисципліна А"},
-        after={"title": "Тестова дисципліна Б"},
-    )
+    course, change = make_title_change(catalog_run)
 
     first = decisions.approve([change.pk], admin, dry_run=False, client_key=key)
     second = decisions.approve([change.pk], admin, dry_run=False, client_key=key)

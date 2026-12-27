@@ -25,13 +25,6 @@ ENDPOINTS = [
 
 
 @pytest.fixture
-def superuser_client(token_client):
-    token_client.user.is_superuser = True
-    token_client.user.save()
-    return token_client
-
-
-@pytest.fixture
 def make_succeeded_run(sync_run_factory):
     def build(source=SyncSource.CATALOG):
         return sync_run_factory(
