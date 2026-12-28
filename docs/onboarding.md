@@ -189,3 +189,4 @@ and types; the CI gate).
 | Feed empty after a bulk or raw-SQL load | `python manage.py rebuild_feed_index` |
 | How tests are organized | [testing-strategy.md](testing/testing-strategy.md) |
 | Auth or key incident | [`docs/runbooks/`](runbooks/), then tell the team lead |
+| Live data lost, or a risky data change | [`docs/runbooks/live-backups.md`](runbooks/live-backups.md) |

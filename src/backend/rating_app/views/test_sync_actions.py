@@ -31,20 +31,8 @@ NEW_TITLE = "Тестова дисципліна Б"
 
 
 @contextmanager
-def _lock_free(_key: int):
-    yield True
-
-
-@contextmanager
 def _lock_taken(_key: int):
     yield False
-
-
-@pytest.fixture
-def superuser_client(token_client):
-    token_client.user.is_superuser = True
-    token_client.user.save()
-    return token_client
 
 
 @pytest.fixture
@@ -55,19 +43,8 @@ def staff_client(token_client):
 
 
 @pytest.fixture
-def free_sync_locks(monkeypatch):
-    """The tests run on SQLite, which has no advisory locks."""
-    monkeypatch.setattr("rating_app.sync.apply.advisory_lock", _lock_free)
-    monkeypatch.setattr("rating_app.sync.revert.advisory_lock", _lock_free)
-
-
-@pytest.fixture
-def catalog_run(sync_run_factory):
-    return sync_run_factory(
-        source=SyncSource.CATALOG,
-        status=SyncRunStatus.SUCCEEDED,
-        finished_at=timezone.now(),
-    )
+def free_sync_locks(free_sync_lock):
+    """The shared `free_sync_lock`, under the name the tests here use."""
 
 
 @pytest.fixture

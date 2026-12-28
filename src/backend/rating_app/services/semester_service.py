@@ -27,7 +27,7 @@ class SemesterFilterData:
 
 
 class SemesterService:
-    TERM_PRIORITY = {
+    TERM_PRIORITY: dict[str, int] = {
         SemesterTerm.SPRING: 0,
         SemesterTerm.SUMMER: 1,
         SemesterTerm.FALL: 2,
@@ -94,19 +94,14 @@ class SemesterService:
 
     def is_midpoint(
         self,
-        current_semester: Semester | SemesterInput | None = None,
+        semester: Semester | SemesterInput,
         current_date: datetime | None = None,
     ) -> bool:
         if current_date is None:
             current_date = datetime.now()
-        if current_semester is None:
-            current_semester = self.get_current()
 
-        term = SemesterTerm(current_semester.term)
-
-        semester_year = current_semester.year
-        midpoint_month = self.MIDTERM_MONTH[term]
-        midpoint_date = date(year=semester_year, month=midpoint_month, day=1)
+        midpoint_month = self.MIDTERM_MONTH[SemesterTerm(semester.term)]
+        midpoint_date = date(year=semester.year, month=midpoint_month, day=1)
 
         today = current_date.date()
         return today >= midpoint_date
@@ -129,80 +124,29 @@ class SemesterService:
 
     def _build_filter_options(self) -> SemesterFilterData:
         semesters = self.semester_repository.get_all()
-        sorted_semesters = self._sort_semesters(semesters)
-        term_labels = self._extract_term_labels(sorted_semesters)
-        academic_years = self._extract_academic_years(sorted_semesters)
-        semester_terms = self._build_semester_terms(term_labels)
-        semester_years = self._build_semester_years(academic_years)
-        return SemesterFilterData(terms=semester_terms, years=semester_years)
-
-    def _sort_semesters(self, semesters):
-        semester_term_order = {value: index for index, value in enumerate(SemesterTerm.values)}
-        return sorted(
-            semesters,
-            key=lambda semester: (
-                getattr(semester, "year", 0) or 0,
-                semester_term_order.get(semester.term, -1),
-            ),
-            reverse=True,
+        terms = {SemesterTerm(semester.term) for semester in semesters}
+        academic_year_starts = {
+            self.get_academic_year_start(semester.year, SemesterTerm(semester.term))
+            for semester in semesters
+        }
+        return SemesterFilterData(
+            terms=[
+                SemesterFilterOption(value=term.value, label=term.label)
+                for term in sorted(terms, key=self._get_term_priority)
+            ],
+            years=self._build_semester_years(academic_year_starts),
         )
 
-    def _extract_term_labels(self, sorted_semesters) -> dict[str | SemesterTerm, str]:
-        term_labels: dict[str | SemesterTerm, str] = {}
+    def _get_term_priority(self, term: str) -> int:
+        # The column accepts any string, and student stats read it without the mapper.
+        return self.TERM_PRIORITY.get(term, len(self.TERM_PRIORITY))
 
-        for semester in sorted_semesters:
-            term = getattr(semester, "term", None)
-            if not term or term in term_labels:
-                continue
-
-            label = SemesterTerm(term).label if term in SemesterTerm.values else str(term).title()
-            term_labels[term] = label
-
-        return term_labels
-
-    def _extract_academic_years(self, sorted_semesters) -> set[tuple[int, int]]:
-        academic_years: set[tuple[int, int]] = set()
-
-        for semester in sorted_semesters:
-            year = getattr(semester, "year", None)
-            term = getattr(semester, "term", None)
-            if year is not None and term is not None:
-                academic_year = self._get_academic_year_range(year, term)
-                if academic_year:
-                    academic_years.add(academic_year)
-
-        return academic_years
-
-    def _get_academic_year_range(self, year: int, term: str) -> tuple[int, int] | None:
-        if term not in SemesterTerm.values:
-            return None
-        start = self.get_academic_year_start(year, SemesterTerm(term))
-        return (start, start + 1)
-
-    def _build_semester_terms(
-        self, term_labels: dict[str | SemesterTerm, str]
-    ) -> list[SemesterFilterOption]:
-        return [
-            SemesterFilterOption(value=str(term), label=term_labels[term])
-            for term in sorted(term_labels.keys(), key=self._get_term_priority)
-        ]
-
-    def _get_term_priority(self, value: str | SemesterTerm) -> int:
-        if isinstance(value, SemesterTerm):
-            return self.TERM_PRIORITY.get(value, len(self.TERM_PRIORITY))
-        elif value in SemesterTerm.values:
-            return self.TERM_PRIORITY.get(SemesterTerm(value), len(self.TERM_PRIORITY))
-        else:
-            return len(self.TERM_PRIORITY)
-
-    def _build_semester_years(
-        self, academic_years: set[tuple[int, int]]
-    ) -> list[SemesterFilterOption]:
-        """Build academic year filter options from academic year ranges.
+    def _build_semester_years(self, academic_year_starts: set[int]) -> list[SemesterFilterOption]:
+        """Build academic year filter options, newest first.
 
         Format: "start_year–end_year" (e.g., "2024–2025")
         """
         return [
-            SemesterFilterOption(value=f"{start_year}–{end_year}", label=f"{start_year}–{end_year}")
-            for start_year, end_year in sorted(academic_years, reverse=True)
+            SemesterFilterOption(value=f"{start}–{start + 1}", label=f"{start}–{start + 1}")
+            for start in sorted(academic_year_starts, reverse=True)
         ]

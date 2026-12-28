@@ -12,8 +12,6 @@ would propose it again.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -133,8 +131,6 @@ def kind_policy(kind: str) -> tuple[str, str]:
         return "write", ""
     if kind.startswith("new_"):
         return "manual", MANUAL_NEW_TEXT
-    if kind in {"merge_courses", "place_offering"}:
-        return "manual", MANUAL_BACKUP_TEXT
     if kind.startswith("teacher_"):
         return "manual", MANUAL_TEACHERS_TEXT
     return "manual", MANUAL_BACKUP_TEXT
@@ -162,7 +158,7 @@ def revert(approval_id: int, user: User, *, dry_run: bool) -> RevertResult:
     changes = applied
     writable = [change for change in applied if kind_policy(change.kind)[0] == "write"]
     try:
-        with _source_lock(source) as held:
+        with advisory_lock(LOCK_KEYS[source]) as held:
             if not held:
                 return _refuse(approval, "lock_held", applied, dry_run)
             changes = _applied_changes(original)
@@ -489,8 +485,6 @@ _OFFERING_FIELDS = (
 
 def _write_back(changes: list[SyncChange]) -> None:
     for change in changes:
-        if kind_policy(change.kind)[0] != "write":
-            continue
         pk = as_uuid(change.target_id)
         if pk is None:
             raise ValueError(f"revert_target_missing:{change.pk}")
@@ -671,9 +665,3 @@ def _semester(year: object, term: str) -> Semester:
         raise ValueError(f"revert_term_year:{year}") from None
     semester, _ = Semester.objects.get_or_create(year=year_value, term=term)
     return semester
-
-
-@contextmanager
-def _source_lock(source: str) -> Iterator[bool]:
-    with advisory_lock(LOCK_KEYS[source]) as acquired:
-        yield acquired

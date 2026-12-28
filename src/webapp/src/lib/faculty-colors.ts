@@ -33,48 +33,40 @@ const FACULTY_COLOR_MAP = {
 	},
 } as const;
 
-type ColorConfig = { bg: string; text: string; border: string; hex: string };
+type ColorConfig = { bg: string; text: string; hex: string };
 
 const COLOR_CLASS_MAP = {
 	purple: {
 		bg: "bg-faculty-purple/12",
 		text: "text-faculty-purple",
-		border: "border-transparent",
 	},
 	orange: {
 		bg: "bg-faculty-orange/12",
 		text: "text-faculty-orange",
-		border: "border-transparent",
 	},
 	rose: {
 		bg: "bg-faculty-rose/12",
 		text: "text-faculty-rose",
-		border: "border-transparent",
 	},
 	blue: {
 		bg: "bg-faculty-blue/12",
 		text: "text-faculty-blue",
-		border: "border-transparent",
 	},
 	green: {
 		bg: "bg-faculty-green/12",
 		text: "text-faculty-green",
-		border: "border-transparent",
 	},
 	yellow: {
 		bg: "bg-faculty-yellow/12",
 		text: "text-faculty-yellow",
-		border: "border-transparent",
 	},
 	teal: {
 		bg: "bg-faculty-teal/12",
 		text: "text-faculty-teal",
-		border: "border-transparent",
 	},
 	gray: {
 		bg: "bg-faculty-gray/12",
 		text: "text-faculty-gray",
-		border: "border-transparent",
 	},
 } satisfies Record<string, Omit<ColorConfig, "hex">>;
 
