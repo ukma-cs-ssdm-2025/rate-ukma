@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.core.management import call_command
+from django.db import DatabaseError
 
 import pytest
 from structlog.testing import capture_logs
@@ -17,6 +18,8 @@ from rating_app.exception.ukma_data_exceptions import (
 )
 from rating_app.models import (
     Faculty,
+    SyncApproval,
+    SyncApprovalOutcome,
     SyncChange,
     SyncChangeGroup,
     SyncChangeState,
@@ -416,7 +419,7 @@ def test_a_dropped_year_that_held_linked_offerings_is_still_short():
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_a_failed_auto_apply_is_logged_by_type_and_the_run_still_succeeds():
+def test_a_failed_auto_apply_is_logged_and_recorded_by_type_and_the_run_still_succeeds():
     fake = FakeUkmaData(faculties=(_faculty(name="Факультет тестових даних"),))
     secret = "teacher.person@example.test"
 
@@ -435,4 +438,36 @@ def test_a_failed_auto_apply_is_logged_by_type_and_the_run_still_succeeds():
     failed = [log for log in logs if log["event"] == "catalog_proposals_auto_apply_failed"]
     assert len(failed) == 1
     assert failed[0]["error"] == "RuntimeError"
+    assert secret not in repr(logs)
+    approval = SyncApproval.objects.get()
+    assert (approval.run, approval.user, approval.outcome, approval.error) == (
+        run,
+        None,
+        SyncApprovalOutcome.FAILED,
+        "apply_failed:RuntimeError",
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_a_failed_auto_apply_that_cannot_be_recorded_is_logged_by_type_only():
+    secret = "teacher.person@example.test"
+
+    with (
+        patch(f"{COMMAND}.waffle.switch_is_active", return_value=True),
+        patch(f"{COMMAND}.advisory_lock", lock_free),
+        patch(f"{COMMAND}.UkmaDataService", return_value=FakeUkmaData(faculties=(_faculty(),))),
+        patch(f"{COMMAND}.apply_by_policy", side_effect=RuntimeError(secret)),
+        patch.object(SyncApproval.objects, "create", side_effect=DatabaseError(secret)),
+        capture_logs() as logs,
+    ):
+        call_command("build_catalog_proposals")
+
+    failures = [log for log in logs if log["log_level"] == "error"]
+    assert [log["event"] for log in failures] == [
+        "catalog_proposals_auto_apply_failed",
+        "sync_auto_apply_failure_not_recorded",
+    ]
+    assert (failures[1]["err"], failures[1]["record_err"]) == ("RuntimeError", "DatabaseError")
+    assert not any("exc_info" in log for log in logs)
     assert secret not in repr(logs)

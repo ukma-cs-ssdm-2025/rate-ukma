@@ -1,21 +1,15 @@
 import json
 from dataclasses import asdict, dataclass
 from unittest.mock import Mock, patch
-from urllib.parse import urlencode
-
-from rest_framework.request import Request
-from rest_framework.response import Response
 
 import pytest
+from redis.exceptions import ConnectionError as RedisConnectionError
 
+from rateukma.caching import decorators
 from rateukma.caching.cache_manager import ICacheManager, InMemoryCacheManager, RedisCacheManager
-from rateukma.caching.decorators import (
-    invalidate_cache_for,
-    rcached,
-)
+from rateukma.caching.decorators import rcached
 from rateukma.caching.types_extensions import (
     CacheKeyContextProvider,
-    DRFResponseCacheTypeExtension,
     TypeAdapterCacheExtension,
 )
 
@@ -76,65 +70,6 @@ class TestCacheDataclasses:
         # cache key generation
         cache_key = ext.get_cache_key(lambda: None, (), {})
         assert "lambda" in cache_key
-
-
-@pytest.mark.integration
-@pytest.mark.usefixtures("cache_manager", "mock_redis_client")
-class TestCacheDRFResponses:
-    @pytest.mark.parametrize(
-        ("response", "expected_result"),
-        [
-            (
-                Response(
-                    {"data": "test"}, status=200, headers={"Content-Type": "application/json"}
-                ),
-                {
-                    "_wrapped": False,
-                    "data": "test",
-                    "status_code": 200,
-                    "headers": {"Content-Type": "application/json"},
-                },
-            ),
-            (
-                Response(
-                    ["item1", "item2"], status=200, headers={"Content-Type": "application/json"}
-                ),
-                {
-                    "_wrapped": True,
-                    "data": ["item1", "item2"],
-                    "status_code": 200,
-                    "headers": {"Content-Type": "application/json"},
-                },
-            ),
-        ],
-    )
-    def test_cache_drf_responses(self, response, expected_result, cache_key_context_provider):
-        # Arrange
-        ext = DRFResponseCacheTypeExtension(cache_key_context_provider)
-
-        mock_request = Mock(spec=Request)
-        mock_request.method = "GET"
-        mock_request.path = "/api/test"
-        mock_request.query_params = {"param": "value"}
-        mock_request.headers = {"Content-Type": "application/json"}
-
-        # Act and Assert - serialize
-        result = ext.serialize(response, Response)
-        assert result == expected_result
-
-        # Act and Assert - deserialize
-        deserialized = ext.deserialize(result, Response)
-        assert isinstance(deserialized, Response)
-        assert deserialized.data == response.data
-        assert deserialized.status_code == response.status_code
-        assert deserialized.headers == response.headers
-
-        # Act and Assert - get cache key
-        cache_key = ext.get_cache_key(lambda: None, (mock_request,), {})
-        expected_func_pattern = (
-            f"{mock_request.method}:{mock_request.path}?{urlencode(mock_request.query_params)}"
-        )
-        assert expected_func_pattern in cache_key
 
 
 @pytest.mark.integration
@@ -202,6 +137,46 @@ class TestRCachedComponents:
 
 
 @pytest.mark.integration
+class TestRCachedOverRedis:
+    @dataclass(frozen=True)
+    class _Course:
+        title: str
+
+    @pytest.fixture
+    def get_course(self, cache_manager, monkeypatch):
+        monkeypatch.setattr(decorators, "redis_cache_manager", lambda: cache_manager)
+
+        @rcached(ttl=60, versioned_by="courses:list")
+        def get_course(course_id: str) -> TestRCachedOverRedis._Course:
+            return self._Course(title="computed")
+
+        return get_course
+
+    @pytest.fixture
+    def stored_key(self, get_course) -> str:
+        name = f"{get_course.__module__}.{get_course.__qualname__}"
+        return f"""test:{name}:{{"arg_0": "'c1'"}}:v:courses:list=3"""
+
+    def test_reads_an_already_stored_entry(self, get_course, stored_key, mock_redis_client):
+        stored = {"test:version:courses:list": b"3", stored_key: b'{"title": "stored"}'}
+        mock_redis_client.get.side_effect = stored.get
+
+        assert get_course("c1") == self._Course(title="stored")
+
+    def test_stores_a_miss_in_the_same_format(self, get_course, stored_key, mock_redis_client):
+        mock_redis_client.get.side_effect = {"test:version:courses:list": b"3"}.get
+
+        assert get_course("c1") == self._Course(title="computed")
+        mock_redis_client.setex.assert_called_once_with(stored_key, 60, b'{"title": "computed"}')
+
+    def test_computes_the_value_when_redis_is_down(self, get_course, mock_redis_client):
+        mock_redis_client.get.side_effect = RedisConnectionError("down")
+        mock_redis_client.setex.side_effect = RedisConnectionError("down")
+
+        assert get_course("c1") == self._Course(title="computed")
+
+
+@pytest.mark.integration
 class TestInvalidatePatternSkipKeys:
     SESSION_MARKER = "django.contrib.sessions"
 
@@ -243,75 +218,3 @@ class TestInvalidatePatternSkipKeys:
         assert deleted == 1
         assert manager.get("course:1") is None
         assert manager.get("1:django.contrib.sessions.cache<abc123>") == "session-data"
-
-
-@pytest.mark.integration
-class TestCacheInvalidation:
-    class _TestService:
-        pass
-
-    def test_invalidate_cache_with_custom_pattern(self, cache_manager, mock_redis_client):
-        with (
-            patch("rateukma.caching.decorators.redis_cache_manager", return_value=cache_manager),
-            patch.object(cache_manager, "invalidate_pattern") as mock_invalidate,
-        ):
-            # Arrange
-            return_value = "executed"
-            pattern = "custom:*"
-
-            @invalidate_cache_for(patterns=pattern)
-            def test_operation():
-                return return_value
-
-            # Act
-            result = test_operation()
-
-            # Assert
-            assert result == return_value
-            mock_invalidate.assert_called_with(pattern)
-
-    def test_invalidate_cache_with_method_name(self, cache_manager, mock_redis_client):
-        service_instance = self._TestService()
-
-        with (
-            patch("rateukma.caching.decorators.redis_cache_manager", return_value=cache_manager),
-            patch.object(cache_manager, "invalidate_pattern") as mock_invalidate,
-        ):
-            # Arrange
-            return_value = "executed"
-            method_name = "test_method"
-            expected_pattern = f"*{service_instance.__class__.__name__}.{method_name}*"
-
-            @invalidate_cache_for(method_name)
-            def test_operation(self):
-                return return_value
-
-            # Act
-            result = test_operation(service_instance)
-
-            # Assert
-            assert result == return_value
-            mock_invalidate.assert_called_with(expected_pattern)
-
-    def test_invalidate_cache_with_multiple_patterns(self, cache_manager, mock_redis_client):
-        with (
-            patch("rateukma.caching.decorators.redis_cache_manager", return_value=cache_manager),
-            patch.object(cache_manager, "invalidate_pattern") as mock_invalidate,
-        ):
-            # Arrange
-            return_value = "executed"
-            patterns = ["pattern1:*", "pattern2:*", "*common*"]
-
-            @invalidate_cache_for(patterns=patterns)
-            def test_operation():
-                return return_value
-
-            # Act
-            result = test_operation()
-
-            # Assert
-            assert result == return_value
-            assert mock_invalidate.call_count == len(patterns)
-            mock_invalidate.assert_any_call("pattern1:*")
-            mock_invalidate.assert_any_call("pattern2:*")
-            mock_invalidate.assert_any_call("*common*")

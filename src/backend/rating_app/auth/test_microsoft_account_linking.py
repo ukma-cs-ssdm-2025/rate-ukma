@@ -2,6 +2,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 
 from rating_app.auth.microsoft_account_adapters import MicrosoftSocialAccountAdapter
 from rating_app.models import Student
@@ -26,12 +27,17 @@ def http_request() -> MagicMock:
 
 @pytest.mark.django_db
 @pytest.mark.integration
+@patch("requests.Session.request", side_effect=requests.ConnectionError)
 def test_oauth_existing_user_reconnects_to_account(
-    adapter: MicrosoftSocialAccountAdapter, http_request: MagicMock, settings, user_factory
+    photo_download: MagicMock,
+    adapter: MicrosoftSocialAccountAdapter,
+    http_request: MagicMock,
+    user_factory,
+    student_factory,
 ):
-    settings.LOGIN_ERROR_URL = "/login-error"
     email = "returning@ukma.edu.ua"
     user = user_factory(email=email)
+    student_factory(email=email, user=user)
     sociallogin = _make_social_login(email)
 
     with patch(
@@ -41,9 +47,10 @@ def test_oauth_existing_user_reconnects_to_account(
     ) as mock_super:
         result = adapter.pre_social_login(http_request, sociallogin)
 
+    photo_download.assert_called_once()
     sociallogin.connect.assert_called_once_with(http_request, user)
     assert result == "ok"
-    mock_super.assert_called_once()
+    mock_super.assert_called_once_with(adapter, http_request, sociallogin)
 
 
 @pytest.mark.django_db

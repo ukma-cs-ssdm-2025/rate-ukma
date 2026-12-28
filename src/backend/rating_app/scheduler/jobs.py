@@ -3,7 +3,9 @@
 Each job is a management command run once a day at a UTC wall-clock time,
 the time zone Django, the logs and Grafana use. ``lock_key`` is the job's
 Postgres advisory lock, fixed for good: two schedulers, or a scheduler and a
-manual run, never run one job at once. Adding a job is one line here.
+manual run, never run one job at once. Adding a job is one line here,
+and one in the ``analytics.nightly_sync`` view, which the nightly update alert
+reads. The alert expects every job to finish by 05:00 UTC.
 """
 
 import datetime

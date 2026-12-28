@@ -7,7 +7,7 @@ from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import models
 from django.db.models import Manager
 
-from .choices import EnrollmentStatus, ExamType
+from .choices import ExamType
 from .course import Course
 from .instructor import Instructor
 from .semester import Semester
@@ -63,13 +63,3 @@ class CourseOffering(models.Model):
             f"<CourseOffering id={self.id} code={self.code} "
             f"name={self.course.title} semester={self.semester}>"
         )
-
-    @property
-    def occupied_seats(self) -> int:
-        return self.enrollments.filter(status=EnrollmentStatus.ENROLLED).count()
-
-    @property
-    def free_seats(self):
-        if self.max_students is None:
-            return None
-        return max(self.max_students - self.occupied_seats, 0)

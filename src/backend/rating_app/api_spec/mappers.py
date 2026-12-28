@@ -30,18 +30,15 @@ class PydanticToOpenApiRequestMapper(
         required_fields = set(schema.get("required", []))
 
         for field_name, field_info in properties.items():
-            param_name: str = field_info.get("serialization_alias") or field_name
-            field_schema: dict[str, Any] = properties.get(field_name, {})
-
             openapi_type: OpenApiTypes | None = None
             enum: list[str] | None = None
             many = False
 
-            field_type = self._get_field_type(field_schema, definitions)
+            field_type = self._get_field_type(field_info, definitions)
 
             if field_type == "array":
                 many = True
-                items_schema = self._get_array_items_schema(field_schema, definitions)
+                items_schema = self._get_array_items_schema(field_info, definitions)
                 if items_schema is None:
                     logger.warning(
                         "unknown_array_items_skipped",
@@ -53,7 +50,7 @@ class PydanticToOpenApiRequestMapper(
                 enum = self._get_enum(items_schema, definitions)
             else:
                 openapi_type = self._get_openapi_type(field_type)
-                enum = self._get_enum(field_schema, definitions)
+                enum = self._get_enum(field_info, definitions)
 
             if openapi_type is None:
                 logger.warning(
@@ -63,14 +60,17 @@ class PydanticToOpenApiRequestMapper(
                 )
                 continue
 
-            description = field_info.get("description", "")
-            required = field_name in required_fields
-
-            param = self._build_param(
-                param_name, openapi_type, description, required, enum, location, many
+            params.append(
+                OpenApiParameter(
+                    name=field_name,
+                    type=openapi_type,
+                    location=location,
+                    description=field_info.get("description", ""),
+                    required=field_name in required_fields,
+                    enum=enum,
+                    many=many,
+                )
             )
-
-            params.append(param)
 
         return params
 
@@ -114,15 +114,11 @@ class PydanticToOpenApiRequestMapper(
 
         return None
 
+    def _resolve_ref(self, ref: str, definitions: dict[str, Any]) -> dict[str, Any]:
+        return definitions[ref.removeprefix("#/$defs/")]
+
     def _resolve_ref_type(self, ref: str, definitions: dict[str, Any]) -> FieldType:
-        if not ref.startswith("#/$defs/"):
-            return None
-
-        def_name = ref.replace("#/$defs/", "")
-        def_schema = definitions.get(def_name)
-        if def_schema is None:
-            return None
-
+        def_schema = self._resolve_ref(ref, definitions)
         if "enum" in def_schema:
             return def_schema.get("type", "string")
 
@@ -153,10 +149,7 @@ class PydanticToOpenApiRequestMapper(
         items = field_schema.get("items")
         if items is not None:
             ref = items.get("$ref")
-            if ref and ref.startswith("#/$defs/"):
-                def_name = ref.replace("#/$defs/", "")
-                return definitions.get(def_name)
-            return items
+            return self._resolve_ref(ref, definitions) if ref else items
 
         # Optional array in anyOf: {"anyOf": [{"type": "array", "items": {...}}, ...]}
         for union_type in field_schema.get("anyOf", []):
@@ -174,7 +167,7 @@ class PydanticToOpenApiRequestMapper(
 
         ref = field_schema.get("$ref")
         if ref is not None:
-            return self._resolve_ref_enum(ref, definitions)
+            return self._resolve_ref(ref, definitions).get("enum")
 
         # optional enum
         if "anyOf" in field_schema:
@@ -185,7 +178,7 @@ class PydanticToOpenApiRequestMapper(
                 # resolve $ref type
                 ref = union_type.get("$ref")
                 if ref is not None:
-                    enum_values = self._resolve_ref_enum(ref, definitions)
+                    enum_values = self._resolve_ref(ref, definitions).get("enum")
                     if enum_values is not None:
                         return enum_values
 
@@ -194,34 +187,3 @@ class PydanticToOpenApiRequestMapper(
                     return union_type["enum"]
 
         return None
-
-    def _resolve_ref_enum(self, ref: str, definitions: dict[str, Any]) -> list[str] | None:
-        if not ref.startswith("#/$defs/"):
-            return None
-
-        def_name = ref.replace("#/$defs/", "")
-        def_schema = definitions.get(def_name)
-        if def_schema is None:
-            return None
-
-        return def_schema.get("enum")
-
-    def _build_param(
-        self,
-        param_name: str,
-        openapi_type: OpenApiTypes,
-        description: str,
-        required: bool,
-        enum: list[str] | None,
-        location: Location = OpenApiParameter.QUERY,
-        many: bool = False,
-    ) -> OpenApiParameter:
-        return OpenApiParameter(
-            name=param_name,
-            type=openapi_type,
-            location=location,
-            description=description,
-            required=required,
-            enum=enum,
-            many=many,
-        )

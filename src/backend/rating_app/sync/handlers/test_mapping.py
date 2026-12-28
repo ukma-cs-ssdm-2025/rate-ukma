@@ -7,7 +7,6 @@ the source superseded before the delete, and the target's aggregates recomputed.
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 from datetime import timedelta
 from typing import Any
 
@@ -29,21 +28,15 @@ from rating_app.models import (
     SyncRunStatus,
     SyncSource,
 )
-from rating_app.sync import apply
 from rating_app.sync.apply import approve
 from rating_app.sync.handlers import ChangeStaleError
 from rating_app.sync.handlers import mapping as mapping_handlers
 from rating_app.sync.kinds import KIND_BY_NAME
 
 
-@contextmanager
-def _lock_free(_key: int):
-    yield True
-
-
 @pytest.fixture(autouse=True)
-def lock_free(monkeypatch):
-    monkeypatch.setattr(apply, "advisory_lock", _lock_free)
+def lock_free(free_sync_lock):
+    """Every test here needs the lock free."""
 
 
 @pytest.fixture

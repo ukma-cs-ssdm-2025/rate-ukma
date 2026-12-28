@@ -155,240 +155,38 @@ def test_course_grouper_handles_different_academic_years(course_grouper):
     assert years == {2025, 2024}
 
 
-def test_course_grouper_filters_zero_credits(course_grouper):
-    # Arrange
-    valid_course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Valid Course",
-        "id": "550001",
-        "credits": 4.0,
-        "hours": 120,
-        "year": 3,
-        "faculty": "Факультет інформатики",
-        "department": "Кафедра програмної інженерії",
-        "education_level": "Бакалавр",
-        "academic_year": "2025–2026",
-        "semesters": ["семестр 1"],
-        "limits": {
-            "max_students": 30,
-            "max_groups": 3,
-            "group_size_min": 8,
-            "group_size_max": 15,
-        },
-    }
+@pytest.mark.parametrize(
+    ("credits", "hours", "kept"),
+    [
+        pytest.param(0.0, 120, False, id="zero-credits"),
+        pytest.param(4.0, 0, False, id="zero-hours"),
+        pytest.param(-1.0, 120, False, id="negative-credits"),
+        pytest.param(4.0, -5, False, id="negative-hours"),
+        pytest.param(None, None, True, id="unknown-credits-and-hours"),
+    ],
+)
+def test_course_grouper_drops_non_positive_credits_or_hours(course_grouper, credits, hours, kept):
+    def course(title, credits, hours):
+        return ParsedCourseDetails(
+            **_course_kwargs(
+                url="https://example.com/course/550001",
+                id="550001",
+                title=title,
+                credits=credits,
+                hours=hours,
+                faculty="Факультет інформатики",
+                department="Кафедра програмної інженерії",
+                semesters=["семестр 1"],
+                status=None,
+                format=None,
+            )
+        )
 
-    zero_credit_course_data = {
-        "url": "https://my.ukma.edu.ua/course/550002",
-        "title": "Zero Credits Course",
-        "id": "550002",
-        "credits": 0.0,
-        "hours": 120,
-        "year": 3,
-        "faculty": "Факультет інформатики",
-        "department": "Кафедра програмної інженерії",
-        "education_level": "Бакалавр",
-        "academic_year": "2025–2026",
-        "semesters": ["семестр 1"],
-        "limits": {
-            "max_students": 30,
-            "max_groups": 3,
-            "group_size_min": 8,
-            "group_size_max": 15,
-        },
-    }
-
-    valid_course = ParsedCourseDetails(**valid_course_data)
-    zero_credit_course = ParsedCourseDetails(**zero_credit_course_data)
-
-    # Act
-    result = course_grouper.group_course_offerings([valid_course, zero_credit_course])
-
-    # Assert
-    assert len(result) == 1
-    assert result[0].title == "Valid Course"
-
-
-def test_course_grouper_filters_zero_hours(course_grouper):
-    # Arrange
-    valid_course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Valid Course",
-        "id": "550001",
-        "credits": 4.0,
-        "hours": 120,
-        "year": 3,
-        "faculty": "Факультет інформатики",
-        "department": "Кафедра програмної інженерії",
-        "education_level": "Бакалавр",
-        "academic_year": "2025–2026",
-        "semesters": ["семестр 1"],
-        "limits": {
-            "max_students": 30,
-            "max_groups": 3,
-            "group_size_min": 8,
-            "group_size_max": 15,
-        },
-    }
-
-    zero_hours_course_data = {
-        "url": "https://my.ukma.edu.ua/course/550002",
-        "title": "Zero Hours Course",
-        "id": "550002",
-        "credits": 4.0,
-        "hours": 0,
-        "year": 3,
-        "faculty": "Факультет інформатики",
-        "department": "Кафедра програмної інженерії",
-        "education_level": "Бакалавр",
-        "academic_year": "2025–2026",
-        "semesters": ["семестр 1"],
-        "limits": {
-            "max_students": 30,
-            "max_groups": 3,
-            "group_size_min": 8,
-            "group_size_max": 15,
-        },
-    }
-
-    valid_course = ParsedCourseDetails(**valid_course_data)
-    zero_hours_course = ParsedCourseDetails(**zero_hours_course_data)
-
-    # Act
-    result = course_grouper.group_course_offerings([valid_course, zero_hours_course])
-
-    # Assert
-    assert len(result) == 1
-    assert result[0].title == "Valid Course"
-
-
-def test_course_grouper_filters_negative_credits_and_hours(course_grouper):
-    # Arrange
-    valid_course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Valid Course",
-        "id": "550001",
-        "credits": 4.0,
-        "hours": 120,
-        "year": 3,
-        "faculty": "Факультет інформатики",
-        "department": "Кафедра програмної інженерії",
-        "education_level": "Бакалавр",
-        "academic_year": "2025–2026",
-        "semesters": ["семестр 1"],
-        "limits": {
-            "max_students": 30,
-            "max_groups": 3,
-            "group_size_min": 8,
-            "group_size_max": 15,
-        },
-    }
-
-    negative_credits_course_data = {
-        "url": "https://my.ukma.edu.ua/course/550002",
-        "title": "Negative Credits Course",
-        "id": "550002",
-        "credits": -1.0,
-        "hours": 120,
-        "year": 3,
-        "faculty": "Факультет інформатики",
-        "department": "Кафедра програмної інженерії",
-        "education_level": "Бакалавр",
-        "academic_year": "2025–2026",
-        "semesters": ["семестр 1"],
-        "limits": {
-            "max_students": 30,
-            "max_groups": 3,
-            "group_size_min": 8,
-            "group_size_max": 15,
-        },
-    }
-
-    negative_hours_course_data = {
-        "url": "https://my.ukma.edu.ua/course/550003",
-        "title": "Negative Hours Course",
-        "id": "550003",
-        "credits": 4.0,
-        "hours": -5,
-        "year": 3,
-        "faculty": "Факультет інформатики",
-        "department": "Кафедра програмної інженерії",
-        "education_level": "Бакалавр",
-        "academic_year": "2025–2026",
-        "semesters": ["семестр 1"],
-        "limits": {
-            "max_students": 30,
-            "max_groups": 3,
-            "group_size_min": 8,
-            "group_size_max": 15,
-        },
-    }
-
-    valid_course = ParsedCourseDetails(**valid_course_data)
-    negative_credits_course = ParsedCourseDetails(**negative_credits_course_data)
-    negative_hours_course = ParsedCourseDetails(**negative_hours_course_data)
-
-    # Act
     result = course_grouper.group_course_offerings(
-        [valid_course, negative_credits_course, negative_hours_course]
+        [course("Valid", 4.0, 120), course("Checked", credits, hours)]
     )
 
-    # Assert
-    assert len(result) == 1
-    assert result[0].title == "Valid Course"
-
-
-def test_course_grouper_keeps_none_credits_and_hours(course_grouper):
-    # Arrange
-    valid_course_data = {
-        "url": "https://my.ukma.edu.ua/course/550001",
-        "title": "Valid Course",
-        "id": "550001",
-        "credits": 4.0,
-        "hours": 120,
-        "year": 3,
-        "faculty": "Факультет інформатики",
-        "department": "Кафедра програмної інженерії",
-        "education_level": "Бакалавр",
-        "academic_year": "2025–2026",
-        "semesters": ["семестр 1"],
-        "limits": {
-            "max_students": 30,
-            "max_groups": 3,
-            "group_size_min": 8,
-            "group_size_max": 15,
-        },
-    }
-
-    none_values_course_data = {
-        "url": "https://my.ukma.edu.ua/course/550002",
-        "title": "None Values Course",
-        "id": "550002",
-        "credits": None,
-        "hours": None,
-        "year": 3,
-        "faculty": "Факультет інформатики",
-        "department": "Кафедра програмної інженерії",
-        "education_level": "Бакалавр",
-        "academic_year": "2025–2026",
-        "semesters": ["семестр 1"],
-        "limits": {
-            "max_students": 30,
-            "max_groups": 3,
-            "group_size_min": 8,
-            "group_size_max": 15,
-        },
-    }
-
-    valid_course = ParsedCourseDetails(**valid_course_data)
-    none_values_course = ParsedCourseDetails(**none_values_course_data)
-
-    # Act
-    result = course_grouper.group_course_offerings([valid_course, none_values_course])
-
-    # Assert
-    assert len(result) == 2
-    titles = {course.title for course in result}
-    assert titles == {"Valid Course", "None Values Course"}
+    assert [grouped.title for grouped in result] == (["Valid", "Checked"] if kept else ["Valid"])
 
 
 def test_course_grouper_propagates_specialities_to_offerings(course_grouper, sample_course):

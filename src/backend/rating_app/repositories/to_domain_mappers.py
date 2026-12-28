@@ -749,4 +749,7 @@ class PlanCourseSourceMapper:
             title=model.title,
             faculty_name=model.department.faculty.name,
             offerings=tuple(self._offering_mapper.process(offering) for offering in offerings),
+            education_level=(
+                EducationLevel(model.education_level) if model.education_level else None
+            ),
         )

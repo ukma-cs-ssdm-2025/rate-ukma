@@ -199,6 +199,9 @@ jobs:
 
       - name: Run tests with pytest and coverage
         working-directory: ${{ env.BACKEND_DIR }}
+        env:
+          # Python 3.12's own line events: the same line coverage, collected faster.
+          COVERAGE_CORE: sysmon
         run: |
           uv run pytest --cov=. --cov-report=html --cov-report=xml --junitxml=junit.xml --cov-report=term-missing:skip-covered
 
@@ -272,7 +275,7 @@ jobs:
 
       - name: Install Chromium for the layout checks
         working-directory: ${{ env.WEBAPP_DIR }}
-        run: pnpm exec playwright install chromium --with-deps
+        run: pnpm exec playwright install chromium
 
       - name: Run layout checks in a real browser
         working-directory: ${{ env.WEBAPP_DIR }}

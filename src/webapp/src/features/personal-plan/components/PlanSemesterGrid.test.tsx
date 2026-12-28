@@ -116,6 +116,51 @@ describe("PlanSemesterGrid", () => {
 		);
 	});
 
+	it("turns a chosen main course into a backup but not a compulsory one", async () => {
+		const planActions = actions();
+		render(
+			<PlanSemesterGrid
+				studyYear={3}
+				semesters={semesters}
+				showBackups
+				actions={planActions}
+			/>,
+		);
+
+		expect(
+			screen.queryByRole("button", { name: "Зробити запасною: Бази даних" }),
+		).toBeNull();
+		await userEvent.click(
+			screen.getByRole("button", {
+				name: "Зробити запасною: Хмарні обчислення",
+			}),
+		);
+		expect(planActions.demote).toHaveBeenCalledWith(
+			{ study_year: 3, semester_term: "FALL" },
+			"Хмарні обчислення",
+		);
+	});
+
+	it("hides the backup action while backups are hidden", () => {
+		render(
+			<PlanSemesterGrid
+				studyYear={3}
+				semesters={semesters}
+				showBackups={false}
+				actions={actions()}
+			/>,
+		);
+
+		expect(
+			screen.queryByRole("button", {
+				name: "Зробити запасною: Хмарні обчислення",
+			}),
+		).toBeNull();
+		expect(
+			screen.getByRole("button", { name: "Прибрати Хмарні обчислення" }),
+		).toBeTruthy();
+	});
+
 	it("is read-only without actions", () => {
 		render(
 			<PlanSemesterGrid studyYear={1} semesters={semesters} showBackups />,

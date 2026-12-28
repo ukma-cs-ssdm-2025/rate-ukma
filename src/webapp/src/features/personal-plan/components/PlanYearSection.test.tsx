@@ -112,9 +112,8 @@ describe("PlanYearSection yearly credits (US-6.1)", () => {
 	});
 
 	it("does not judge a year that is already done", () => {
-		renderYear(yearWith("12", "done"), null);
+		renderYear(yearWith("12", "done"), "below");
 
 		expect(screen.queryByTestId(testIds.personalPlan.limitWarning)).toBeNull();
-		expect(screen.queryByText(/норма/)).toBeNull();
 	});
 });

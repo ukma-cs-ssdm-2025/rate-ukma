@@ -45,8 +45,6 @@ on:
         required: false
       MICROSOFT_CLIENT_SECRET:
         required: false
-      MICROSOFT_TENANT_ID:
-        required: false
       SENTRY_DSN_BACKEND:
         required: false
       VITE_SENTRY_DSN_FRONTEND:
@@ -172,7 +170,6 @@ jobs:
           DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
           MICROSOFT_CLIENT_ID: ${{ secrets.MICROSOFT_CLIENT_ID }}
           MICROSOFT_CLIENT_SECRET: ${{ secrets.MICROSOFT_CLIENT_SECRET }}
-          MICROSOFT_TENANT_ID: ${{ secrets.MICROSOFT_TENANT_ID }}
           CORPORATE_EMAIL: ${{ secrets.CORPORATE_EMAIL }}
           CORPORATE_PASSWORD: ${{ secrets.CORPORATE_PASSWORD }}
           SENTRY_DSN_BACKEND: ${{ secrets.SENTRY_DSN_BACKEND }}

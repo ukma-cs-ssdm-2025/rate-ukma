@@ -199,13 +199,11 @@ def _answers(keys: Sequence[tuple[str, str]]) -> dict[tuple[str, str], dict[str,
 def _load_courses(
     course_ids: Iterable[str], offering_ids: Iterable[str]
 ) -> dict[str, dict[str, Any]]:
-    course_uuids = as_uuids(course_ids)
-    if offering_ids:
-        course_uuids |= set(
-            CourseOffering.objects.filter(pk__in=as_uuids(offering_ids)).values_list(
-                "course_id", flat=True
-            )
+    course_uuids = as_uuids(course_ids) | set(
+        CourseOffering.objects.filter(pk__in=as_uuids(offering_ids)).values_list(
+            "course_id", flat=True
         )
+    )
     if not course_uuids:
         return {}
     offerings: dict[str, list[dict[str, Any]]] = defaultdict(list)

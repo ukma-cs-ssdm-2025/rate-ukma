@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-from contextlib import contextmanager
 from typing import Any
 
 from django.core.management import call_command
@@ -21,8 +20,7 @@ from rating_app.models import (
     SyncSource,
 )
 from rating_app.models.choices import EnrollmentStatus
-from rating_app.sync import apply, decisions
-from rating_app.sync import revert as revert_service
+from rating_app.sync import decisions
 from rating_app.sync.apply import apply_by_policy, approve, reject
 from rating_app.sync.handlers import ChangeStaleError
 from rating_app.sync.handlers.enrollments import (
@@ -35,15 +33,9 @@ from rating_app.sync.kinds import KIND_BY_NAME, NEVER_AUTO_KINDS
 APPLIED = SyncApprovalOutcome.APPLIED
 
 
-@contextmanager
-def _lock_free(_key: int):
-    yield True
-
-
 @pytest.fixture(autouse=True)
-def free_locks(monkeypatch):
-    monkeypatch.setattr(apply, "advisory_lock", _lock_free)
-    monkeypatch.setattr(revert_service, "advisory_lock", _lock_free)
+def free_locks(free_sync_lock):
+    """Every test here needs the lock free."""
 
 
 @pytest.fixture
@@ -83,22 +75,20 @@ def _enrollment_after(offering, student: str, status: str) -> dict[str, Any]:
     }
 
 
-def test_every_enrollment_kind_needs_a_person():
+def test_only_additions_can_apply_without_a_person():
     kinds = {name for name, kind in KIND_BY_NAME.items() if kind.source == SyncSource.ENROLLMENTS}
 
-    assert kinds == {
+    assert kinds - set(NEVER_AUTO_KINDS) == {"new_student", "new_enrollment"}
+    assert kinds & set(NEVER_AUTO_KINDS) == {
         "link_student",
-        "new_student",
-        "new_enrollment",
         "change_enrollment",
         "dropped_enrollment",
     }
-    assert kinds <= set(NEVER_AUTO_KINDS)
 
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_the_nightly_job_applies_no_enrollment_change(
+def test_a_new_enrollment_waits_while_its_policy_is_not_auto(
     make_change, run, student_factory, course_offering_factory
 ):
     offering = course_offering_factory()

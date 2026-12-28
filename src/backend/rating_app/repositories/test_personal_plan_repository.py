@@ -49,6 +49,21 @@ def test_get_speciality_attendance_skips_dropped_courses_and_other_levels(
 
 @pytest.mark.django_db
 @pytest.mark.integration
+def test_get_speciality_attendance_leaves_out_bachelor_courses_of_master_students(
+    repo, student_factory, course_factory, course_offering_factory, enrollment_factory
+):
+    master = student_factory(education_level=EducationLevel.MASTER)
+    for level in (EducationLevel.BACHELOR, EducationLevel.MASTER):
+        offering = course_offering_factory(course=course_factory(education_level=level))
+        enrollment_factory(student=master, offering=offering, status=EnrollmentStatus.ENROLLED)
+
+    attendance = repo.get_speciality_attendance(master.speciality_id, EducationLevel.MASTER)
+
+    assert [row.course_id for row in attendance] == [offering.course_id]
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
 def test_get_offerings_with_enrollments_leaves_out_offerings_nobody_attended(
     repo, course_offering_factory, enrollment_factory
 ):

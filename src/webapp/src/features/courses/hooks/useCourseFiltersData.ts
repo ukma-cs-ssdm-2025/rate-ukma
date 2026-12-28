@@ -57,7 +57,6 @@ export type EducationLevelToggle = {
 };
 
 export type FilterGroupConfig = {
-	id: "rating" | "semester" | "structure";
 	label: string;
 	activeCount: number;
 };
@@ -341,7 +340,6 @@ export function useCourseFiltersData({
 		groups: {
 			rating: {
 				config: {
-					id: "rating",
 					label: "Рейтинг",
 					activeCount: ratingActiveCount,
 				},
@@ -349,7 +347,6 @@ export function useCourseFiltersData({
 			},
 			semester: {
 				config: {
-					id: "semester",
 					label: "Семестр",
 					activeCount: semesterActiveCount,
 				},
@@ -362,7 +359,6 @@ export function useCourseFiltersData({
 			},
 			structure: {
 				config: {
-					id: "structure",
 					label: "Структура",
 					activeCount: structureActiveCount,
 				},

@@ -3,9 +3,6 @@ from collections.abc import Callable
 from dataclasses import asdict, is_dataclass
 from typing import Any, Protocol, TypeVar, get_origin
 
-from rest_framework.request import Request
-from rest_framework.response import Response
-
 from pydantic import BaseModel, TypeAdapter
 
 from ..protocols.generic import IProvider
@@ -95,81 +92,6 @@ class TypeAdapterCacheExtension(ICacheTypeExtension[Any]):
         return adapter
 
 
-# TODO: prevent caching non-2xx responses
-class DRFResponseCacheTypeExtension(ICacheTypeExtension[Response]):
-    def __init__(self, cache_key_provider: CacheKeyContextProvider):
-        self._cache_key_provider = cache_key_provider
-
-    def get_cache_key(self, func: Callable, args: tuple, kwargs: dict) -> str:
-        request = None
-        request_index = None
-        for i, arg in enumerate(args):
-            if isinstance(arg, Request):
-                request = arg
-                request_index = i
-                break
-
-        func_name = f"{func.__module__}.{func.__qualname__}"
-
-        if request is None:
-            return self._cache_key_provider.provide(func, args, kwargs)
-
-        query_string = "&".join(f"{k}={v}" for k, v in sorted(request.query_params.items()))
-        path_with_query = (
-            f"{request.method}:{request.path}?{query_string}"
-            if query_string
-            else f"{request.method}:{request.path}"
-        )
-
-        filtered_args = args
-        if request_index is not None:
-            filtered_args = args[:request_index] + args[request_index + 1 :]
-
-        if filtered_args or kwargs:
-            params_key = self._cache_key_provider.provide(func, filtered_args, kwargs)
-            params_part = params_key[len(func_name) + 1 :]
-            return f"{func_name}:{path_with_query}:{params_part}"
-        else:
-            return f"{func_name}:{path_with_query}"
-
-    def serialize(self, value: Response, value_type: type[Response]) -> JSON_Serializable:
-        reserved_keys = {"_wrapped", "status_code", "headers"}
-
-        if isinstance(value.data, dict) and not reserved_keys.intersection(value.data.keys()):
-            #  no reserved keys are present
-            return {
-                "_wrapped": False,
-                **value.data,
-                "status_code": value.status_code,
-                "headers": dict(value.headers),
-            }
-
-        return {
-            "_wrapped": True,
-            "data": value.data,
-            "status_code": value.status_code,
-            "headers": dict(value.headers),
-        }
-
-    def deserialize(self, data: JSON_Serializable, value_type: type[Response]) -> Response:
-        if not isinstance(data, dict):
-            raise TypeError(f"Expected dict for Response deserialization, got {type(data)}")
-
-        response_headers = data.get("headers", {})
-        response_status = data.get("status_code", 200)
-        is_wrapped = data.get("_wrapped")
-
-        if is_wrapped:
-            return Response(data=data["data"], status=response_status, headers=response_headers)
-
-        payload = {
-            key: value
-            for key, value in data.items()
-            if key not in {"_wrapped", "status_code", "headers"}
-        }
-        return Response(data=payload, status=response_status, headers=response_headers)
-
-
 class CacheTypeExtensionRegistry:
     TYPEADAPTER_SUPPORTED_TYPES = [int, float, str, bool, list, dict, tuple, type(None), BaseModel]
 
@@ -180,9 +102,6 @@ class CacheTypeExtensionRegistry:
     ):
         self._extensions = custom_extensions
         self._generic = generic_extension
-
-    def register(self, value_type: type, extension: ICacheTypeExtension) -> None:
-        self._extensions[value_type] = extension
 
     def get_extension(self, extension_type: type) -> ICacheTypeExtension:
         origin = get_origin(extension_type)

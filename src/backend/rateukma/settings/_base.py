@@ -124,6 +124,8 @@ DATABASES = {
         "CONN_HEALTH_CHECKS": True,
         "OPTIONS": {
             "connect_timeout": 10,
+            # Compiling a query with JIT took up to 90% of a slow course filter's time.
+            "options": "-c jit=off",
         },
     }
 }
@@ -283,7 +285,7 @@ SOCIALACCOUNT_PROVIDERS = {
             {
                 "client_id": config("MICROSOFT_CLIENT_ID"),
                 "secret": config("MICROSOFT_CLIENT_SECRET"),
-                "tenant": config("MICROSOFT_TENANT_ID", default="common"),
+                "settings": {"tenant": config("MICROSOFT_TENANT_ID", default="common")},
             }
         ],
         "SCOPE": [

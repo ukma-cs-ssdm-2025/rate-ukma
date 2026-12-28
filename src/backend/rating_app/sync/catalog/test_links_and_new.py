@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from rating_app.application_schemas import ukma_data_api as ud
@@ -22,6 +24,8 @@ from rating_app.sync.snapshot import (
     RuCourse,
     RuDepartment,
     RuFaculty,
+    RuInstructor,
+    RuInstructorLink,
     RuOffering,
     UkmaDataSnapshot,
 )
@@ -441,7 +445,7 @@ def test_propose_links_and_new_links_a_course_to_the_majority_ukma_data_course()
         departments=[_ud_department()],
         terms=terms,
         courses=[
-            _ud_course("ud-a", title="Курс А"),
+            _ud_course("ud-a", title="Курс А", merge_source="rule"),
             _ud_course("ud-b", title="Курс Б"),
         ],
         offerings=[
@@ -450,14 +454,16 @@ def test_propose_links_and_new_links_a_course_to_the_majority_ukma_data_course()
             _ud_offering("ud-3", course_id="ud-b", saz_code="333333"),
         ],
     )
+    lecturer = RuInstructorLink(id="l-1", instructor_id="i-1", role="LECTURE_INSTRUCTOR")
     ru = _linked_base(
         courses=[_ru_course()],
         offerings=[
-            _ru_offering("ru-1", code="111111"),
+            replace(_ru_offering("ru-1", code="111111"), instructor_links=(lecturer,)),
             _ru_offering("ru-2", code="222222"),
             _ru_offering("ru-3", code="333333"),
         ],
     )
+    ru.instructors["i-1"] = RuInstructor("i-1", "teacher@example.test", "Олена Тестова")
 
     drafts, _ = propose_links_and_new(snapshot, ru, [], academic_year=2025)
 
@@ -465,6 +471,8 @@ def test_propose_links_and_new_links_a_course_to_the_majority_ukma_data_course()
     assert link.after == {"ukma_data_id": "ud-a", "majority_share": 2 / 3}
     assert link.display["course"]["title"] == "Курс"
     assert link.display["ukma_course"]["title"] == "Курс А"
+    assert link.display["course"]["teachers"] == [{"year": 2025, "teachers": ["Олена Тестова"]}]
+    assert link.display["ukma_course"]["merge_source"] == "rule"
 
 
 def test_propose_links_and_new_requires_parents_when_they_are_new_in_the_same_run():
@@ -768,127 +776,18 @@ def test_propose_links_and_new_links_only_the_merge_target():
     assert [draft.target_id for draft in _of_kind(drafts, "link_course")] == ["ru-b"]
 
 
-def test_propose_links_and_new_answers_a_place_question_when_a_live_decision_matches():
-    snapshot, ru = _shared_course()
-    decision = DecisionView(
+PLACE_PREMISE = {
+    "course_ids": ["ru-a", "ru-b"],
+    "ukma_course_id": "ud-course",
+    "merge_source": None,
+    "ratings": 0,
+}
+
+
+def _place_decision(premise: dict[str, object], question_key: str = "ud-new") -> DecisionView:
+    return DecisionView(
         kind="place_offering",
-        question_key="ud-new",
-        ukma_course_id="ud-course",
-        saz_code="100003",
-        course_id=None,
-        offering_id=None,
-        answer="place",
-        into_id="ru-b",
-        premise={
-            "course_ids": ["ru-a", "ru-b"],
-            "ukma_course_id": "ud-course",
-            "merge_source": None,
-            "ratings": {"ru-a": 0, "ru-b": 0},
-        },
-    )
-
-    drafts, _ = propose_links_and_new(snapshot, ru, [decision], academic_year=2025)
-
-    assert _of_kind(drafts, "place_offering") == []
-    assert _one(drafts, "new_offering").after["course_id"] == "ru-b"
-
-
-def test_propose_links_and_new_asks_again_when_a_place_premise_changed():
-    snapshot, ru = _shared_course()
-    decision = DecisionView(
-        kind="place_offering",
-        question_key="ud-new",
-        ukma_course_id="ud-course",
-        saz_code="100003",
-        course_id=None,
-        offering_id=None,
-        answer="place",
-        into_id="ru-b",
-        premise={
-            "course_ids": ["ru-a"],
-            "ukma_course_id": "ud-course",
-            "merge_source": None,
-            "ratings": 0,
-        },
-    )
-
-    drafts, _ = propose_links_and_new(snapshot, ru, [decision], academic_year=2025)
-
-    assert _of_kind(drafts, "new_offering") == []
-    assert _one(drafts, "place_offering").after["candidates"] == ["ru-a", "ru-b"]
-
-
-def test_propose_links_and_new_asks_again_when_a_place_premise_is_missing():
-    snapshot, ru = _shared_course()
-    decision = DecisionView(
-        kind="place_offering",
-        question_key="ud-new",
-        ukma_course_id="ud-course",
-        saz_code="100003",
-        course_id=None,
-        offering_id=None,
-        answer="place",
-        into_id="ru-b",
-        premise={},
-    )
-
-    drafts, _ = propose_links_and_new(snapshot, ru, [decision], academic_year=2025)
-
-    assert _of_kind(drafts, "new_offering") == []
-    assert _one(drafts, "place_offering").after["candidates"] == ["ru-a", "ru-b"]
-
-
-def test_propose_links_and_new_ignores_a_place_decision_when_the_question_key_differs():
-    snapshot, ru = _shared_course()
-    decision = DecisionView(
-        kind="place_offering",
-        question_key="ud-other",
-        ukma_course_id="ud-course",
-        saz_code="100003",
-        course_id=None,
-        offering_id=None,
-        answer="place",
-        into_id="ru-b",
-        premise={
-            "course_ids": ["ru-a", "ru-b"],
-            "ukma_course_id": "ud-course",
-            "merge_source": None,
-            "ratings": 0,
-        },
-    )
-
-    drafts, _ = propose_links_and_new(snapshot, ru, [decision], academic_year=2025)
-
-    assert _of_kind(drafts, "new_offering") == []
-    assert _one(drafts, "place_offering").after["candidates"] == ["ru-a", "ru-b"]
-
-
-@pytest.mark.parametrize(
-    "premise",
-    [
-        {
-            "course_ids": ["ru-a", "ru-b"],
-            "ukma_course_id": "ud-course",
-            "merge_source": None,
-        },
-        {
-            "course_ids": ["ru-a", "ru-b"],
-            "ukma_course_id": "ud-course",
-            "ratings": 0,
-        },
-        {
-            "course_ids": ["ru-a", "ru-b"],
-            "ukma_course_id": "ud-course",
-            "merge_source": None,
-            "ratings": {"ru-a": 1, "ru-b": 0},
-        },
-    ],
-)
-def test_propose_links_and_new_asks_again_when_a_place_premise_is_incomplete(premise):
-    snapshot, ru = _shared_course()
-    decision = DecisionView(
-        kind="place_offering",
-        question_key="ud-new",
+        question_key=question_key,
         ukma_course_id="ud-course",
         saz_code="100003",
         course_id=None,
@@ -897,6 +796,43 @@ def test_propose_links_and_new_asks_again_when_a_place_premise_is_incomplete(pre
         into_id="ru-b",
         premise=premise,
     )
+
+
+@pytest.mark.parametrize("ratings", [0, {"ru-a": 0, "ru-b": 0}], ids=["total", "per-course"])
+def test_propose_links_and_new_answers_a_place_question_when_a_live_decision_matches(ratings):
+    snapshot, ru = _shared_course()
+    decision = _place_decision({**PLACE_PREMISE, "ratings": ratings})
+
+    drafts, _ = propose_links_and_new(snapshot, ru, [decision], academic_year=2025)
+
+    assert _of_kind(drafts, "place_offering") == []
+    assert _one(drafts, "new_offering").after["course_id"] == "ru-b"
+
+
+@pytest.mark.parametrize(
+    "decision",
+    [
+        pytest.param(
+            _place_decision({**PLACE_PREMISE, "course_ids": ["ru-a"]}), id="courses-changed"
+        ),
+        pytest.param(
+            _place_decision({**PLACE_PREMISE, "ratings": {"ru-a": 1, "ru-b": 0}}),
+            id="ratings-changed",
+        ),
+        pytest.param(_place_decision({}), id="premise-empty"),
+        pytest.param(
+            _place_decision({k: v for k, v in PLACE_PREMISE.items() if k != "merge_source"}),
+            id="merge-source-missing",
+        ),
+        pytest.param(
+            _place_decision({k: v for k, v in PLACE_PREMISE.items() if k != "ratings"}),
+            id="ratings-missing",
+        ),
+        pytest.param(_place_decision(PLACE_PREMISE, question_key="ud-other"), id="other-question"),
+    ],
+)
+def test_propose_links_and_new_asks_again_when_a_place_decision_does_not_match(decision):
+    snapshot, ru = _shared_course()
 
     drafts, _ = propose_links_and_new(snapshot, ru, [decision], academic_year=2025)
 

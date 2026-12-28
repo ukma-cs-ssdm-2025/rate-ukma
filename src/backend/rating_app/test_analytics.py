@@ -5,9 +5,18 @@ from django.db import ProgrammingError, connection, transaction
 
 import pytest
 from freezegun import freeze_time
+from waffle.models import Switch
 
 from rating_app.ioc_container.services import rating_service, semester_service
-from rating_app.models import ProductEvent, Rating, SignIn
+from rating_app.models import (
+    ProductEvent,
+    Rating,
+    SignIn,
+    SyncApprovalOutcome,
+    SyncRun,
+    SyncRunStatus,
+    SyncSource,
+)
 from rating_app.models.choices import (
     EducationLevel,
     EnrollmentStatus,
@@ -15,6 +24,8 @@ from rating_app.models.choices import (
     RatingFormSource,
     SemesterTerm,
 )
+from rating_app.scheduler.jobs import JOBS
+from rating_app.sync.constants import ENROLLMENTS_SWITCH_NAME, SWITCH_NAME
 
 COURSE_PAGE = "/courses/$courseId"
 
@@ -701,3 +712,65 @@ def test_uncovered_demand_ranks_courses_without_a_review_by_viewers(
         {"course_id": popular.id, "title": "Popular", "viewers": 2},
         {"course_id": reviewed_by_excluded.id, "title": "Reviewed by excluded", "viewers": 1},
     ]
+
+
+@pytest.fixture
+def make_run(sync_run_factory):
+    def make(source: str, at: datetime, status: str = SyncRunStatus.SUCCEEDED):
+        run = sync_run_factory(source=source, status=status)
+        SyncRun.objects.filter(pk=run.pk).update(started_at=at)
+        return run
+
+    return make
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.postgres
+def test_nightly_sync_lists_every_scheduler_job_that_is_switched_on():
+    assert [row["source"] for row in _rows("nightly_sync")] == [SyncSource.TEACHERS]
+
+    catalog = Switch.objects.create(name=SWITCH_NAME, active=True)
+    Switch.objects.create(name=ENROLLMENTS_SWITCH_NAME, active=True)
+    rows = {row["source"]: row for row in _rows("nightly_sync")}
+
+    assert set(rows) == set(SyncSource.values)
+    assert len(rows) == len(JOBS)
+    assert rows[SyncSource.TEACHERS]["switched_on_at"] is None
+    assert rows[SyncSource.CATALOG]["switched_on_at"] == catalog.modified
+
+    catalog.active = False
+    catalog.save()
+    assert SyncSource.CATALOG not in {row["source"] for row in _rows("nightly_sync")}
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.postgres
+def test_nightly_sync_counts_a_run_only_when_it_and_its_automatic_apply_succeeded(
+    make_run, sync_approval_factory, user_factory
+):
+    nights = [datetime(2026, 1, day, 2, tzinfo=UTC) for day in range(1, 7)]
+
+    def last_success() -> datetime | None:
+        (row,) = _rows("nightly_sync")
+        return row["last_success_at"]
+
+    make_run(SyncSource.CATALOG, nights[5])
+    assert last_success() is None
+
+    first = make_run(SyncSource.TEACHERS, nights[0])
+    sync_approval_factory(run=first, outcome=SyncApprovalOutcome.APPLIED)
+    sync_approval_factory(run=first, outcome=SyncApprovalOutcome.FAILED, user=user_factory())
+    assert last_success() == nights[0]
+
+    make_run(SyncSource.TEACHERS, nights[1], SyncRunStatus.FAILED)
+    make_run(SyncSource.TEACHERS, nights[2], SyncRunStatus.RUNNING)
+    for night, outcome in (
+        (nights[3], SyncApprovalOutcome.FAILED),
+        (nights[4], SyncApprovalOutcome.STARTED),
+    ):
+        run = make_run(SyncSource.TEACHERS, night)
+        sync_approval_factory(run=run, outcome=SyncApprovalOutcome.APPLIED)
+        sync_approval_factory(run=run, outcome=outcome)
+    assert last_success() == nights[0]

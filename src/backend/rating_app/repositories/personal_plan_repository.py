@@ -81,6 +81,11 @@ class PersonalPlanRepository:
         )
         if education_level:
             enrollments = enrollments.filter(student__education_level=education_level)
+        if education_level == EducationLevel.MASTER:
+            # A master's student's bachelor's courses would start their study years early.
+            enrollments = enrollments.exclude(
+                offering__course__education_level=EducationLevel.BACHELOR
+            )
         rows = (
             enrollments.annotate(
                 academic_year_start=Case(

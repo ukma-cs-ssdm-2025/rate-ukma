@@ -1,10 +1,9 @@
 from typing import Any
 
 from rating_app.repositories import SpecialityRepository
-from rating_app.services.protocols import IFilterable
 
 
-class SpecialityService(IFilterable):
+class SpecialityService:
     def __init__(self, speciality_repository: SpecialityRepository):
         self.speciality_repository = speciality_repository
 

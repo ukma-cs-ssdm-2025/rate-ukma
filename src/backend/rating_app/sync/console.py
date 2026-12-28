@@ -146,6 +146,7 @@ SKIP_REASON_TEXT: dict[str, str] = {
     "bad_name": "неповне ім'я студента",
     "site_student_without_email": "студент на сайті без пошти: запис не знімається",
     "may_be_site_student": "може бути студентом сайту без пошти: не створюється",
+    "not_held_offering": "курс не відбувся або зник з САЗ: записи не змінюються",
 }
 
 MODE_TEXT: dict[str, str] = {

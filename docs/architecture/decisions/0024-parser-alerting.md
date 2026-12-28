@@ -60,3 +60,16 @@ This replaces point 5 of ADR-0011 (Sentry reports failures).
    - Pros: fastest to start.
    - Cons: no review, no history in git.
    - Rejection Reason: against the reviewed-changes rule of ADR-0014.
+
+## Update 2026-12-26: Two Alerts for the Site
+
+Nobody was told when rateukma.com went down or its nightly update from САЗ failed.
+The same Terraform, chat and message format now cover both.
+
+- **Site is down:** a second Synthetic Monitoring check, of a public route that reads Postgres on every request.
+- **Nightly update failed:** the first rule that reads the site's Postgres, through the data source of [ADR-0025](0025-analytics-in-grafana-cloud.md). It reads one new view, `analytics.nightly_sync`: the last successful run of each scheduler job ([ADR-0020](0020-planned-teachers-and-in-app-scheduler.md)) that is switched on. The view holds a source name and two times. The reader role gets it through the schema's default privileges and still reads no table.
+- **What counts as a success** is in the view, and the hour by which it is due is a Terraform threshold.
+- **A record for a silent failure:** an automatic apply that broke before writing its `SyncApproval` left only a log line. The three jobs now write a failed one.
+
+* ⚠️ If the PDC agent stops or the reader loses access, the nightly alert keeps its last state and nothing tells us.
+* ⚠️ A new scheduler job needs a line in the view, in a migration. A test compares the view with the job list.

@@ -304,11 +304,6 @@ def _decide(run: Callable[[], SyncApproval], *, dry_run: bool) -> DecisionResult
     return rolled_back(lambda: result_of(run(), dry_run=True))
 
 
-def result_of(approval: SyncApproval, *, dry_run: bool = False) -> DecisionResult:
-    """The answer for a decision row: the same shape a write and a replay return."""
-    return _result(approval, dry_run=dry_run)
-
-
 def replay(client_key: uuid.UUID | None, user: User, action: str) -> DecisionResult | None:
     """The first decision this user made on this endpoint with the key, if any."""
     if client_key is None:
@@ -337,7 +332,8 @@ def skipped_count(approval: SyncApproval, counts: dict[str, Any]) -> int:
     return max(0, remaining - int(counts.get("waiting") or 0))
 
 
-def _result(approval: SyncApproval, *, dry_run: bool) -> DecisionResult:
+def result_of(approval: SyncApproval, *, dry_run: bool = False) -> DecisionResult:
+    """The answer for a decision row: the same shape a write and a replay return."""
     run = approval.run
     counts = {str(key): value for key, value in (approval.counts or {}).items()}
     result = DecisionResult(

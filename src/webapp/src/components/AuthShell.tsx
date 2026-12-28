@@ -211,7 +211,7 @@ function CourseTooltip({
 						"shrink whitespace-normal justify-start rounded-xl",
 						facultyColors.bg,
 						facultyColors.text,
-						facultyColors.border,
+						"border-transparent",
 					)}
 				>
 					{faculty}

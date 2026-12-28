@@ -57,7 +57,7 @@ cd src/webapp && pnpm test                       # ~40 s
 cd src/webapp && pnpm test:e2e                   # see below
 ```
 
-E2E runs against `BASE_URL` (default `http://localhost:3000`) and signs in with Microsoft: set `CORPORATE_EMAIL` and `CORPORATE_PASSWORD` in `src/.env`, which `pnpm test:e2e` loads. The `login` project stores the session in `playwright/.auth/microsoft.json` for the `chromium-auth` project. Pick a spec with `pnpm test:e2e -- tests/e2e/courses/search.spec.ts`, the smoke subset with `-- --grep @smoke`, a visible browser with `-- --headed`.
+E2E runs against `BASE_URL` (default `http://localhost:3000`) and signs in with Microsoft: set `CORPORATE_EMAIL` and `CORPORATE_PASSWORD` in `src/.env`, which `pnpm test:e2e` loads. The `login` project stores the session in `playwright/.auth/microsoft.json` for the `chromium-auth*` projects. A spec that changes account data goes in `writingSpecs` in `playwright.config.ts`: those run one at a time, after the parallel ones. Pick a spec with `pnpm test:e2e -- tests/e2e/courses/search.spec.ts`, the smoke subset with `-- --grep @smoke`, a visible browser with `-- --headed`.
 
 CI enforces what a linter can: ruff `PT` on the backend (including `match=` on broad exceptions) and the webapp rule `rate-ukma-tests/no-mock-own-modules`. `reverse()` and single status codes are left to review: ruff has no custom rules, and a separate script for two rules wasn't worth its upkeep.
 
