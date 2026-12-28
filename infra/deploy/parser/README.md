@@ -357,7 +357,7 @@ sudo k3s kubectl -n parser get certificate parser-api-tls   # READY True
 
 ## Alerts (`grafana/`)
 
-Alert rules, the Telegram contact point, the notification policy and one outside check of the API, decided in [ADR-0024](../../../docs/architecture/decisions/0024-parser-alerting.md).
+Alert rules, the Telegram contact point, the notification policy and the outside checks of the API and of rateukma.com, decided in [ADR-0024](../../../docs/architecture/decisions/0024-parser-alerting.md).
 What each alert means: [the runbook](../../../docs/runbooks/parser-alerts.md).
 
 [`.github/workflows/parser-alerts.yml`](../../../.github/workflows/parser-alerts.yml) runs it like the VM's Terraform: pull requests check format and validate, a push to `main` runs `plan` followed by a reviewed `apply`, and **Actions → Parser Alerts → Run workflow** runs `plan`, or `plan` followed by a reviewed `apply`, by hand.
@@ -366,6 +366,7 @@ Change a rule in `rules.tf` or a threshold's default in `variables.tf`, through 
 An alert's Telegram text is its `summary`, `item`, `action` and `fixed` or `cleared` in `rules.tf`; the message around them is the template in `contact.tf`.
 Terraform owns the stack's whole notification policy, so routes added in the UI are removed by the next apply.
 
+The nightly update alert reads the view `analytics.nightly_sync`, so approve its first apply after the backend release with that view is live.
 Apply **Parser Platform** before **Parser Alerts** when a change adds a metric and its alert, so the metric exists first.
 
 ### Alert setup
@@ -384,6 +385,7 @@ Apply **Parser Platform** before **Parser Alerts** when a change adds a metric a
    | `TELEGRAM_BOT_TOKEN` | the bot token |
    | `TELEGRAM_CHAT_ID` | the chat id |
    | `TELEGRAM_TOPIC_ID` | the topic id, only for a chat with topics |
+   | `GRAFANA_SITE_POSTGRES_UID` | the UID of the data source that reads the site's Postgres ([ADR-0025](../../../docs/architecture/decisions/0025-analytics-in-grafana-cloud.md)): the last part of its page's address under Connections → Data sources |
 
    `Parser Plan` has no reviewer, so keep its deployment branches limited to `main`.
 
@@ -392,6 +394,7 @@ Apply **Parser Platform** before **Parser Alerts** when a change adds a metric a
 After `apply`, open Alerting → Alert rules → **UKMA Data alerts**: every rule shows `Normal`, none `Error`.
 Send a test message from Alerting → Contact points → `ukma-data-telegram`.
 A following `plan` shows no changes.
+Open **Nightly update failed** too: a query Grafana cannot run keeps the rule `Normal`, with `Error` only on its instances.
 
 ## Upgrading Terraform or providers
 

@@ -7,6 +7,7 @@
 #   cleared: the resolved text of an alert that can end just because time passed. It says what is true and claims no fix
 # Each alert has either fixed or cleared.
 # Notifications carry names, ids and counts only: log queries count lines and never quote them.
+# service says whose alert it is: ukma-data, unless the alert sets rate-ukma.
 # cluster="parser-live" is the label Alloy adds (k8s/platform/monitoring/config.alloy).
 locals {
   # saz-courses:2026-27 becomes САЗ 2026-27, smart-ukma becomes smart.ukma, and smart-ukma:2026-09-01 (one run) becomes smart.ukma 2026-09-01.
@@ -500,6 +501,54 @@ locals {
       item       = "UKMA Data logs"
       action     = "check Alloy's logs."
       fixed      = "Logs arrive again"
+    }
+
+    # Rate UKMA, the site itself
+
+    site-down = {
+      group    = "site"
+      service  = "rate-ukma"
+      title    = "Site is down"
+      severity = "critical"
+      # 1 when any probe got through, 0 when at least two report and all failed.
+      # A lone failing probe gives no value, and the alert keeps its state: that is neither an outage nor a recovery.
+      expr      = <<-EOT
+        max(probe_success{job="rate-ukma-site"}) > 0
+          or max(probe_success{job="rate-ukma-site"}) and count(probe_success{job="rate-ukma-site"}) > 1
+      EOT
+      operator  = "lt"
+      threshold = 1
+      pending   = "5m"
+      no_data   = "KeepLast"
+      summary   = "The site is down: no outside check has got through for 5 min"
+      item      = "rateukma.com"
+      action    = "open the site, then check the server, the backend and Postgres containers, nginx, DNS and the certificate."
+      fixed     = "The site answers from outside again"
+    }
+
+    nightly-update-failed = {
+      group      = "site"
+      service    = "rate-ukma"
+      title      = "Nightly update failed"
+      severity   = "warning"
+      datasource = "postgres"
+      # 1 when a job has no successful run since the start of its UTC day. A new day counts from the hour below, when every job should be done.
+      # A job switched on during that day has not had its turn yet, so it has no row, like one that is switched off.
+      expr      = <<-EOT
+        WITH night AS (
+          SELECT date_trunc('day', now() - interval '${var.thresholds.nightly_update_hour_utc} hours', 'UTC') AS start
+        )
+        SELECT source, CASE WHEN last_success_at >= start THEN 0 ELSE 1 END AS failed
+        FROM analytics.nightly_sync, night
+        WHERE last_success_at >= start OR switched_on_at IS NULL OR switched_on_at < start
+      EOT
+      operator  = "gt"
+      threshold = 0
+      no_data   = "KeepLast"
+      summary   = "The nightly update from САЗ failed or did not run"
+      item      = "{{ $labels.source | title }}"
+      action    = "check the latest reads on https://rateukma.com/data, then the scheduler's logs. The job tries again the next night."
+      fixed     = "The nightly update from САЗ succeeded again"
     }
   }
 }

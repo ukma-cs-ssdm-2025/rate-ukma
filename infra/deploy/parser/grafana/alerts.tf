@@ -4,6 +4,7 @@ locals {
   datasources = {
     prometheus = "grafanacloud-prom"
     loki       = "grafanacloud-logs"
+    postgres   = var.site_postgres_datasource_uid
   }
 
   # Log queries run less often: each evaluation reads the whole window again, which counts against the log query quota.
@@ -14,10 +15,12 @@ locals {
     database  = 60
     telemetry = 60
     logs      = 300
+    site      = 60
   }
 
   alerts = {
     for key, alert in local.alert_specs : key => merge({
+      service       = "ukma-data"
       datasource    = "prometheus"
       pending       = "0s"
       no_data       = "OK"
@@ -56,7 +59,7 @@ resource "grafana_rule_group" "alerts" {
       missing_series_evals_to_resolve = rule.value.missing_evals
 
       labels = {
-        service  = "ukma-data"
+        service  = rule.value.service
         severity = rule.value.severity
       }
 
@@ -81,7 +84,12 @@ resource "grafana_rule_group" "alerts" {
           to   = 0
         }
 
-        model = jsonencode({
+        model = rule.value.datasource == "postgres" ? jsonencode({
+          refId    = "A"
+          rawSql   = trimspace(rule.value.expr)
+          rawQuery = true
+          format   = "table"
+          }) : jsonencode({
           refId     = "A"
           expr      = trimspace(rule.value.expr)
           instant   = true

@@ -1,6 +1,7 @@
 # UKMA Data alerts
 
 What each alert means and what to check.
+The two alerts for the site itself, rateukma.com, are under [Rate UKMA](#rate-ukma).
 The numbers here are the defaults in [`variables.tf`](../../infra/deploy/parser/grafana/variables.tf).
 The rules are in [`infra/deploy/parser/grafana/rules.tf`](../../infra/deploy/parser/grafana/rules.tf), decided in [ADR-0024](../architecture/decisions/0024-parser-alerting.md).
 Setup and changes are in the [infrastructure README](../../infra/deploy/parser/README.md#alerts-grafana).
@@ -207,3 +208,40 @@ Check that the target's pod runs and read Alloy's logs.
 Postgres reports no `cnpg_parser_*` metrics, so the crawl alerts see nothing.
 A migration that renames a column or a missing grant does this.
 The CNPG instance logs name the failing query.
+
+## Rate UKMA
+
+### Site down
+
+`https://rateukma.com/api/v1/promo-banner/` has failed from every probe for 5 minutes.
+The route reads Postgres on every request, so a 200 means that nginx, the app and its database all answered.
+Open the site first.
+If the pages load but show no data, check the backend and Postgres containers on the server: `sudo docker ps -a`, then `sudo docker logs --since 1h <container>`.
+If nothing loads, check the server, nginx, DNS and the certificate.
+
+The checks run every 3 minutes, so the message comes 5 to 10 minutes after the site stops.
+The alert needs results from two probes to fire and one successful check to end.
+If only one probe reports and it fails, or neither reports, the alert keeps its state.
+[API down](#api-down) uses the same probes and fires when they report nothing.
+
+### Nightly update failed
+
+At 05:00 UTC, a job that is switched on had no successful run since 00:00 UTC: it failed or did not run.
+A run whose automatic apply failed is not a success, even if its read was.
+
+| In the message | Job | Starts, UTC | Switch |
+| --- | --- | --- | --- |
+| Teachers | `sync_offering_instructors` | 02:00 | none, always on |
+| Catalog | `build_catalog_proposals` | 02:30 | `catalog_sync_proposals` |
+| Enrollments | `build_enrollment_proposals` | 03:30 | `enrollments_sync` |
+
+1. Open [/data](https://rateukma.com/data) → «Журнал і правила». A failed read shows its reason.
+2. Read the scheduler's logs on the server: `sudo docker logs --since 24h rate_ukma_scheduler`.
+   If last night's read succeeded, its automatic apply failed: look for `sync_apply_failed` and `auto_apply_failed`.
+   If there was no read, the job did not start or stopped early: look for `skipped`, `ukma_data_forbidden` and `scheduler_job_failed`. A job missed while the scheduler was down waits for the next night.
+3. After fixing the cause, wait for the next night or run the job now: `sudo docker exec rate_ukma_scheduler uv run python manage.py <job>`. Like the nightly run, it applies the kinds that are `auto`.
+
+🟢 comes only after a successful run. Applying the waiting changes by hand does not end the alert.
+A job that is switched off has no alert. Switching it off, or saving its switch again, while the alert fires ends the alert with ⚪.
+A job switched on during a UTC day is first checked at 05:00 UTC the next day.
+If Grafana cannot read the site's Postgres, the alert keeps its state and nothing says so: the rule's page in Grafana then shows an error.
