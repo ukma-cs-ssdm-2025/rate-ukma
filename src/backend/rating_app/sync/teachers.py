@@ -262,14 +262,10 @@ def short_read_years(counts: Mapping[str, Any], previous: Mapping[str, Any]) -> 
     links guard compares what UKMA Data wants with the links that exist now, so
     it always runs, including the first run after a deploy.
     """
-    current_years = counts.get("years")
-    current_years = current_years if isinstance(current_years, Mapping) else {}
     previous_years = previous.get("years")
     previous_years = previous_years if isinstance(previous_years, Mapping) else {}
     short: list[int] = []
-    for year, now in current_years.items():
-        if not isinstance(now, Mapping):
-            continue
+    for year, now in counts["years"].items():
         before = previous_years.get(year)
         matched = now.get("matched", 0)
         if isinstance(before, Mapping) and matched < before.get("matched", 0) * SHORT_READ_RATIO:
@@ -339,9 +335,7 @@ def _creation(email: str, teacher: ud.OfferingInstructor) -> ChangeDraft:
 
 
 def _unknown_name(creations: Mapping[str, ud.OfferingInstructor], email: str) -> str:
-    teacher = creations.get(email)
-    if teacher is None:
-        return ""
+    teacher = creations[email]
     return _name(teacher.last_name, teacher.first_name, teacher.middle_name)
 
 

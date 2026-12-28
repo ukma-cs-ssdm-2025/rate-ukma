@@ -1,10 +1,9 @@
 from typing import Any
 
 from rating_app.repositories import DepartmentRepository
-from rating_app.services.protocols import IFilterable
 
 
-class DepartmentService(IFilterable):
+class DepartmentService:
     def __init__(self, department_repository: DepartmentRepository):
         self.department_repository = department_repository
 
