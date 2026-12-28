@@ -5,6 +5,7 @@ const RELATIVE = /^\.{1,2}\//;
 const HTTP_EDGE =
 	/^@\/(lib\/api\/(apiClient(\.ts)?$|generated(\/|$))|env(\.ts)?$)/;
 const MOCK_CALLS = new Set(["mock", "doMock"]);
+const VI_EXPORTS = new Set(["vi", "vitest"]);
 
 const NOT_ALLOWED =
 	"Feed data at the HTTP edge (authorizedFetcher in lib/api/apiClient or a generated query hook), not by mocking our own module. A child that does network or animation the test can't run: `oxlint-disable-next-line rate-ukma-tests/no-mock-own-modules -- <why>`.";
@@ -49,6 +50,8 @@ export type Node = {
 	specifiers?: Node[];
 	imported?: Node;
 	local?: Node;
+	quasis?: Node[];
+	expressions?: Node[];
 };
 type Context = {
 	filename: string;
@@ -81,15 +84,38 @@ function importedVi(node: Node): string[] {
 		.filter(
 			(specifier) =>
 				specifier.type === "ImportSpecifier" &&
-				memberName(specifier.imported) === "vi",
+				VI_EXPORTS.has(memberName(specifier.imported) ?? ""),
 		)
 		.map((specifier) => specifier.local?.name ?? "vi");
 }
 
-function mockedLiteral(target: Node | undefined): Node | undefined {
-	const literal = target?.type === "ImportExpression" ? target.source : target;
-	return literal?.type === "Literal" && typeof literal.value === "string"
-		? literal
+function staticString(node: Node | undefined): string | undefined {
+	if (node?.type === "Literal") {
+		return typeof node.value === "string" ? node.value : undefined;
+	}
+	if (
+		node?.type === "TemplateLiteral" &&
+		node.expressions?.length === 0 &&
+		node.quasis?.length === 1
+	) {
+		const quasi = node.quasis[0].value;
+		return typeof quasi === "object" &&
+			quasi !== null &&
+			"cooked" in quasi &&
+			typeof quasi.cooked === "string"
+			? quasi.cooked
+			: undefined;
+	}
+	return undefined;
+}
+
+function mockedTarget(
+	target: Node | undefined,
+): { node: Node; value: string } | undefined {
+	const node = target?.type === "ImportExpression" ? target.source : target;
+	const value = staticString(node);
+	return node !== undefined && value !== undefined
+		? { node, value }
 		: undefined;
 }
 
@@ -106,16 +132,13 @@ export default {
 						}
 					},
 					CallExpression(node: Node) {
-						const target = mockedLiteral(node.arguments?.[0]);
-						if (
-							!isViMock(node.callee, viNames) ||
-							typeof target?.value !== "string"
-						) {
+						const target = mockedTarget(node.arguments?.[0]);
+						if (!isViMock(node.callee, viNames) || target === undefined) {
 							return;
 						}
 						const message = mockTargetProblem(target.value, context.filename);
 						if (message !== undefined) {
-							context.report({ node: target, message });
+							context.report({ node: target.node, message });
 						}
 					},
 				};

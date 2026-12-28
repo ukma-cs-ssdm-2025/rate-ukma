@@ -67,13 +67,18 @@ describe("no-mock-own-modules", () => {
 		visitor.CallExpression(call);
 		return messages.length;
 	};
-	const importVi = (source: string, local: string): Node => ({
+	const template = (cooked: string, expressions: Node[] = []): Node => ({
+		type: "TemplateLiteral",
+		quasis: [{ type: "TemplateElement", value: { raw: cooked, cooked } }],
+		expressions,
+	});
+	const importVi = (source: string, local: string, imported = "vi"): Node => ({
 		type: "ImportDeclaration",
 		source: literal(source),
 		specifiers: [
 			{
 				type: "ImportSpecifier",
-				imported: { type: "Identifier", name: "vi" },
+				imported: { type: "Identifier", name: imported },
 				local: { type: "Identifier", name: local },
 			},
 		],
@@ -113,5 +118,29 @@ describe("no-mock-own-modules", () => {
 	it("ignores a mock function imported from another package", () => {
 		const call = viMock(literal("./RatingModal"), "other");
 		expect(reported(call, [importVi("not-vitest", "other")])).toBe(0);
+	});
+
+	it("reports a mock through the vitest export of vitest", () => {
+		const call = viMock(literal("./RatingModal"), "vitest", {
+			type: "Identifier",
+			name: "doMock",
+		});
+		expect(reported(call, [importVi("vitest", "vitest", "vitest")])).toBe(1);
+	});
+
+	it("reports our own module written as a static template", () => {
+		const call = viMock(template("@/features/courses/components/CoursesTable"));
+		expect(reported(call)).toBe(1);
+	});
+
+	it("allows the generated client written as a static template", () => {
+		expect(reported(viMock(template("@/lib/api/generated")))).toBe(0);
+	});
+
+	it("leaves a template with expressions unchecked", () => {
+		const call = viMock(
+			template("./", [{ type: "Identifier", name: "moduleName" }]),
+		);
+		expect(reported(call)).toBe(0);
 	});
 });
