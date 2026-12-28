@@ -13,13 +13,17 @@ from rating_app.sync.fields import semester_year, value_pairs
 from rating_app.sync.payloads import PAYLOADS
 from rating_app.sync.snapshot import (
     RateUkmaSnapshot,
-    RuCourse,
     RuDepartment,
     RuFaculty,
     RuOffering,
     RuTerm,
     UkmaDataSnapshot,
 )
+from rating_app.tests.sync_snapshots import CountingOfferings as _CountingOfferings
+from rating_app.tests.sync_snapshots import by_kind as _by_kind
+from rating_app.tests.sync_snapshots import only as _only
+from rating_app.tests.sync_snapshots import ru_course as _ru_course
+from rating_app.tests.sync_snapshots import ru_snapshot as _ru_snapshot
 
 PROPOSED_KINDS = {
     "change_faculty",
@@ -231,29 +235,6 @@ def _ru_department(
     )
 
 
-def _ru_course(
-    course_id: str = "ru-course",
-    *,
-    title: str = "Курс",
-    department_id: str = "ru-dept",
-    education_level: str = "BACHELOR",
-    status: str = "ACTIVE",
-    description: str = "",
-    ukma_data_id: str | None = "ud-course",
-    ratings: int = 0,
-) -> RuCourse:
-    return RuCourse(
-        id=course_id,
-        title=title,
-        department_id=department_id,
-        education_level=education_level,
-        status=status,
-        description=description,
-        ukma_data_id=ukma_data_id,
-        ratings=ratings,
-    )
-
-
 def _ru_term(
     *,
     year: int = 2025,
@@ -316,24 +297,6 @@ def _ru_offering(
     )
 
 
-def _ru_snapshot(
-    *,
-    faculties: Sequence[RuFaculty] = (),
-    departments: Sequence[RuDepartment] = (),
-    courses: Sequence[RuCourse] = (),
-    offerings: Sequence[RuOffering] = (),
-    speciality_names: Sequence[str] = (),
-) -> RateUkmaSnapshot:
-    return RateUkmaSnapshot(
-        faculties={row.id: row for row in faculties},
-        departments={row.id: row for row in departments},
-        courses={row.id: row for row in courses},
-        offerings={row.id: row for row in offerings},
-        instructors={},
-        speciality_names=frozenset(speciality_names),
-    )
-
-
 def _propose(
     ud: UkmaDataSnapshot,
     ru: RateUkmaSnapshot,
@@ -342,28 +305,6 @@ def _propose(
     academic_year: int = 2025,
 ) -> tuple[list[ChangeDraft], dict[str, list[str]]]:
     return propose_changes(ud, ru, decisions, academic_year=academic_year)
-
-
-def _by_kind(drafts: Sequence[ChangeDraft], kind: str) -> list[ChangeDraft]:
-    return [draft for draft in drafts if draft.kind == kind]
-
-
-def _only(drafts: Sequence[ChangeDraft], kind: str) -> ChangeDraft:
-    matches = _by_kind(drafts, kind)
-    assert len(matches) == 1
-    return matches[0]
-
-
-class _CountingOfferings(dict[str, RuOffering]):
-    """Counts whole-catalog scans; the builders must read the index instead."""
-
-    def __init__(self, rows: dict[str, RuOffering]) -> None:
-        super().__init__(rows)
-        self.values_calls = 0
-
-    def values(self):
-        self.values_calls += 1
-        return super().values()
 
 
 def test_faculty_and_department_renames_are_change_drafts():

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import replace
-
 from django.utils import timezone
 
 import pytest
@@ -13,26 +11,12 @@ from rating_app.sync.drafts import (
     make_before,
 )
 from rating_app.sync.snapshot import (
-    RateUkmaSnapshot,
-    RuCourse,
     RuDepartment,
     RuFaculty,
     RuInstructorLink,
     RuOffering,
 )
-
-
-def _ru_course(course_id: str, *, title: str) -> RuCourse:
-    return RuCourse(
-        id=course_id,
-        title=title,
-        department_id="ru-dept",
-        education_level="BACHELOR",
-        status="ACTIVE",
-        description="",
-        ukma_data_id=None,
-        ratings=0,
-    )
+from rating_app.tests.sync_snapshots import ru_snapshot as _ru_snapshot
 
 
 def _ru_department(
@@ -56,22 +40,6 @@ def _ru_faculty(
     ukma_data_id: str | None = None,
 ) -> RuFaculty:
     return RuFaculty(id=faculty_id, name=name, ukma_data_id=ukma_data_id)
-
-
-def _ru_snapshot(
-    *,
-    faculties: list[RuFaculty] | None = None,
-    departments: list[RuDepartment] | None = None,
-    courses: list[RuCourse] | None = None,
-) -> RateUkmaSnapshot:
-    return RateUkmaSnapshot(
-        faculties={row.id: row for row in faculties or []},
-        departments={row.id: row for row in departments or []},
-        courses={row.id: row for row in courses or []},
-        offerings={},
-        instructors={},
-        speciality_names=frozenset(),
-    )
 
 
 @pytest.mark.parametrize(
@@ -147,14 +115,7 @@ def test_make_before_of_a_teacher_link_is_the_whole_link_set():
         ratings=0,
         planned=0,
     )
-    ru = RateUkmaSnapshot(
-        faculties={},
-        departments={},
-        courses={},
-        offerings={offering.id: offering},
-        instructors={},
-        speciality_names=frozenset(),
-    )
+    ru = _ru_snapshot(offerings=[offering])
     links = {
         "links": [
             {"instructor_id": "i-1", "role": "LECTURE_INSTRUCTOR"},
@@ -177,14 +138,6 @@ def test_make_before_of_a_teacher_link_is_the_whole_link_set():
 
     assert removed == links
     assert added == links
-
-
-def _course_snapshot(*, title: str, description: str = "") -> RateUkmaSnapshot:
-    course = replace(_ru_course("ru-course", title=title), description=description)
-    return _ru_snapshot(
-        departments=[_ru_department("ru-dept", name="Кафедра даних", ukma_data_id="ud-dept")],
-        courses=[course],
-    )
 
 
 @pytest.mark.django_db

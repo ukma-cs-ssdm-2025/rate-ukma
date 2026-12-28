@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
 
 import pytest
@@ -29,6 +30,8 @@ from rating_app.sync.snapshot import (
     RuOffering,
     UkmaDataSnapshot,
 )
+from rating_app.tests.sync_snapshots import ru_course as _ru_course
+from rating_app.tests.sync_snapshots import ru_snapshot as _ru_snapshot
 
 LONG_NAME = "Я" * 256
 
@@ -225,27 +228,6 @@ def _ru_department(
     )
 
 
-def _ru_course(
-    course_id: str = "ru-course",
-    *,
-    title: str = "Курс",
-    department_id: str = "ru-dept",
-    education_level: str = "BACHELOR",
-    ukma_data_id: str | None = None,
-    ratings: int = 0,
-) -> RuCourse:
-    return RuCourse(
-        id=course_id,
-        title=title,
-        department_id=department_id,
-        education_level=education_level,
-        status="ACTIVE",
-        description="",
-        ukma_data_id=ukma_data_id,
-        ratings=ratings,
-    )
-
-
 def _ru_offering(
     offering_id: str = "ru-offering",
     *,
@@ -273,28 +255,10 @@ def _ru_offering(
     )
 
 
-def _ru_snapshot(
-    *,
-    faculties: list[RuFaculty] | None = None,
-    departments: list[RuDepartment] | None = None,
-    courses: list[RuCourse] | None = None,
-    offerings: list[RuOffering] | None = None,
-    speciality_names: frozenset[str] = frozenset(),
-) -> RateUkmaSnapshot:
-    return RateUkmaSnapshot(
-        faculties={row.id: row for row in faculties or []},
-        departments={row.id: row for row in departments or []},
-        courses={row.id: row for row in courses or []},
-        offerings={row.id: row for row in offerings or []},
-        instructors={},
-        speciality_names=speciality_names,
-    )
-
-
 def _linked_base(
     *,
-    courses: list[RuCourse] | None = None,
-    offerings: list[RuOffering] | None = None,
+    courses: Sequence[RuCourse] = (),
+    offerings: Sequence[RuOffering] = (),
     speciality_names: frozenset[str] = frozenset(),
 ) -> RateUkmaSnapshot:
     return _ru_snapshot(
@@ -340,10 +304,18 @@ def _shared_course(
         ],
         courses=[
             _ru_course(
-                "ru-a", title="Курс А", department_id="ru-dept-a", ratings=ratings.get("ru-a", 0)
+                "ru-a",
+                title="Курс А",
+                department_id="ru-dept-a",
+                ukma_data_id=None,
+                ratings=ratings.get("ru-a", 0),
             ),
             _ru_course(
-                "ru-b", title="Курс Б", department_id="ru-dept-b", ratings=ratings.get("ru-b", 0)
+                "ru-b",
+                title="Курс Б",
+                department_id="ru-dept-b",
+                ukma_data_id=None,
+                ratings=ratings.get("ru-b", 0),
             ),
         ],
         offerings=[
@@ -399,7 +371,7 @@ def test_propose_links_and_new_links_matched_rows_when_they_are_unlinked():
     ru = _ru_snapshot(
         faculties=[_ru_faculty()],
         departments=[_ru_department()],
-        courses=[_ru_course(title="Аналіз даних", ratings=2)],
+        courses=[_ru_course(title="Аналіз даних", ukma_data_id=None, ratings=2)],
         offerings=[
             _ru_offering("ru-1", code="111111"),
             _ru_offering("ru-2", code="222222"),
@@ -456,7 +428,7 @@ def test_propose_links_and_new_links_a_course_to_the_majority_ukma_data_course()
     )
     lecturer = RuInstructorLink(id="l-1", instructor_id="i-1", role="LECTURE_INSTRUCTOR")
     ru = _linked_base(
-        courses=[_ru_course()],
+        courses=[_ru_course(ukma_data_id=None)],
         offerings=[
             replace(_ru_offering("ru-1", code="111111"), instructor_links=(lecturer,)),
             _ru_offering("ru-2", code="222222"),
@@ -545,7 +517,7 @@ def test_propose_links_and_new_links_a_new_course_when_an_identity_exists():
         courses=[_ud_course(title="Аналіз даних")],
         offerings=[_ud_offering()],
     )
-    ru = _linked_base(courses=[_ru_course(title="Аналіз даних", ratings=3)])
+    ru = _linked_base(courses=[_ru_course(title="Аналіз даних", ukma_data_id=None, ratings=3)])
 
     drafts, skipped = propose_links_and_new(snapshot, ru, [], academic_year=2025)
 
@@ -909,7 +881,7 @@ def test_propose_links_and_new_sorts_drafts_and_validates_payloads():
         faculties=[_ru_faculty("ru-a-fac", name="Факультет А")],
         departments=[_ru_department("ru-a-dept", name="Кафедра А", faculty_id="ru-a-fac")],
         courses=[
-            _ru_course("ru-a-course", title="Курс А", department_id="ru-a-dept"),
+            _ru_course("ru-a-course", title="Курс А", department_id="ru-a-dept", ukma_data_id=None),
             _ru_course(
                 "ru-c-1",
                 title="Старий курс 1",
