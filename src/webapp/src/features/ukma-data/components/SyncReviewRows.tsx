@@ -137,10 +137,7 @@ function WhatChanges({ change }: Readonly<{ change: SyncChange }>) {
 	);
 }
 
-export function SyncReviewHeader({
-	selectable,
-	column,
-}: Readonly<{ selectable: boolean; column: string }>) {
+export function SyncReviewHeader({ column }: Readonly<{ column: string }>) {
 	return (
 		<div
 			aria-hidden="true"
@@ -149,7 +146,7 @@ export function SyncReviewHeader({
 				GRID,
 			)}
 		>
-			<span>{selectable ? "" : null}</span>
+			<span />
 			<span>Запис</span>
 			<span>Семестр</span>
 			<span>{column}</span>

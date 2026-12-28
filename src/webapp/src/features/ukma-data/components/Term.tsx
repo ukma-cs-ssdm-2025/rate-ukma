@@ -35,23 +35,9 @@ function Hint({
 	);
 }
 
-export function Term({
-	name,
-	children,
-	className,
-}: Readonly<{
-	name: TermName;
-	children?: React.ReactNode;
-	className?: string;
-}>) {
+export function Term({ name }: Readonly<{ name: TermName }>) {
 	const term = TERMS[name];
-	return (
-		<Hint
-			text={children ?? term.label}
-			hint={term.hint}
-			className={className}
-		/>
-	);
+	return <Hint text={term.label} hint={term.hint} />;
 }
 
 export function Ago({ iso }: Readonly<{ iso: string }>) {

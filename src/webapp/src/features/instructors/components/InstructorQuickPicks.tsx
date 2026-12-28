@@ -26,7 +26,7 @@ export function InstructorQuickPicks({
 				<button
 					key={id}
 					type="button"
-					onClick={() => id && onPick(id)}
+					onClick={() => onPick(id)}
 					aria-label={`Додати: ${formatInstructorName(instructor)}`}
 					title={formatInstructorName(instructor)}
 					className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border border-dashed border-primary/40 px-2.5 text-xs text-primary transition-colors hover:border-primary hover:bg-primary/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none"

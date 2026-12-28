@@ -93,7 +93,7 @@ export function SyncRunChanges({ runId }: Readonly<{ runId: number }>) {
 					<ul className="space-y-3" aria-label={`Зміни запуску ${runId}`}>
 						{data.items.map((change) => (
 							<li key={change.id}>
-								<SyncChangeCard change={change} showState />
+								<SyncChangeCard change={change} />
 							</li>
 						))}
 					</ul>

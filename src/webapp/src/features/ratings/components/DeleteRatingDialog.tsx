@@ -21,10 +21,6 @@ interface DeleteRatingDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	onSuccess?: () => void;
-	title?: string;
-	description?: string;
-	confirmText?: string;
-	cancelText?: string;
 }
 
 export function DeleteRatingDialog({
@@ -33,10 +29,6 @@ export function DeleteRatingDialog({
 	open,
 	onOpenChange,
 	onSuccess,
-	title = "Видалити оцінку?",
-	description = "Ця дія незворотна. Вашу оцінку буде видалено назавжди.",
-	confirmText = "Видалити",
-	cancelText = "Скасувати",
 }: DeleteRatingDialogProps): React.JSX.Element {
 	const queryClient = useQueryClient();
 
@@ -96,10 +88,10 @@ export function DeleteRatingDialog({
 			open={open}
 			onOpenChange={onOpenChange}
 			onConfirm={confirmDelete}
-			title={title}
-			description={description}
-			confirmText={confirmText}
-			cancelText={cancelText}
+			title="Видалити оцінку?"
+			description="Ця дія незворотна. Вашу оцінку буде видалено назавжди."
+			confirmText="Видалити"
+			cancelText="Скасувати"
 			variant="destructive"
 		/>
 	);

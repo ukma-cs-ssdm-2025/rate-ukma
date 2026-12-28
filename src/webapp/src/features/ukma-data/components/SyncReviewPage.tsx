@@ -157,7 +157,7 @@ function ChangeList({
 						rows.isPlaceholderData && "opacity-60",
 					)}
 				>
-					<SyncReviewHeader selectable={copy.decidable} column={copy.column} />
+					<SyncReviewHeader column={copy.column} />
 					<ul aria-label={copy.title} className="divide-y">
 						{items.map((change) => (
 							<SyncReviewRow

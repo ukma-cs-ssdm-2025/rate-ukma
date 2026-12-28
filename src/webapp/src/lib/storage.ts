@@ -4,14 +4,10 @@ export interface PersistentStorage {
 	removeItem(key: string): void;
 }
 
-function storage(): Storage | undefined {
-	return globalThis.window?.localStorage;
-}
-
 export class LocalStorageAdapter implements PersistentStorage {
 	getItem<T>(key: string): T | null {
 		try {
-			const rawValue = storage()?.getItem(key) ?? null;
+			const rawValue = localStorage.getItem(key);
 			if (rawValue === null) {
 				return null;
 			}
@@ -24,7 +20,7 @@ export class LocalStorageAdapter implements PersistentStorage {
 
 	setItem<T>(key: string, value: T): void {
 		try {
-			storage()?.setItem(key, JSON.stringify(value));
+			localStorage.setItem(key, JSON.stringify(value));
 		} catch {
 			return;
 		}
@@ -32,7 +28,7 @@ export class LocalStorageAdapter implements PersistentStorage {
 
 	removeItem(key: string): void {
 		try {
-			storage()?.removeItem(key);
+			localStorage.removeItem(key);
 		} catch {
 			return;
 		}

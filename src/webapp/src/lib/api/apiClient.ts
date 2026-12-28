@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/react";
-import axios, { AxiosHeaders } from "axios";
+import axios from "axios";
 
 import { env } from "@/env";
 import { notifySessionExpired } from "@/lib/auth/sessionExpiry";
@@ -25,10 +25,6 @@ const UKMA_DATA_SYNC_PATH_PREFIX = "/api/v1/ukma-data/sync/";
 const PRODUCT_EVENTS_PATH = "/api/v1/events/";
 
 const getCsrfToken = () => {
-	if (typeof document === "undefined") {
-		return null;
-	}
-
 	const cookie = document.cookie
 		.split("; ")
 		.map((cookie) => cookie.trim())
@@ -42,22 +38,16 @@ const getCsrfToken = () => {
 };
 
 authorizedHttpClient.interceptors.request.use((config) => {
-	const headers =
-		config.headers instanceof AxiosHeaders
-			? config.headers
-			: new AxiosHeaders(config.headers);
-
-	headers.set("X-Requested-With", "XMLHttpRequest");
+	config.headers.set("X-Requested-With", "XMLHttpRequest");
 
 	const method = config.method?.toUpperCase();
 	if (method && unsafeMethods.has(method)) {
 		const csrfToken = getCsrfToken();
 		if (csrfToken) {
-			headers.set(CSRF_HEADER_NAME, decodeURIComponent(csrfToken));
+			config.headers.set(CSRF_HEADER_NAME, decodeURIComponent(csrfToken));
 		}
 	}
 
-	config.headers = headers;
 	return config;
 });
 
@@ -68,7 +58,7 @@ const handleSessionExpiry = (error: unknown): boolean => {
 
 	const status = error.response?.status;
 	const requestUrl = error.config?.url;
-	const currentPath = globalThis.location.pathname ?? "";
+	const currentPath = globalThis.location.pathname;
 
 	if (status !== 401 && status !== 403) {
 		return false;

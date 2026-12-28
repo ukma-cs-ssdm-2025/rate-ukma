@@ -9,17 +9,15 @@ interface RatingSuggestionsProps {
 	readonly items: readonly RatingSuggestion[];
 	readonly onSelect: (item: RatingSuggestion) => void;
 	readonly highlight?: boolean;
-	readonly className?: string;
 }
 
 export function RatingSuggestions({
 	items,
 	onSelect,
 	highlight = false,
-	className,
 }: RatingSuggestionsProps) {
 	return (
-		<div className={cn("grid gap-3", className)}>
+		<div className="grid gap-3">
 			{items.map((item) => (
 				<article
 					key={item.course_offering_id}

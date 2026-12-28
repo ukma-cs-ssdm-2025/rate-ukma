@@ -22,8 +22,6 @@ export interface YearGroup {
 	label: string;
 	seasons: SemesterGroup[];
 	year: number;
-	total: number;
-	ratedCount: number;
 }
 
 const TERM_ORDER = {
@@ -80,8 +78,6 @@ function toYearGroup(year: YearAccumulator): YearGroup {
 		label: year.label,
 		year: year.year,
 		seasons,
-		total: seasons.reduce((acc, s) => acc + s.totalCount, 0),
-		ratedCount: seasons.reduce((acc, s) => acc + s.ratedCount, 0),
 	};
 }
 

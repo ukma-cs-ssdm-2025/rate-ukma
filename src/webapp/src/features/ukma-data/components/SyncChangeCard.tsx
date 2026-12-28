@@ -2,17 +2,14 @@ import type { SyncChange } from "@/lib/api/generated";
 import { kindLabel, stateLabel } from "../sync";
 import { countWith, RATINGS } from "../syncFormat";
 
-export function SyncChangeCard({
-	change,
-	showState = false,
-}: Readonly<{ change: SyncChange; showState?: boolean }>) {
+export function SyncChangeCard({ change }: Readonly<{ change: SyncChange }>) {
 	const { view } = change;
 	const where = [view.place, view.semester].filter(
 		(part): part is string => part !== null && part.length > 0,
 	);
 	const facts = [
 		kindLabel(change.kind),
-		showState ? stateLabel(change.state) : null,
+		stateLabel(change.state),
 		change.ratings > 0 ? countWith(change.ratings, RATINGS) : null,
 	].filter((part): part is string => part !== null);
 	return (

@@ -27,7 +27,7 @@ export function readFeatureFlagOverrides(): Record<string, boolean> {
 }
 
 function writeOverrides(next: Record<string, boolean>): void {
-	if (!featureFlagOverridesEnabled || typeof localStorage === "undefined") {
+	if (!featureFlagOverridesEnabled) {
 		return;
 	}
 	localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -52,7 +52,7 @@ export const FEATURE_FLAG_OVERRIDES_EVENT = CHANGE_EVENT;
 export const FEATURE_FLAG_OVERRIDES_STORAGE_KEY = STORAGE_KEY;
 
 export function installFeatureFlagConsoleHelpers(): void {
-	if (!featureFlagOverridesEnabled || typeof window === "undefined") {
+	if (!featureFlagOverridesEnabled) {
 		return;
 	}
 	Object.assign(window, {

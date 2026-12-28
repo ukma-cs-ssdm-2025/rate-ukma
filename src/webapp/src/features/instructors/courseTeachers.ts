@@ -30,10 +30,8 @@ export function chosenByNote(count: number): string {
 function teacherOf(
 	{ instructor }: CourseInstructorMentions,
 	note: string,
-): CourseTeacher[] {
-	return instructor.id === undefined
-		? []
-		: [{ id: instructor.id, name: formatInstructorName(instructor), note }];
+): CourseTeacher {
+	return { id: instructor.id, name: formatInstructorName(instructor), note };
 }
 
 export function courseTeachers(
@@ -42,15 +40,13 @@ export function courseTeachers(
 	const named = items
 		.filter((item) => item.recent_students_count >= MIN_STUDENTS)
 		.sort((a, b) => b.recent_students_count - a.recent_students_count)
-		.flatMap((item) =>
-			teacherOf(item, chosenByNote(item.recent_students_count)),
-		);
+		.map((item) => teacherOf(item, chosenByNote(item.recent_students_count)));
 
 	if (named.length > 0) {
 		return named;
 	}
 
-	return items
-		.filter((item) => item.planned)
-		.flatMap((item) => teacherOf(item, PLANNED_NOTE));
+	return items.flatMap((item) =>
+		item.planned ? [teacherOf(item, PLANNED_NOTE)] : [],
+	);
 }
