@@ -16,7 +16,7 @@ import { parseSmart, relinkTeachers } from "../smart/parse.ts";
 import { SmartClient } from "../smart/SmartClient.ts";
 import { OfferingTeacherStore } from "../smart/OfferingTeacherStore.ts";
 import { SmartStore } from "../smart/SmartStore.ts";
-import { crawlLoop } from "./crawlLoop.ts";
+import { type CrawlOutcome, crawlLoop, outcomeOfSignIn } from "./crawlLoop.ts";
 
 export const WorkerLive = Layer.effectDiscard(
 	Effect.gen(function* () {
@@ -37,12 +37,13 @@ export const WorkerLive = Layer.effectDiscard(
 		const interval = yield* CrawlInterval;
 
 		// A crash, such as a lost database, leaves the runs open, so a later try
-		// resumes them. `false` after a failed sign-in, which is not tried again,
-		// as each try would send the password.
+		// resumes them.
 		const crawl = crawlYears().pipe(
-			Effect.as(true),
+			Effect.as<CrawlOutcome>("crawled"),
 			Effect.catchTag("SazSignInFailed", (error) =>
-				Effect.logError("Crawl failed", error).pipe(Effect.as(false)),
+				Effect.logError("Crawl failed", error).pipe(
+					Effect.as(outcomeOfSignIn(error)),
+				),
 			),
 			Effect.sandbox,
 			Effect.tapError((cause) =>
@@ -57,7 +58,9 @@ export const WorkerLive = Layer.effectDiscard(
 				),
 			}),
 			Effect.catch((cause) =>
-				Effect.logError("Crawl failed", cause).pipe(Effect.as(true)),
+				Effect.logError("Crawl failed", cause).pipe(
+					Effect.as<CrawlOutcome>("crawled"),
+				),
 			),
 		);
 
@@ -117,14 +120,16 @@ export const WorkerLive = Layer.effectDiscard(
 			);
 
 		const smartCrawl = crawlSmart().pipe(
-			Effect.as(true),
+			Effect.as<CrawlOutcome>("crawled"),
 			Effect.catchTag("SmartSignInFailed", (error) =>
 				Effect.logError("smart.ukma crawl failed", error).pipe(
-					Effect.as(false),
+					Effect.as(outcomeOfSignIn(error)),
 				),
 			),
 			Effect.catchCause((cause) =>
-				Effect.logError("smart.ukma crawl failed", cause).pipe(Effect.as(true)),
+				Effect.logError("smart.ukma crawl failed", cause).pipe(
+					Effect.as<CrawlOutcome>("crawled"),
+				),
 			),
 		);
 
