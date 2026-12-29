@@ -34,7 +34,6 @@ export type SelectFilterConfig = {
 	options: SelectOption[];
 	contentClassName?: string;
 	useCombobox?: boolean;
-	disabled?: boolean;
 	disabledMessage?: string;
 };
 
@@ -244,7 +243,6 @@ export function useCourseFiltersData({
 					value: type.value,
 					label: COURSE_TYPE_FILTER_LABELS[type.value],
 				})),
-				disabled: !filters.spec,
 				disabledMessage: filters.spec
 					? undefined
 					: "Спочатку оберіть спеціальність",
@@ -255,8 +253,6 @@ export function useCourseFiltersData({
 				placeholder: "Усі викладачі",
 				value: filters.instructor,
 				options: [],
-				contentClassName: "max-h-72",
-				useCombobox: true,
 			},
 		],
 		[

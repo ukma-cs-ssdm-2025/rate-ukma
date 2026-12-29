@@ -10,9 +10,7 @@ export function pickCourseInstructors(
 	selectedIds: ReadonlyArray<string>,
 ): CourseInstructorMentions[] {
 	const open = items.filter(
-		(item) =>
-			item.instructor.id !== undefined &&
-			!selectedIds.includes(item.instructor.id),
+		(item) => !selectedIds.includes(item.instructor.id),
 	);
 	const named = open
 		.filter(

@@ -154,7 +154,6 @@ export function RatingCardBody({
 								initialDownvotes={downvotes}
 								initialUserVote={viewerVote}
 								disabledReason={voteDisabledReason}
-								inline
 							/>
 						}
 					/>
