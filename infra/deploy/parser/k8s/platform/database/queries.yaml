@@ -108,16 +108,17 @@ parser_run_pages:
 
 parser_api_requests:
   # Requests per key and route since the key was made; route is the method and route template.
+  # The label is the key's opaque id, never its name: a name may be the holder's, and labels leave the cluster.
+  # list-keys, run in the cluster, shows which name an id belongs to.
   query: |
-    SELECT k.name AS key_name, a.action, coalesce(a.route, '') AS route, count(*) AS total
+    SELECT a.key_id, a.action, coalesce(a.route, '') AS route, count(*) AS total
     FROM audit_log a
-    JOIN api_keys k ON k.id = a.key_id
     WHERE a.action IN ('request', 'request_denied')
-    GROUP BY k.name, a.action, a.route
+    GROUP BY a.key_id, a.action, a.route
   target_databases: [parser]
   primary: true
   metrics:
-    - key_name: { usage: LABEL, description: "API key name" }
+    - key_id: { usage: LABEL, description: "API key id" }
     - action: { usage: LABEL, description: "request or request_denied" }
     - route: { usage: LABEL, description: "Method and route template" }
     - total: { usage: COUNTER, description: "Requests by this key to this route" }

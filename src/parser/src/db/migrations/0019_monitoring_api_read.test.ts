@@ -6,7 +6,7 @@ import { TestDatabase, testDatabaseUrl } from "../testing.ts";
 layer(TestDatabase(testDatabaseUrl))((it) => {
 	describe("0019_monitoring_api_read", () => {
 		it.effect(
-			"lets pg_monitor read audit actions and key names but not ids or secrets",
+			"lets pg_monitor read audit actions per key id and nothing of api_keys",
 			() =>
 				Effect.gen(function* () {
 					const sql = yield* SqlClient.SqlClient;
@@ -32,8 +32,8 @@ layer(TestDatabase(testDatabaseUrl))((it) => {
 							"audit_log.route": true,
 							"audit_log.target_id": false,
 							"audit_log.related_id": false,
-							"api_keys.id": true,
-							"api_keys.name": true,
+							"api_keys.id": false,
+							"api_keys.name": false,
 							"api_keys.secret_hash": false,
 							"api_keys.scopes": false,
 						},
