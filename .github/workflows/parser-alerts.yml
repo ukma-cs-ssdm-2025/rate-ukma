@@ -74,6 +74,7 @@ jobs:
       TF_VAR_telegram_bot_token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TF_VAR_telegram_chat_id: ${{ secrets.TELEGRAM_CHAT_ID }}
       TF_VAR_telegram_topic_id: ${{ secrets.TELEGRAM_TOPIC_ID }}
+      TF_VAR_site_postgres_datasource_uid: ${{ secrets.GRAFANA_SITE_POSTGRES_UID }}
     defaults:
       run:
         working-directory: ${{ env.TF_ROOT }}
@@ -92,7 +93,7 @@ jobs:
       # An unset secret is an empty string, which Terraform would accept as a value.
       - name: Check secrets
         run: |
-          for var in GRAFANA_URL GRAFANA_AUTH GRAFANA_SM_URL GRAFANA_SM_ACCESS_TOKEN TF_VAR_telegram_bot_token TF_VAR_telegram_chat_id; do
+          for var in GRAFANA_URL GRAFANA_AUTH GRAFANA_SM_URL GRAFANA_SM_ACCESS_TOKEN TF_VAR_telegram_bot_token TF_VAR_telegram_chat_id TF_VAR_site_postgres_datasource_uid; do
             [ -n "${!var:-}" ] || { echo "::error::$var is empty: set its secret in this environment"; exit 1; }
           done
 

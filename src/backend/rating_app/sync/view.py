@@ -106,8 +106,6 @@ def value_text(name: str, value: str) -> str:
         return STATUS_WORDS.get(value, value)
     if name in ("education_level", "level"):
         return LEVEL_WORDS.get(value, value)
-    if name == "description":
-        return _cut(value, 0)
     return value
 
 

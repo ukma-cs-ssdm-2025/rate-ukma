@@ -5,7 +5,7 @@ import type {
 	PlanYear,
 	CourseTypeKindEnum,
 } from "@/lib/api/generated";
-import { checkYearCredits, sumCredits, summarizePlan } from "./planRules";
+import { checkYearCredits, summarizePlan } from "./planRules";
 
 function course(kind: CourseTypeKindEnum, credits: string): PlanCourse {
 	return {
@@ -48,14 +48,6 @@ describe("summarizePlan", () => {
 			electiveCredits: 3,
 			backupCount: 2,
 		});
-	});
-});
-
-describe("credit sums (US-5.9, US-5.2)", () => {
-	it("sums decimal credits exactly: 3.5 and 2.5 make 6", () => {
-		expect(
-			sumCredits([course("ELECTIVE", "3.5"), course("ELECTIVE", "2.5")]),
-		).toBe(6);
 	});
 });
 

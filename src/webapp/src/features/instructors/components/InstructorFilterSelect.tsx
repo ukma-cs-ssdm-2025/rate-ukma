@@ -26,9 +26,6 @@ interface InstructorFilterSelectProps {
 	readonly value: string;
 	readonly onChange: (next: string) => void;
 	readonly placeholder?: string;
-	readonly searchPlaceholder?: string;
-	readonly emptyText?: string;
-	readonly className?: string;
 	readonly mentionedOnly?: boolean;
 	readonly "data-testid"?: string;
 }
@@ -37,9 +34,6 @@ function InstructorFilterSelect({
 	value,
 	onChange,
 	placeholder = "Усі викладачі",
-	searchPlaceholder = "Пошук викладача…",
-	emptyText = "Викладачів не знайдено.",
-	className,
 	mentionedOnly = false,
 	"data-testid": testId,
 }: InstructorFilterSelectProps) {
@@ -102,11 +96,7 @@ function InstructorFilterSelect({
 							setOpen(!open);
 						}
 					}}
-					className={cn(
-						"cursor-pointer",
-						"border-input focus-visible:border-ring focus-visible:ring-ring/50 dark:bg-input/30 dark:hover:bg-input/50 flex min-h-10 w-full items-center gap-1 rounded-md border bg-transparent px-3 py-1.5 text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] motion-reduce:transition-none",
-						className,
-					)}
+					className="cursor-pointer border-input focus-visible:border-ring focus-visible:ring-ring/50 dark:bg-input/30 dark:hover:bg-input/50 flex min-h-10 w-full items-center gap-1 rounded-md border bg-transparent px-3 py-1.5 text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] motion-reduce:transition-none"
 					data-testid={testId}
 				>
 					<span className={cn("truncate", !value && "text-muted-foreground")}>
@@ -138,7 +128,7 @@ function InstructorFilterSelect({
 					<CommandInput
 						value={searchTerm}
 						onValueChange={setSearchTerm}
-						placeholder={searchPlaceholder}
+						placeholder="Пошук викладача…"
 					/>
 					<CommandList
 						id={listId}
@@ -146,13 +136,10 @@ function InstructorFilterSelect({
 						data-testid={testId ? `${testId}-list` : undefined}
 					>
 						{!isLoading && allInstructors.length === 0 ? (
-							<CommandEmpty>{emptyText}</CommandEmpty>
+							<CommandEmpty>Викладачів не знайдено.</CommandEmpty>
 						) : null}
 						{allInstructors.map((instr) => {
-							if (!instr.id) {
-								return null;
-							}
-							const id = instr.id;
+							const { id } = instr;
 							return (
 								<CommandItem
 									key={id}
@@ -187,4 +174,3 @@ function InstructorFilterSelect({
 }
 
 export { InstructorFilterSelect };
-export type { InstructorFilterSelectProps };

@@ -1,9 +1,19 @@
 # UKMA Data alerts
 
 What each alert means and what to check.
+The two alerts for the site itself, rateukma.com, are under [Rate UKMA](#rate-ukma).
 The numbers here are the defaults in [`variables.tf`](../../infra/deploy/parser/grafana/variables.tf).
 The rules are in [`infra/deploy/parser/grafana/rules.tf`](../../infra/deploy/parser/grafana/rules.tf), decided in [ADR-0024](../architecture/decisions/0024-parser-alerting.md).
 Setup and changes are in the [infrastructure README](../../infra/deploy/parser/README.md#alerts-grafana).
+
+## The Telegram message
+
+🔴 is critical, ⚠️ is a warning, 🟢 is over, ⚪ is no longer reported.
+🟢 says what is true now. "No new errors" or "No failed crawl run" only means that time passed, not that somebody fixed it.
+⚪ means that the alert ended without a normal value: its series is gone, or its rule was changed, paused or deleted. Check it yourself.
+One message covers one alert: what broke, for which sources or pods, the first step, and links to the entry below and to the alert's rule in Grafana.
+The rule's page shows the graph of its query and every instance.
+Editing a "check" step here? Change the alert's `action` in `rules.tf` too.
 
 ## Where to look
 
@@ -26,8 +36,8 @@ To mute an alert during planned work, add a silence in Grafana (Alerting → Sil
 
 A run ended `failed` in the last 24 hours.
 A failed catalog page, a long rate limit or a failed sign-in fails a САЗ run, and any failed list fails a smart.ukma run.
-Read the run's `report` and the worker's `Page failed` lines.
-The next crawl tries again by itself.
+Check the sign-in first: if it failed, the crawls stay stopped until the worker restarts ([Sign in failed](#sign-in-failed)).
+If it worked, read the run's `report` and the worker's `Page failed` lines. The next crawl then tries again by itself.
 
 ### Daily source stale
 
@@ -53,7 +63,9 @@ A run that stays `running` with nothing working on it keeps this alert firing.
 ### Sign in failed
 
 A source refused the sign-in, and its crawls stopped until the worker restarts.
-**The alert resolves after an hour although nothing is fixed.**
+The alert keeps firing until the worker signs in to that source again, however long that takes.
+After a restart that is at the source's next crawl, which can be a day away.
+Changing the rule's query or pausing the rule in the meantime ends the alert with ⚪ although nothing is fixed. [Daily source stale](#daily-source-stale) still fires after 36 hours.
 Each try sends the password, so check the account first.
 To change it, see [Before the first deploy](../../infra/deploy/parser/README.md#before-the-first-deploy), then restart:
 
@@ -99,13 +111,14 @@ No worker container has reported for 15 minutes.
 
 A container was killed for using more memory than its limit.
 The counter can miss a kill whose container disappears before the next scrape, so restarts without this alert can still be memory.
+Check memory per pod on the dashboard.
 
 ## Node
 
 ### Disk space low
 
 Less than 20% of the node's disk is free.
-The database volume, container images and unarchived WAL are the usual growth.
+The database volume, container images and unarchived WAL are the usual growth, so check which of them grew.
 `local-path` doesn't enforce volume sizes.
 
 ### Disk almost full
@@ -142,15 +155,18 @@ Check the pod and its logs.
 
 Fewer than 2 `parser-db` instances have answered for 10 minutes.
 A failover or restart explains a short gap, not this long one.
+Check the cluster and its pods.
 
 ### Replica not streaming
 
 The primary has no streaming standby, so a failover has nowhere to go.
+Check the cluster and its pods.
 
 ### Replication lag
 
 The standby is more than 5 minutes behind.
 A failover now would lose those writes.
+Check the cluster and its pods.
 
 ### WAL archiving failing
 
@@ -161,12 +177,13 @@ Unarchived WAL grows until the disk is full: follow "If the bucket is unreachabl
 
 No WAL was archived for 26 hours.
 An idle database is normal for hours, but the daily base backup should have produced WAL.
+Check archiving and the base backup as in [Backups](../../infra/deploy/parser/README.md#backups).
 
 ### WAL never archived
 
 Postgres has recorded no archived WAL at all for 26 hours.
 A new primary or a statistics reset starts this way, but the daily base backup should have produced WAL since.
-Check archiving as in [Backups](../../infra/deploy/parser/README.md#backups).
+Check archiving and the base backup as in [Backups](../../infra/deploy/parser/README.md#backups).
 
 ### Base backup old
 
@@ -191,3 +208,40 @@ Check that the target's pod runs and read Alloy's logs.
 Postgres reports no `cnpg_parser_*` metrics, so the crawl alerts see nothing.
 A migration that renames a column or a missing grant does this.
 The CNPG instance logs name the failing query.
+
+## Rate UKMA
+
+### Site down
+
+`https://rateukma.com/api/v1/promo-banner/` has failed from every probe for 5 minutes.
+The route reads Postgres on every request, so a 200 means that nginx, the app and its database all answered.
+Open the site first.
+If the pages load but show no data, check the backend and Postgres containers on the server: `sudo docker ps -a`, then `sudo docker logs --since 1h <container>`.
+If nothing loads, check the server, nginx, DNS and the certificate.
+
+The checks run every 3 minutes, so the message comes 5 to 10 minutes after the site stops.
+The alert needs results from two probes to fire and one successful check to end.
+If only one probe reports and it fails, or neither reports, the alert keeps its state.
+[API down](#api-down) uses the same probes and fires when they report nothing.
+
+### Nightly update failed
+
+At 05:00 UTC, a job that is switched on had no successful run since 00:00 UTC: it failed or did not run.
+A run whose automatic apply failed is not a success, even if its read was.
+
+| In the message | Job | Starts, UTC | Switch |
+| --- | --- | --- | --- |
+| Teachers | `sync_offering_instructors` | 02:00 | none, always on |
+| Catalog | `build_catalog_proposals` | 02:30 | `catalog_sync_proposals` |
+| Enrollments | `build_enrollment_proposals` | 03:30 | `enrollments_sync` |
+
+1. Open [/data](https://rateukma.com/data) → «Журнал і правила». A failed read shows its reason.
+2. Read the scheduler's logs on the server: `sudo docker logs --since 24h rate_ukma_scheduler`.
+   If last night's read succeeded, its automatic apply failed: look for `sync_apply_failed` and `auto_apply_failed`.
+   If there was no read, the job did not start or stopped early: look for `skipped`, `ukma_data_forbidden` and `scheduler_job_failed`. A job missed while the scheduler was down waits for the next night.
+3. After fixing the cause, wait for the next night or run the job now: `sudo docker exec rate_ukma_scheduler uv run python manage.py <job>`. Like the nightly run, it applies the kinds that are `auto`.
+
+🟢 comes only after a successful run. Applying the waiting changes by hand does not end the alert.
+A job that is switched off has no alert. Switching it off, or saving its switch again, while the alert fires ends the alert with ⚪.
+A job switched on during a UTC day is first checked at 05:00 UTC the next day.
+If Grafana cannot read the site's Postgres, the alert keeps its state and nothing says so: the rule's page in Grafana then shows an error.

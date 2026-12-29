@@ -16,8 +16,14 @@ variable "telegram_topic_id" {
   default     = ""
 }
 
+variable "site_postgres_datasource_uid" {
+  description = "UID of the Grafana data source that reads rateukma.com's Postgres (ADR-0025). CI sets it from the GRAFANA_SITE_POSTGRES_UID environment secret."
+  type        = string
+  sensitive   = true
+}
+
 variable "synthetic_probes" {
-  description = "Grafana's public probes that check the API from outside."
+  description = "Grafana's public probes that check the API and the site from outside."
   type        = list(string)
   default     = ["Frankfurt", "London"]
 }
@@ -40,6 +46,7 @@ variable "thresholds" {
     replication_lag_seconds    = optional(number, 300)
     wal_archive_age_hours      = optional(number, 26)
     base_backup_age_hours      = optional(number, 26)
+    nightly_update_hour_utc    = optional(number, 5)
   })
   default = {}
 }

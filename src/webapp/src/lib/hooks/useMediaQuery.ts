@@ -1,18 +1,14 @@
 import { useEffect, useState } from "react";
 
 function getMatches(query: string) {
-	return globalThis.window?.matchMedia(query).matches;
+	return globalThis.matchMedia(query).matches;
 }
 
 function useMediaQuery(query: string) {
 	const [matches, setMatches] = useState(() => getMatches(query));
 
 	useEffect(() => {
-		if (globalThis.window === undefined) {
-			return undefined;
-		}
-
-		const mediaQuery = globalThis.window.matchMedia(query);
+		const mediaQuery = globalThis.matchMedia(query);
 		const handleChange = (event: MediaQueryListEvent) => {
 			setMatches(event.matches);
 		};

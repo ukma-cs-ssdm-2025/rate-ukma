@@ -37,7 +37,7 @@ def test_policy_constraint_lists_exactly_the_never_auto_kinds():
 @pytest.mark.integration
 @pytest.mark.parametrize("kind", NEVER_AUTO_KINDS)
 def test_policy_rejects_auto_for_never_auto_kind_in_the_database(kind, user):
-    with pytest.raises(IntegrityError), transaction.atomic():
+    with pytest.raises(IntegrityError, match="sync_policy_never_auto"), transaction.atomic():
         SyncPolicy.objects.create(kind=kind, mode=SyncPolicyMode.AUTO, updated_by=user)
 
 
@@ -46,7 +46,7 @@ def test_policy_rejects_auto_for_never_auto_kind_in_the_database(kind, user):
 def test_sync_change_key_is_unique_per_run_and_kind(sync_change_factory):
     change = sync_change_factory(kind="link_course", key="offering:1")
 
-    with pytest.raises(IntegrityError), transaction.atomic():
+    with pytest.raises(IntegrityError, match=r"kind.*key"), transaction.atomic():
         sync_change_factory(run=change.run, kind="link_course", key="offering:1")
 
     other_run_change = sync_change_factory(kind="link_course", key="offering:1")
@@ -62,7 +62,7 @@ def test_mapping_decision_is_unique_per_question_only_among_live_rows(
     first = catalog_mapping_decision_factory()
     duplicate = {"kind": first.kind, "question_key": first.question_key}
 
-    with pytest.raises(IntegrityError), transaction.atomic():
+    with pytest.raises(IntegrityError, match=r"kind.*question_key"), transaction.atomic():
         catalog_mapping_decision_factory(**duplicate)
 
     first.superseded_at = first.decided_at

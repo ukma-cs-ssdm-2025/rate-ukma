@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from contextlib import contextmanager
-
 from django.utils import timezone
 
 import pytest
@@ -18,7 +16,7 @@ from rating_app.models import (
     SyncChangeState,
     SyncPolicyMode,
 )
-from rating_app.sync import apply, decisions
+from rating_app.sync import decisions
 from rating_app.sync import revert as revert_service
 from rating_app.sync.kinds import KIND_BY_NAME
 
@@ -26,20 +24,9 @@ REVERT = SyncApprovalAction.REVERT
 APPLIED = SyncApprovalOutcome.APPLIED
 
 
-@contextmanager
-def _lock_free(_key: int):
-    yield True
-
-
 @pytest.fixture(autouse=True)
-def free_locks(monkeypatch):
-    monkeypatch.setattr(apply, "advisory_lock", _lock_free)
-    monkeypatch.setattr(revert_service, "advisory_lock", _lock_free)
-
-
-@pytest.fixture
-def catalog_run(sync_run_factory):
-    return sync_run_factory(source="catalog", status="succeeded", finished_at=timezone.now())
+def free_locks(free_sync_lock):
+    """Every test here needs the lock free."""
 
 
 @pytest.fixture
@@ -453,10 +440,17 @@ def test_revert_lists_an_auto_kind_as_a_blocker(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_revert_blocks_a_move_applied_before_its_plans_were_counted(
-    make_applied, applied_approval, user, course_factory, course_offering_factory
+@pytest.mark.parametrize(
+    "counts",
+    [
+        pytest.param({"applied": 1}, id="plans-never-counted"),
+        pytest.param({"plans_deduplicated_by_move": 2}, id="plans-merged"),
+    ],
+)
+def test_revert_blocks_a_move_unless_it_merged_no_plans(
+    make_applied, applied_approval, user, course_factory, course_offering_factory, counts
 ):
-    applied_approval.counts = {"applied": 1}
+    applied_approval.counts = counts
     applied_approval.save(update_fields=["counts"])
     source = course_factory(title="Тестова дисципліна А")
     target = course_factory(title="Тестова дисципліна Б")
@@ -472,6 +466,7 @@ def test_revert_blocks_a_move_applied_before_its_plans_were_counted(
     result = decisions.revert(applied_approval.pk, user, dry_run=True)
 
     assert [blocker.reason for blocker in result.blockers] == ["plans"]
+    assert "об'єднано плани" in result.blockers[0].text
 
 
 @pytest.mark.django_db
@@ -497,35 +492,6 @@ def test_revert_dry_run_fails_like_the_real_one_when_the_old_course_is_gone(
     assert dry.outcome == real.outcome == "failed"
     offering.refresh_from_db()
     assert offering.course_id == target.pk
-
-
-@pytest.mark.django_db
-@pytest.mark.integration
-def test_revert_lists_a_move_that_merged_plans_as_a_blocker(
-    make_applied,
-    applied_approval,
-    user,
-    course_factory,
-    course_offering_factory,
-    sync_approval_factory,
-):
-    applied_approval.counts = {"plans_deduplicated_by_move": 2}
-    applied_approval.save(update_fields=["counts"])
-    source = course_factory(title="Тестова дисципліна А")
-    target = course_factory(title="Тестова дисципліна Б")
-    offering = course_offering_factory(course=target)
-    make_applied(
-        "move_offering",
-        str(offering.pk),
-        target_id=str(offering.pk),
-        before={"from_course": str(source.pk)},
-        after={"from_course": str(source.pk), "to_course_id": str(target.pk)},
-    )
-
-    result = decisions.revert(applied_approval.pk, user, dry_run=True)
-
-    assert result.blockers[0].reason == "plans"
-    assert "об'єднано плани" in result.blockers[0].text
 
 
 @pytest.mark.django_db

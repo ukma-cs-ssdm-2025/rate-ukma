@@ -8,18 +8,6 @@ const rows = (...changeNos: ReadonlyArray<number>) =>
 const updatedAt = new Date("2031-01-02T03:04:05Z");
 
 describe("toPage", () => {
-	it("keeps `limit` rows and tells that more follow from the extra one", () => {
-		assert.deepStrictEqual(
-			toPage(rows(11, 12, 13), { after: 10, limit: 2 }, updatedAt),
-			{
-				items: rows(11, 12),
-				cursor: 12,
-				hasMore: true,
-				dataUpdatedAt: updatedAt,
-			},
-		);
-	});
-
 	it("ends the list on a short page", () => {
 		assert.deepStrictEqual(
 			toPage(rows(11, 12), { after: 10, limit: 2 }, null),

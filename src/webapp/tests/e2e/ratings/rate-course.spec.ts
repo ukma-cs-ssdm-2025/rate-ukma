@@ -50,6 +50,10 @@ test.describe("Rating modal functionality", () => {
 					testData.comment,
 				);
 				await expect(reviewCard).toBeVisible();
+				// By role: a dialog that stays open hides the page from screen readers.
+				await expect(
+					reviewCard.getByRole("button", { name: "Відповісти" }).first(),
+				).toBeVisible();
 			});
 		});
 	}

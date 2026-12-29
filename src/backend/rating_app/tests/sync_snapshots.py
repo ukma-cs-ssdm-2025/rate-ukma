@@ -1,0 +1,124 @@
+"""Builders the catalog sync tests share: Rate UKMA's side of a diff, and draft lookups.
+
+A new snapshot field gets its default here, once.
+"""
+
+from collections.abc import Collection, Sequence
+
+from rating_app.sync.drafts import ChangeDraft
+from rating_app.sync.snapshot import (
+    RateUkmaSnapshot,
+    RuCourse,
+    RuDepartment,
+    RuFaculty,
+    RuOffering,
+    RuTerm,
+)
+
+
+def ru_faculty(
+    faculty_id: str = "ru-fac", *, name: str = "Факультет", ukma_data_id: str | None = "ud-fac"
+) -> RuFaculty:
+    return RuFaculty(id=faculty_id, name=name, ukma_data_id=ukma_data_id)
+
+
+def ru_course(
+    course_id: str = "ru-course",
+    *,
+    title: str = "Курс",
+    department_id: str = "ru-dept",
+    education_level: str = "BACHELOR",
+    status: str = "ACTIVE",
+    description: str = "",
+    ukma_data_id: str | None = "ud-course",
+    ratings: int = 0,
+) -> RuCourse:
+    return RuCourse(
+        id=course_id,
+        title=title,
+        department_id=department_id,
+        education_level=education_level,
+        status=status,
+        description=description,
+        ukma_data_id=ukma_data_id,
+        ratings=ratings,
+    )
+
+
+def ru_offering(
+    offering_id: str = "ru-offering",
+    *,
+    code: str = "100001",
+    course_id: str = "ru-course",
+    year: int = 2025,
+    term: str = "FALL",
+    exam_type: str = "EXAM",
+    ukma_data_id: str | None = None,
+    terms: tuple[RuTerm, ...] = (),
+    specialities: tuple[tuple[str, str], ...] = (),
+    ratings: int = 0,
+    planned: int = 0,
+    attended: int = 0,
+    attended_on_linked: int = 0,
+) -> RuOffering:
+    return RuOffering(
+        id=offering_id,
+        code=code,
+        course_id=course_id,
+        semester_year=year,
+        semester_term=term,
+        exam_type=exam_type,
+        study_year=1,
+        max_students=30,
+        max_groups=1,
+        group_size_min=5,
+        group_size_max=30,
+        ukma_data_id=ukma_data_id,
+        terms=terms,
+        specialities=specialities,
+        instructor_links=(),
+        ratings=ratings,
+        planned=planned,
+        attended=attended,
+        attended_on_linked=attended_on_linked,
+    )
+
+
+def ru_snapshot(
+    *,
+    faculties: Sequence[RuFaculty] = (),
+    departments: Sequence[RuDepartment] = (),
+    courses: Sequence[RuCourse] = (),
+    offerings: Sequence[RuOffering] = (),
+    speciality_names: Collection[str] = (),
+) -> RateUkmaSnapshot:
+    return RateUkmaSnapshot(
+        faculties={row.id: row for row in faculties},
+        departments={row.id: row for row in departments},
+        courses={row.id: row for row in courses},
+        offerings={row.id: row for row in offerings},
+        instructors={},
+        speciality_names=frozenset(speciality_names),
+    )
+
+
+def by_kind(drafts: Sequence[ChangeDraft], kind: str) -> list[ChangeDraft]:
+    return [draft for draft in drafts if draft.kind == kind]
+
+
+def only(drafts: Sequence[ChangeDraft], kind: str) -> ChangeDraft:
+    matches = by_kind(drafts, kind)
+    assert len(matches) == 1, matches
+    return matches[0]
+
+
+class CountingOfferings(dict[str, RuOffering]):
+    """Counts whole-catalog scans; the builders must read the index instead."""
+
+    def __init__(self, rows: dict[str, RuOffering]) -> None:
+        super().__init__(rows)
+        self.values_calls = 0
+
+    def values(self):
+        self.values_calls += 1
+        return super().values()

@@ -14,7 +14,6 @@ from decimal import Decimal
 
 from rating_app.application_schemas import ukma_data_api as ukma
 from rating_app.sync.constants import (
-    CREDITS_OUT_OF_RANGE,
     IDENTITY_COLLISION,
     MAX_NAME,
     NO_DEPARTMENT,
@@ -271,8 +270,6 @@ class _Builder:
                 self._skip_course(course, unmatched, IDENTITY_COLLISION)
                 continue
             self.new_courses.add(course.id)
-            department_ukma_id = course.department_id
-            assert department_ukma_id is not None  # checked by _new_course_reason
             self._add(
                 "new_course",
                 key=course.id,
@@ -280,11 +277,11 @@ class _Builder:
                 after={
                     "title": course.title,
                     "level": self._level(course),
-                    "department_ukma_id": department_ukma_id,
+                    "department_ukma_id": course.department_id,
                     "status": self._status(course.id),
                     "description": self._description(course.id),
                 },
-                requires=self._department_requires(department_ukma_id),
+                requires=self._department_requires(course.department_id),
                 display=Display(course=self._new_course_card(course)),
             )
 
@@ -292,8 +289,6 @@ class _Builder:
         identities: dict[tuple[str, str, str], str] = {}
         for course_id in sorted(self.ru.courses):
             course = self.ru.courses[course_id]
-            if course.department_id is None:
-                continue
             identities.setdefault(
                 course_identity(course.title, course.department_id, course.education_level),
                 course_id,
@@ -357,10 +352,9 @@ class _Builder:
     def _link_course(
         self, course_id: str, ud_course_id: str, ratings: int, majority_share: float
     ) -> None:
-        ud_course = self.ud.courses.get(ud_course_id)
         display = Display(
             course=self._course_card(course_id),
-            ukma_course=None if ud_course is None else self._ukma_course_card(ud_course),
+            ukma_course=self._ukma_course_card(self.ud.courses[ud_course_id]),
         )
         self._link(
             "link_course",
@@ -383,11 +377,8 @@ class _Builder:
         return dict(counts)
 
     def _majority_share(self, course_id: str, ud_course_id: str) -> float:
-        counts = self.match_counts.get(course_id)
-        if not counts:
-            return 1.0
-        total = sum(counts.values())
-        return counts[ud_course_id] / total
+        counts = self.match_counts[course_id]
+        return counts[ud_course_id] / sum(counts.values())
 
     def _links_in_group(self, course_id: str, ud_course_id: str) -> bool:
         """A course alone on its UKMA Data course links; several link only once a
@@ -395,10 +386,7 @@ class _Builder:
         group = self.majority_groups.get(ud_course_id, [])
         if len(group) <= 1:
             return True
-        course = self.ud.courses.get(ud_course_id)
-        if course is None:
-            return False
-        decision = self._merge_decision(course, group)
+        decision = self._merge_decision(self.ud.courses[ud_course_id], group)
         if decision is None:
             return False
         if decision.answer == "keep_apart":
@@ -584,8 +572,6 @@ class _Builder:
         return [{"name": name, "kind": kinds[name]} for name in sorted(kinds)]
 
     def _offering_reason(self, offering: ukma.Offering) -> str | None:
-        if any(not Decimal(str(term.credits)).is_finite() for term in offering.terms):
-            return CREDITS_OUT_OF_RANGE
         reason = offering_skip_reason(offering)
         if reason is not None:
             return reason

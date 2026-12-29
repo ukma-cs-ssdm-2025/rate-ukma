@@ -79,9 +79,7 @@ def _relink_questions(
         wanted = majority[course_id]
         if wanted == course.ukma_data_id:
             continue
-        ud_course = ud.courses.get(wanted)
-        if ud_course is None:
-            continue
+        ud_course = ud.courses[wanted]
         premise = {
             "course_ids": [course_id],
             "ukma_course_id": wanted,
@@ -135,8 +133,7 @@ def _move_questions(
         source = ru.courses.get(ru_offering.course_id)
         if source is None:
             continue
-        current_link = majority.get(source.id) or source.ukma_data_id
-        if current_link is None or current_link == ud_course_id:
+        if majority[source.id] == ud_course_id:
             continue
 
         ud_course = ud.courses[ud_course_id]
@@ -226,8 +223,6 @@ def _merge_questions(
     ru = index.ru
     drafts = []
     for ud_id, course_ids in sorted(courses_by_ud(majority).items()):
-        if ud_id not in ud.courses:
-            continue
         courses = [ru.courses[course_id] for course_id in course_ids if course_id in ru.courses]
         if len(courses) < 2:
             continue

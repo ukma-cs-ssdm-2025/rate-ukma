@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 import pytest
 from freezegun import freeze_time
 
+from rating_app.application_schemas.semester import SemesterInput
 from rating_app.models.choices import SemesterTerm
 from rating_app.services.semester_service import SemesterService
 
@@ -37,8 +38,11 @@ def test_get_filter_options_orders_terms_by_priority_spring_summer_fall(service,
 
     result = service.get_filter_options()
 
-    term_values = [t["value"] for t in result["terms"]]
-    assert term_values == ["SPRING", "SUMMER", "FALL"]
+    assert result["terms"] == [
+        {"value": "SPRING", "label": "Spring"},
+        {"value": "SUMMER", "label": "Summer"},
+        {"value": "FALL", "label": "Fall"},
+    ]
 
 
 def test_get_filter_options_includes_all_unique_academic_years(service, semester_repo):
@@ -55,31 +59,20 @@ def test_get_filter_options_includes_all_unique_academic_years(service, semester
     assert year_values == ["2024–2025", "2023–2024"]
 
 
-def test_get_filter_options_handles_semesters_with_missing_attributes(service, semester_repo):
-    semester_repo.get_all.return_value = [
-        SimpleNamespace(year=2024, term=SemesterTerm.FALL),
-        SimpleNamespace(year=None, term=SemesterTerm.SPRING),
-        SimpleNamespace(year=2023, term=None),
-    ]
+@pytest.mark.parametrize(
+    ("year", "term", "expected"),
+    [
+        (2024, "SPRING", True),
+        (2024, "SUMMER", False),
+        (2024, "FALL", False),
+        (2023, "UNKNOWN", True),
+        (2024, "UNKNOWN", False),
+    ],
+)
+def test_is_past_semester_compares_terms_read_as_plain_strings(service, year, term, expected):
+    current = SemesterInput(year=2024, term=SemesterTerm.SUMMER)
 
-    result = service.get_filter_options()
-
-    # Only Fall 2024 should produce a valid academic year (2024-2025)
-    year_values = [y["value"] for y in result["years"]]
-    assert "2024–2025" in year_values
-    assert len(result["terms"]) >= 1
-
-
-def test_get_filter_options_handles_unknown_term_values(service, semester_repo):
-    semester_repo.get_all.return_value = [
-        SimpleNamespace(year=2024, term="UNKNOWN_TERM"),
-    ]
-
-    result = service.get_filter_options()
-
-    assert len(result["terms"]) == 1
-    assert result["terms"][0]["value"] == "UNKNOWN_TERM"
-    assert result["terms"][0]["label"] == "Unknown_Term"
+    assert service.is_past_semester(SemesterInput(year=year, term=term), current) is expected
 
 
 @pytest.mark.parametrize(

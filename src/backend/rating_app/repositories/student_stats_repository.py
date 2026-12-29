@@ -141,15 +141,13 @@ class StudentStatisticsRepository:
                     "is_anonymous": rating_obj.is_anonymous,
                 }
 
-            department = offering.course.department
-            faculty = department.faculty if department else None
             result.append(
                 {
                     "course_id": str(offering.course.id),
                     "course_title": offering.course.title,
                     "course_code": offering.code,
                     "course_offering_id": str(offering.id),
-                    "faculty_name": faculty.name if faculty else None,
+                    "faculty_name": offering.course.department.faculty.name,
                     "semester": {"year": offering.semester.year, "season": offering.semester.term},
                     "rated": rated,
                 }

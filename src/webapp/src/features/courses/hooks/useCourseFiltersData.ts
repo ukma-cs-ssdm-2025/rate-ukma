@@ -34,7 +34,6 @@ export type SelectFilterConfig = {
 	options: SelectOption[];
 	contentClassName?: string;
 	useCombobox?: boolean;
-	disabled?: boolean;
 	disabledMessage?: string;
 };
 
@@ -57,7 +56,6 @@ export type EducationLevelToggle = {
 };
 
 export type FilterGroupConfig = {
-	id: "rating" | "semester" | "structure";
 	label: string;
 	activeCount: number;
 };
@@ -245,7 +243,6 @@ export function useCourseFiltersData({
 					value: type.value,
 					label: COURSE_TYPE_FILTER_LABELS[type.value],
 				})),
-				disabled: !filters.spec,
 				disabledMessage: filters.spec
 					? undefined
 					: "Спочатку оберіть спеціальність",
@@ -256,8 +253,6 @@ export function useCourseFiltersData({
 				placeholder: "Усі викладачі",
 				value: filters.instructor,
 				options: [],
-				contentClassName: "max-h-72",
-				useCombobox: true,
 			},
 		],
 		[
@@ -341,7 +336,6 @@ export function useCourseFiltersData({
 		groups: {
 			rating: {
 				config: {
-					id: "rating",
 					label: "Рейтинг",
 					activeCount: ratingActiveCount,
 				},
@@ -349,7 +343,6 @@ export function useCourseFiltersData({
 			},
 			semester: {
 				config: {
-					id: "semester",
 					label: "Семестр",
 					activeCount: semesterActiveCount,
 				},
@@ -362,7 +355,6 @@ export function useCourseFiltersData({
 			},
 			structure: {
 				config: {
-					id: "structure",
 					label: "Структура",
 					activeCount: structureActiveCount,
 				},

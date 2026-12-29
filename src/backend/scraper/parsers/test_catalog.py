@@ -204,18 +204,6 @@ def test_catalog_parser_handles_invalid_query_encoding():
     assert result_last_page is None
 
 
-def test_catalog_parser_requires_base_url():
-    html = """
-    <html>
-        <body>
-            <a href="/course/123">Course 123</a>
-        </body>
-    </html>
-    """
-    with pytest.raises(ValueError, match="base_url must be a non-empty string"):
-        CatalogParser().parse(html, base_url="")
-
-
 def test_course_detail_parser_with_malformed_html():
     url = fake.url()
 

@@ -5,7 +5,7 @@ import pytest
 
 from rating_app.models import PromoBanner
 
-PROMO_BANNER_URL = "/api/v1/promo-banner/"
+PROMO_BANNER_URL = reverse("promo-banner-list")
 
 
 @pytest.fixture

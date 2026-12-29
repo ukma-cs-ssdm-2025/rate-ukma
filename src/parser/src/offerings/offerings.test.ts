@@ -15,7 +15,6 @@ import {
 	offeringRowsOf,
 	parseOfferings,
 	reparseOfferings,
-	termCode,
 } from "./offerings.ts";
 import { crawl, NO_FILTERS, offeringsOf, reset, snapshot } from "./testing.ts";
 
@@ -27,12 +26,6 @@ const FILTERS = {
 		["Вигадана інженерія (Магістр)", "5002"],
 	]),
 };
-
-describe("termCode", () => {
-	it("names both calendar years and the season", () => {
-		assert.strictEqual(termCode(2031, "SPRING"), "2031-32-SPRING");
-	});
-});
 
 describe("missingFilters", () => {
 	it("names each catalog filter with no options", () => {

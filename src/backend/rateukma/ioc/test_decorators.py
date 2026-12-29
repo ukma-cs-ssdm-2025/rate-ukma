@@ -88,7 +88,7 @@ def test_circular_dependency_detection():
         call_count += 1
         return 100 + func_a()
 
-    with pytest.raises(RuntimeError) as excinfo:
+    with pytest.raises(RuntimeError, match="Circular dependency detected") as excinfo:
         func_a()
 
     assert "Circular dependency detected" in str(excinfo.value)

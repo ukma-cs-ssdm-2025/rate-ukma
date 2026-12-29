@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from contextlib import contextmanager
-
 from django.utils import timezone
 
 import pytest
@@ -15,8 +13,7 @@ from rating_app.models import (
     SyncRunStatus,
     SyncSource,
 )
-from rating_app.sync import apply, decisions, policies
-from rating_app.sync import revert as revert_service
+from rating_app.sync import decisions, policies
 from rating_app.sync.kinds import KIND_BY_NAME, NEVER_AUTO_KINDS
 from rating_app.sync.policies import NeverAutoKindError
 
@@ -24,15 +21,8 @@ CS = "Комп'ютерні науки"
 SE = "Інженерія програмного забезпечення"
 
 
-@contextmanager
-def _lock_free(_key: int):
-    yield True
-
-
 @pytest.fixture
-def admin(user_factory, monkeypatch):
-    monkeypatch.setattr(apply, "advisory_lock", _lock_free)
-    monkeypatch.setattr(revert_service, "advisory_lock", _lock_free)
+def admin(user_factory, free_sync_lock):
     return user_factory(is_superuser=True)
 
 

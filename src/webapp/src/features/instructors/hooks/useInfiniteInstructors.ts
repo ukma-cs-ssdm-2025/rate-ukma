@@ -17,25 +17,21 @@ export interface UseInfiniteInstructorsOptions {
 	readonly search?: string;
 	readonly courseOfferingId?: string;
 	readonly courseId?: string;
-	readonly specialityId?: string;
 	readonly mentionedOnly?: boolean;
-	readonly pageSize?: number;
 	readonly enabled?: boolean;
 }
 
-const DEFAULT_PAGE_SIZE = 20;
+const PAGE_SIZE = 20;
 
 export function useInfiniteInstructors({
 	search,
 	courseOfferingId,
 	courseId,
-	specialityId,
 	mentionedOnly = false,
-	pageSize = DEFAULT_PAGE_SIZE,
 	enabled = true,
 }: UseInfiniteInstructorsOptions = {}): UseInfiniteInstructorsReturn {
 	const params = useMemo(() => {
-		const next: InstructorsListParams = { page_size: pageSize };
+		const next: InstructorsListParams = { page_size: PAGE_SIZE };
 		if (search) {
 			next.search = search;
 		}
@@ -45,21 +41,11 @@ export function useInfiniteInstructors({
 		if (courseId) {
 			next.course_id = courseId;
 		}
-		if (specialityId) {
-			next.speciality_id = specialityId;
-		}
 		if (mentionedOnly) {
 			next.mentioned_only = true;
 		}
 		return next;
-	}, [
-		search,
-		courseOfferingId,
-		courseId,
-		specialityId,
-		mentionedOnly,
-		pageSize,
-	]);
+	}, [search, courseOfferingId, courseId, mentionedOnly]);
 
 	const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } =
 		useInstructorsListInfinite(params, {

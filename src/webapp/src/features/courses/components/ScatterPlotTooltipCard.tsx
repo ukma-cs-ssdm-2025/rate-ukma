@@ -10,7 +10,7 @@ function FacultyBadge({ name }: Readonly<{ name: string }>) {
 	return (
 		<Badge
 			variant="secondary"
-			className={[colors.bg, colors.text, colors.border].join(" ")}
+			className={[colors.bg, colors.text, "border-transparent"].join(" ")}
 			title={name}
 		>
 			{name}

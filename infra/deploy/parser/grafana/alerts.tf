@@ -4,6 +4,7 @@ locals {
   datasources = {
     prometheus = "grafanacloud-prom"
     loki       = "grafanacloud-logs"
+    postgres   = var.site_postgres_datasource_uid
   }
 
   # Log queries run less often: each evaluation reads the whole window again, which counts against the log query quota.
@@ -14,14 +15,19 @@ locals {
     database  = 60
     telemetry = 60
     logs      = 300
+    site      = 60
   }
 
   alerts = {
     for key, alert in local.alert_specs : key => merge({
-      datasource = "prometheus"
-      pending    = "0s"
-      no_data    = "OK"
-      on_error   = "KeepLast"
+      service       = "ukma-data"
+      datasource    = "prometheus"
+      pending       = "0s"
+      no_data       = "OK"
+      on_error      = "KeepLast"
+      missing_evals = null
+      fixed         = null
+      cleared       = null
     }, alert)
   }
 
@@ -50,15 +56,22 @@ resource "grafana_rule_group" "alerts" {
       no_data_state  = rule.value.no_data
       exec_err_state = rule.value.on_error
 
+      missing_series_evals_to_resolve = rule.value.missing_evals
+
       labels = {
-        service  = "ukma-data"
+        service  = rule.value.service
         severity = rule.value.severity
       }
 
-      annotations = {
-        summary     = rule.value.summary
-        runbook_url = "${local.runbook}#${rule.key}"
-      }
+      annotations = merge(
+        {
+          summary     = rule.value.summary
+          item        = rule.value.item
+          action      = rule.value.action
+          runbook_url = "${local.runbook}#${rule.key}"
+        },
+        rule.value.fixed != null ? { fixed = rule.value.fixed } : { cleared = rule.value.cleared },
+      )
 
       # A: the raw value.
       data {
@@ -71,7 +84,12 @@ resource "grafana_rule_group" "alerts" {
           to   = 0
         }
 
-        model = jsonencode({
+        model = rule.value.datasource == "postgres" ? jsonencode({
+          refId    = "A"
+          rawSql   = trimspace(rule.value.expr)
+          rawQuery = true
+          format   = "table"
+          }) : jsonencode({
           refId     = "A"
           expr      = trimspace(rule.value.expr)
           instant   = true

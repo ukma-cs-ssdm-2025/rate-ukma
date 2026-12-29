@@ -1,3 +1,5 @@
+from django.urls import reverse
+
 import pytest
 
 from rating_app.ioc_container.repositories import rating_repository
@@ -6,7 +8,7 @@ from rating_app.ioc_container.services import course_service
 
 @pytest.fixture
 def analytics_url():
-    return "/api/v1/analytics/"
+    return reverse("analytics-list")
 
 
 @pytest.mark.django_db

@@ -1,28 +1,10 @@
 from __future__ import annotations
 
 from django.urls import reverse
-from django.utils import timezone
 
 import pytest
 
-from rating_app.models import SyncRunStatus, SyncSource
 from rating_app.sync.kinds import KIND_BY_NAME
-
-
-@pytest.fixture
-def superuser_client(token_client):
-    token_client.user.is_superuser = True
-    token_client.user.save()
-    return token_client
-
-
-@pytest.fixture
-def catalog_run(sync_run_factory):
-    return sync_run_factory(
-        source=SyncSource.CATALOG,
-        status=SyncRunStatus.SUCCEEDED,
-        finished_at=timezone.now(),
-    )
 
 
 @pytest.fixture
@@ -62,21 +44,15 @@ def _term(practice_type, *, credits="3.0", year=2025, term="FALL"):
 @pytest.fixture
 def offering_change(make_change, course_offering_factory):
     def build(key, old, new, *, credits="3.0"):
-        return _offering_change(
-            make_change, key, old, new, str(course_offering_factory().pk), credits=credits
+        return make_change(
+            "change_offering",
+            key,
+            target_id=str(course_offering_factory().pk),
+            after={"terms": [_term(new, credits=credits)]},
+            before={"terms": [_term(old)]},
         )
 
     return build
-
-
-def _offering_change(make_change, key, old, new, target_id, *, credits="3.0"):
-    return make_change(
-        "change_offering",
-        key,
-        target_id=target_id,
-        after={"terms": [_term(new, credits=credits)]},
-        before={"terms": [_term(old)]},
-    )
 
 
 def _new_offering(make_change, key, year, term):

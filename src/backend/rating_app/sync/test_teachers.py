@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from contextlib import contextmanager
-
 import pytest
 
 from rating_app.application_schemas import ukma_data_api as ud
@@ -17,7 +15,6 @@ from rating_app.models import (
 )
 from rating_app.models.choices import InstructorRole
 from rating_app.repositories.instructor_repository import current_academic_year_start
-from rating_app.sync import apply
 from rating_app.sync.apply import apply_by_policy, approve
 from rating_app.sync.errors import ShortReadError, StalledReadError
 from rating_app.sync.runs import start_run
@@ -28,23 +25,23 @@ ROLE = InstructorRole.LECTURE_INSTRUCTOR.value
 PRACTICE = InstructorRole.PRACTICUM_INSTRUCTOR.value
 
 
-@contextmanager
-def _lock_free(_key: int):
-    yield True
-
-
 @pytest.fixture(autouse=True)
-def lock_free(monkeypatch):
-    monkeypatch.setattr(apply, "advisory_lock", _lock_free)
+def lock_free(free_sync_lock):
+    """Every test here needs the lock free."""
 
 
-def teacher(email: str | None, role: str = "lecturer", last_name: str = "Вигадана"):
+def teacher(
+    email: str | None,
+    role: str = "lecturer",
+    last_name: str = "Вигадана",
+    middle_name: str | None = None,
+):
     return ud.OfferingInstructor.model_validate(
         {
             "id": f"ins_{email}",
             "lastName": last_name,
             "firstName": "Марта",
-            "middleName": None,
+            "middleName": middle_name,
             "email": email,
             "role": role,
         }
@@ -149,7 +146,16 @@ def test_a_run_and_approving_everything_writes_what_the_old_sync_wrote(
     fake = FakeUkmaData(
         current=[
             offering("990001", [teacher("Known@Example.invalid"), teacher(None)]),
-            offering("990002", [teacher("new@example.invalid", "lecturer_and_practice_teacher")]),
+            offering(
+                "990002",
+                [
+                    teacher(
+                        "new@example.invalid",
+                        "lecturer_and_practice_teacher",
+                        middle_name="Петрівна",
+                    )
+                ],
+            ),
             offering("990404", [teacher("lost@example.invalid")]),
         ],
         previous=[offering("990003", [teacher("known@example.invalid")])],
@@ -178,7 +184,7 @@ def test_a_run_and_approving_everything_writes_what_the_old_sync_wrote(
         ("new@example.invalid", PRACTICE),
     }
     new = Instructor.objects.get(email="new@example.invalid")
-    assert (new.last_name, new.first_name, new.patronymic) == ("Вигадана", "Марта", "")
+    assert (new.last_name, new.first_name, new.patronymic) == ("Вигадана", "Марта", "Петрівна")
     assert Instructor.objects.count() == 2
 
 
@@ -204,6 +210,7 @@ def test_one_run_writes_the_same_rows_when_the_teacher_kinds_are_auto(
     apply_by_policy(run, lock_held=True)
 
     assert links_of("990001") == {("auto@example.invalid", ROLE)}
+    assert Instructor.objects.get(email="auto@example.invalid").patronymic == ""
     assert not CourseInstructor.objects.filter(instructor=stale).exists()
 
 

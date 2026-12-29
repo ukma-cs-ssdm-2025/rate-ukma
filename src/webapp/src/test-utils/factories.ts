@@ -7,17 +7,13 @@ import type {
 	CourseOfferingSpeciality,
 	CourseOfferingSpecialityInline,
 	CourseOfferingTerm,
-	CourseTypeOption,
 	DepartmentOption,
-	FeedCommentItem,
 	FeedPromoItem,
 	FeedReviewItem,
 	FacultyOption,
 	FilterOptions,
 	InlineRatingDetailed,
 	InstructorOption,
-	SemesterTermOption,
-	SemesterYearOption,
 	SpecialityOption,
 	StudentRatingsDetailed,
 } from "@/lib/api/generated";
@@ -58,13 +54,7 @@ export function createMockCourse(overrides?: Partial<CourseList>): CourseList {
 	};
 }
 
-export function createMockCourses(count: number): CourseList[] {
-	return Array.from({ length: count }, () => createMockCourse());
-}
-
-export function createMockFaculty(
-	overrides?: Partial<FacultyOption>,
-): FacultyOption {
+function createMockFaculty(overrides?: Partial<FacultyOption>): FacultyOption {
 	return {
 		id: faker.string.uuid(),
 		name: faker.lorem.words(3),
@@ -74,7 +64,7 @@ export function createMockFaculty(
 	};
 }
 
-export function createMockDepartment(
+function createMockDepartment(
 	overrides?: Partial<DepartmentOption>,
 ): DepartmentOption {
 	return {
@@ -94,49 +84,7 @@ export function createMockInstructor(
 	};
 }
 
-export function createMockSemesterTerm(
-	overrides?: Partial<SemesterTermOption>,
-): SemesterTermOption {
-	const terms = [
-		{ value: "FALL", label: "Осінь" },
-		{ value: "SPRING", label: "Весна" },
-	] as const;
-	const term = faker.helpers.arrayElement(terms);
-	return {
-		value: term.value,
-		label: term.label,
-		...overrides,
-	};
-}
-
-export function createMockSemesterYear(
-	overrides?: Partial<SemesterYearOption>,
-): SemesterYearOption {
-	const year = faker.number.int({ min: 2020, max: 2025 }).toString();
-	return {
-		value: year,
-		label: year,
-		...overrides,
-	};
-}
-
-export function createMockCourseType(
-	overrides?: Partial<CourseTypeOption>,
-): CourseTypeOption {
-	const courseTypes = [
-		{ value: "COMPULSORY", label: "Обов'язковий" },
-		{ value: "ELECTIVE", label: "Вибірковий" },
-		{ value: "PROF_ORIENTED", label: "Професійно-орієнтований" },
-	] as const;
-	const courseType = faker.helpers.arrayElement(courseTypes);
-	return {
-		value: courseType.value,
-		label: courseType.label,
-		...overrides,
-	};
-}
-
-export function createMockSpeciality(
+function createMockSpeciality(
 	overrides?: Partial<SpecialityOption>,
 ): SpecialityOption {
 	return {
@@ -189,16 +137,16 @@ export function createMockFilterOptions(
 			createMockInstructor({ id: "instructor-2", name: "Марія Петрівна" }),
 		],
 		semester_terms: [
-			createMockSemesterTerm({ value: "FALL", label: "Осінь" }),
-			createMockSemesterTerm({ value: "SPRING", label: "Весна" }),
+			{ value: "FALL", label: "Осінь" },
+			{ value: "SPRING", label: "Весна" },
 		],
 		semester_years: [
-			createMockSemesterYear({ value: "2024", label: "2024" }),
-			createMockSemesterYear({ value: "2025", label: "2025" }),
+			{ value: "2024", label: "2024" },
+			{ value: "2025", label: "2025" },
 		],
 		course_types: [
-			createMockCourseType({ value: "COMPULSORY", label: "Обов'язковий" }),
-			createMockCourseType({ value: "ELECTIVE", label: "Вибірковий" }),
+			{ value: "COMPULSORY", label: "Обов'язковий" },
+			{ value: "ELECTIVE", label: "Вибірковий" },
 		],
 		...overrides,
 	};
@@ -247,21 +195,6 @@ export function createMockFeedReviewItem(
 			max: 5,
 			fractionDigits: 2,
 		}),
-		...overrides,
-	};
-}
-
-export function createMockFeedCommentItem(
-	overrides?: Partial<FeedCommentItem>,
-): FeedCommentItem {
-	return {
-		kind: "comment",
-		id: faker.string.uuid(),
-		occurred_at: faker.date.recent().toISOString(),
-		rating_id: faker.string.uuid(),
-		course_id: faker.string.uuid(),
-		course_title: faker.lorem.words(3),
-		content: faker.lorem.sentence(),
 		...overrides,
 	};
 }

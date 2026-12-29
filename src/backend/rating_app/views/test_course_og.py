@@ -1,3 +1,5 @@
+from django.urls import reverse
+
 import pytest
 
 _MINIMAL_INDEX = "<html><head></head><body><div id='app'></div></body></html>"
@@ -12,7 +14,7 @@ def test_course_page_returns_og_tags_with_course_title(
     (tmp_path / "index.html").write_text(_MINIMAL_INDEX)
     course = course_factory()
 
-    response = api_client.get(f"/courses/{course.id}/")
+    response = api_client.get(reverse("course-page", args=[course.id]))
 
     assert response.status_code == 200
     assert response["Content-Type"] == "text/html; charset=utf-8"
@@ -27,6 +29,6 @@ def test_course_page_returns_404_for_nonexistent_course(api_client, tmp_path, se
     settings.STATIC_ROOT = tmp_path
     (tmp_path / "index.html").write_text(_MINIMAL_INDEX)
 
-    response = api_client.get("/courses/00000000-0000-0000-0000-000000000000/")
+    response = api_client.get(reverse("course-page", args=["00000000-0000-0000-0000-000000000000"]))
 
     assert response.status_code == 404

@@ -412,3 +412,24 @@ def test_fails_when_a_course_is_cancelled_after_the_offerings_were_read(offering
 
     run = SyncRun.objects.get()
     assert (run.status, run.error) == (SyncRunStatus.FAILED, "data_changed")
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_a_failed_auto_apply_is_logged_and_recorded_by_type_and_the_run_still_succeeds(offering):
+    secret = "student.person@example.test"
+
+    with patch(f"{COMMAND}.apply_by_policy", side_effect=RuntimeError(secret)):
+        logs = run_command(FakeUkmaData((_row("s1"),)))
+
+    run = SyncRun.objects.get()
+    approval = SyncApproval.objects.get()
+    assert run.status == SyncRunStatus.SUCCEEDED
+    assert (approval.run, approval.user, approval.outcome, approval.error) == (
+        run,
+        None,
+        SyncApprovalOutcome.FAILED,
+        "apply_failed:RuntimeError",
+    )
+    assert "enrollment_proposals_auto_apply_failed" in [log["event"] for log in logs]
+    assert secret not in repr(logs)

@@ -51,9 +51,7 @@ export const resetRedirectFlag = () => {
 	isRedirecting = false;
 };
 
-const redirectToConnectionError = (
-	reason: ConnectionIssueReason = "server",
-) => {
+const redirectToConnectionError = (reason: ConnectionIssueReason) => {
 	if (isRedirecting) {
 		return;
 	}
@@ -66,8 +64,7 @@ const redirectToConnectionError = (
 		return;
 	}
 
-	const search = globalThis.location.search ?? "";
-	const hash = globalThis.location.hash ?? "";
+	const { search, hash } = globalThis.location;
 	const from = `${currentPath}${search}${hash}`;
 
 	const url = new URL(CONNECTION_ERROR_PATH, globalThis.location.origin);
@@ -89,23 +86,17 @@ const getConnectionIssueReason = (
 	if (!error.response) {
 		return isOffline() ? "offline" : "server";
 	}
-	if (error.code === "ERR_NETWORK") {
-		return isOffline() ? "offline" : "server";
-	}
 
 	return null;
 };
 
-export const handleConnectionIssue = (
-	error: unknown,
-	redirect = redirectToConnectionError,
-): boolean => {
+export const handleConnectionIssue = (error: unknown): boolean => {
 	const reason = getConnectionIssueReason(error);
 	if (!reason) {
 		return false;
 	}
 
-	redirect(reason);
+	redirectToConnectionError(reason);
 	return true;
 };
 

@@ -37,18 +37,13 @@ ROLE = InstructorRole.LECTURE_INSTRUCTOR.value
 
 
 @contextmanager
-def _lock_free(_key: int):
-    yield True
-
-
-@contextmanager
 def _lock_taken(_key: int):
     yield False
 
 
 @pytest.fixture(autouse=True)
-def lock_free(monkeypatch):
-    monkeypatch.setattr(apply, "advisory_lock", _lock_free)
+def lock_free(free_sync_lock):
+    """Every test here needs the lock free."""
 
 
 @pytest.fixture

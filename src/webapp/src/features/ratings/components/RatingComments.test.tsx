@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CommentRead } from "@/lib/api/generated";
 import { testIds } from "@/lib/test-ids";
+import { AuthContext } from "@/lib/auth/AuthContext";
+import { signedInStudent } from "@/test-utils/render";
 import { RatingComments } from "./RatingComments";
 
 const apiMocks = vi.hoisted(() => ({
@@ -19,13 +21,8 @@ const apiMocks = vi.hoisted(() => ({
 	toastError: vi.fn(),
 }));
 
-vi.mock("@/lib/auth/useAuth", () => ({
-	useAuth: () => ({
-		user: { id: 7 },
-	}),
-}));
-
-vi.mock("@/components/ui/Toaster", () => ({
+vi.mock("sonner", async () => ({
+	...(await vi.importActual("sonner")),
 	toast: {
 		success: apiMocks.toastSuccess,
 		error: apiMocks.toastError,
@@ -72,7 +69,11 @@ function renderWithQuery(ui: ReactElement) {
 
 	function Wrapper({ children }: Readonly<{ children: ReactNode }>) {
 		return (
-			<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+			<QueryClientProvider client={queryClient}>
+				<AuthContext.Provider value={{ ...signedInStudent, user: { id: 7 } }}>
+					{children}
+				</AuthContext.Provider>
+			</QueryClientProvider>
 		);
 	}
 

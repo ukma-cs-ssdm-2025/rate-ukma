@@ -12,11 +12,17 @@ from rating_app.sync.drafts import ChangeDraft, DecisionView
 from rating_app.sync.payloads import PAYLOADS
 from rating_app.sync.snapshot import (
     RateUkmaSnapshot,
-    RuCourse,
     RuDepartment,
-    RuFaculty,
-    RuOffering,
     UkmaDataSnapshot,
+)
+from rating_app.tests.sync_snapshots import (
+    CountingOfferings,
+    by_kind,
+    only,
+    ru_course,
+    ru_faculty,
+    ru_offering,
+    ru_snapshot,
 )
 
 MAPPING_KINDS = {"relink_course", "move_offering", "merge_courses"}
@@ -144,12 +150,6 @@ def _ud_snapshot(
     )
 
 
-def _ru_faculty(
-    faculty_id: str = "ru-fac", *, name: str = "Факультет", ukma_data_id: str | None = "ud-fac"
-) -> RuFaculty:
-    return RuFaculty(id=faculty_id, name=name, ukma_data_id=ukma_data_id)
-
-
 def _ru_department(
     department_id: str = "ru-dept",
     *,
@@ -162,78 +162,6 @@ def _ru_department(
         name=name,
         faculty_id=faculty_id,
         ukma_data_id=ukma_data_id,
-    )
-
-
-def _ru_course(
-    course_id: str = "ru-course",
-    *,
-    title: str = "Курс",
-    department_id: str = "ru-dept",
-    education_level: str = "BACHELOR",
-    status: str = "ACTIVE",
-    description: str = "",
-    ukma_data_id: str | None = "ud-course",
-    ratings: int = 0,
-) -> RuCourse:
-    return RuCourse(
-        id=course_id,
-        title=title,
-        department_id=department_id,
-        education_level=education_level,
-        status=status,
-        description=description,
-        ukma_data_id=ukma_data_id,
-        ratings=ratings,
-    )
-
-
-def _ru_offering(
-    offering_id: str = "ru-offering",
-    *,
-    code: str = "100001",
-    course_id: str = "ru-course",
-    year: int = 2025,
-    term: str = "FALL",
-    exam_type: str = "EXAM",
-    ukma_data_id: str | None = None,
-    ratings: int = 0,
-) -> RuOffering:
-    return RuOffering(
-        id=offering_id,
-        code=code,
-        course_id=course_id,
-        semester_year=year,
-        semester_term=term,
-        exam_type=exam_type,
-        study_year=1,
-        max_students=30,
-        max_groups=1,
-        group_size_min=5,
-        group_size_max=30,
-        ukma_data_id=ukma_data_id,
-        terms=(),
-        specialities=(),
-        instructor_links=(),
-        ratings=ratings,
-        planned=0,
-    )
-
-
-def _ru_snapshot(
-    *,
-    faculties: Sequence[RuFaculty] = (),
-    departments: Sequence[RuDepartment] = (),
-    courses: Sequence[RuCourse] = (),
-    offerings: Sequence[RuOffering] = (),
-) -> RateUkmaSnapshot:
-    return RateUkmaSnapshot(
-        faculties={row.id: row for row in faculties},
-        departments={row.id: row for row in departments},
-        courses={row.id: row for row in courses},
-        offerings={row.id: row for row in offerings},
-        instructors={},
-        speciality_names=frozenset(),
     )
 
 
@@ -268,28 +196,6 @@ def _decision(
     )
 
 
-def _by_kind(drafts: Sequence[ChangeDraft], kind: str) -> list[ChangeDraft]:
-    return [draft for draft in drafts if draft.kind == kind]
-
-
-def _only(drafts: Sequence[ChangeDraft], kind: str) -> ChangeDraft:
-    matches = _by_kind(drafts, kind)
-    assert len(matches) == 1
-    return matches[0]
-
-
-class _CountingOfferings(dict[str, RuOffering]):
-    """Counts whole-catalog scans; the builders must read the index instead."""
-
-    def __init__(self, rows: dict[str, RuOffering]) -> None:
-        super().__init__(rows)
-        self.values_calls = 0
-
-    def values(self):
-        self.values_calls += 1
-        return super().values()
-
-
 def _merge_scenario(
     *, merge_source: str | None = None
 ) -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
@@ -300,15 +206,15 @@ def _merge_scenario(
             _ud_offering("ud-2", course_id="ud-a", saz_code="100002"),
         ],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
         courses=[
-            _ru_course("ru-a", ukma_data_id="ud-a", ratings=2),
-            _ru_course("ru-b", ukma_data_id="ud-a", ratings=3),
+            ru_course("ru-a", ukma_data_id="ud-a", ratings=2),
+            ru_course("ru-b", ukma_data_id="ud-a", ratings=3),
         ],
         offerings=[
-            _ru_offering("ru-1", code="100001", course_id="ru-a", ukma_data_id="ud-1"),
-            _ru_offering("ru-2", code="100002", course_id="ru-b", ukma_data_id="ud-2"),
+            ru_offering("ru-1", code="100001", course_id="ru-a", ukma_data_id="ud-1"),
+            ru_offering("ru-2", code="100002", course_id="ru-b", ukma_data_id="ud-2"),
         ],
     )
     return ud, ru
@@ -325,7 +231,7 @@ MERGE_PREMISE = {
 def test_merge_question_lists_the_courses_and_the_ratings_that_would_move():
     ud, ru = _merge_scenario()
 
-    draft = _only(_propose(ud, ru), "merge_courses")
+    draft = only(_propose(ud, ru), "merge_courses")
 
     assert (draft.key, draft.ukma_data_id, draft.target_id) == ("ud-a", "ud-a", None)
     assert draft.ratings == 5
@@ -351,9 +257,9 @@ def test_a_live_decision_with_the_same_premise_answers_the_merge_question():
         into_id="ru-a",
     )
 
-    assert _by_kind(_propose(ud, ru, [keep_apart]), "merge_courses") == []
+    assert by_kind(_propose(ud, ru, [keep_apart]), "merge_courses") == []
     # A merge answer still needs its change applied, so the question stays.
-    assert len(_by_kind(_propose(ud, ru, [merge]), "merge_courses")) == 1
+    assert len(by_kind(_propose(ud, ru, [merge]), "merge_courses")) == 1
 
 
 @pytest.mark.parametrize(
@@ -367,14 +273,14 @@ def test_a_merge_premise_stored_the_way_links_and_new_reads_it_answers_the_quest
     ud, ru = _merge_scenario()
     keep_apart = _decision("merge_courses", "ud-a", "keep_apart", premise, ukma_course_id="ud-a")
 
-    assert _by_kind(_propose(ud, ru, [keep_apart]), "merge_courses") == []
+    assert by_kind(_propose(ud, ru, [keep_apart]), "merge_courses") == []
 
 
 def test_a_rule_merge_keeps_its_merge_source_in_the_question_and_the_premise():
     ud, ru = _merge_scenario(merge_source="rule")
     premise = {**MERGE_PREMISE, "merge_source": "rule"}
 
-    draft = _only(_propose(ud, ru), "merge_courses")
+    draft = only(_propose(ud, ru), "merge_courses")
     answered = _decision("merge_courses", "ud-a", "keep_apart", premise, ukma_course_id="ud-a")
     changed = _decision(
         "merge_courses",
@@ -385,8 +291,8 @@ def test_a_rule_merge_keeps_its_merge_source_in_the_question_and_the_premise():
     )
 
     assert draft.after["merge_source"] == "rule"
-    assert _by_kind(_propose(ud, ru, [answered]), "merge_courses") == []
-    assert len(_by_kind(_propose(ud, ru, [changed]), "merge_courses")) == 1
+    assert by_kind(_propose(ud, ru, [answered]), "merge_courses") == []
+    assert len(by_kind(_propose(ud, ru, [changed]), "merge_courses")) == 1
 
 
 def _move_scenario(
@@ -399,24 +305,24 @@ def _move_scenario(
         _ud_offering("ud-2", course_id="ud-b", saz_code="100002"),
     ]
     ru_offerings = [
-        _ru_offering("ru-1", code="100001", course_id="ru-a", ukma_data_id="ud-1"),
-        _ru_offering("ru-2", code="100002", course_id="ru-a", ukma_data_id="ud-2", ratings=4),
+        ru_offering("ru-1", code="100001", course_id="ru-a", ukma_data_id="ud-1"),
+        ru_offering("ru-2", code="100002", course_id="ru-a", ukma_data_id="ud-2", ratings=4),
     ]
     if target_has_offering:
         ud_offerings.append(_ud_offering("ud-3", course_id="ud-b", saz_code="100003"))
         ru_offerings.append(
-            _ru_offering("ru-3", code="100003", course_id="ru-b", ukma_data_id="ud-3")
+            ru_offering("ru-3", code="100003", course_id="ru-b", ukma_data_id="ud-3")
         )
     ud = _ud_snapshot(
         departments=[_ud_department()],
         courses=[_ud_course("ud-a"), _ud_course("ud-b")],
         offerings=ud_offerings,
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
         courses=[
-            _ru_course("ru-a", ukma_data_id="ud-a"),
-            _ru_course(
+            ru_course("ru-a", ukma_data_id="ud-a"),
+            ru_course(
                 "ru-b",
                 ukma_data_id="ud-b" if target_linked else None,
                 status="FINISHED",
@@ -439,7 +345,7 @@ MOVE_PREMISE = {
 def test_a_stray_offering_asks_where_to_move_and_lists_both_courses():
     ud, ru = _move_scenario()
 
-    draft = _only(_propose(ud, ru), "move_offering")
+    draft = only(_propose(ud, ru), "move_offering")
 
     assert (draft.key, draft.target_id, draft.ukma_data_id) == ("ru-2", "ru-2", "ud-b")
     assert draft.after == {
@@ -456,7 +362,7 @@ def test_a_stray_offering_asks_where_to_move_and_lists_both_courses():
 def test_a_move_to_a_course_linked_in_the_same_run_waits_on_its_link():
     ud, ru = _move_scenario(target_linked=False, target_has_offering=True)
 
-    draft = _only(_propose(ud, ru), "move_offering")
+    draft = only(_propose(ud, ru), "move_offering")
 
     assert draft.after == {
         "from_course": "ru-a",
@@ -477,7 +383,7 @@ def test_a_live_keep_decision_answers_the_move_question():
         saz_code="100002",
     )
 
-    assert _by_kind(_propose(ud, ru, [keep]), "move_offering") == []
+    assert by_kind(_propose(ud, ru, [keep]), "move_offering") == []
 
 
 def test_a_move_never_targets_a_course_the_same_run_asks_to_relink():
@@ -489,23 +395,23 @@ def test_a_move_never_targets_a_course_the_same_run_asks_to_relink():
             _ud_offering("ud-3", course_id="ud-w", saz_code="100003"),
         ],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
         courses=[
-            _ru_course("ru-a", ukma_data_id="ud-a"),
-            _ru_course("ru-t", ukma_data_id="ud-b", status="FINISHED"),
+            ru_course("ru-a", ukma_data_id="ud-a"),
+            ru_course("ru-t", ukma_data_id="ud-b", status="FINISHED"),
         ],
         offerings=[
-            _ru_offering("ru-1", code="100001", course_id="ru-a", ukma_data_id="ud-1"),
-            _ru_offering("ru-2", code="100002", course_id="ru-a", ukma_data_id="ud-2"),
-            _ru_offering("ru-3", code="100003", course_id="ru-t", ukma_data_id="ud-3"),
+            ru_offering("ru-1", code="100001", course_id="ru-a", ukma_data_id="ud-1"),
+            ru_offering("ru-2", code="100002", course_id="ru-a", ukma_data_id="ud-2"),
+            ru_offering("ru-3", code="100003", course_id="ru-t", ukma_data_id="ud-3"),
         ],
     )
 
     drafts = _propose(ud, ru)
 
-    assert [draft.key for draft in _by_kind(drafts, "relink_course")] == ["ru-t"]
-    assert _by_kind(drafts, "move_offering") == []
+    assert [draft.key for draft in by_kind(drafts, "relink_course")] == ["ru-t"]
+    assert by_kind(drafts, "move_offering") == []
 
 
 RELINK_PREMISE = {
@@ -524,12 +430,12 @@ def _relink_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
             _ud_offering("ud-2", course_id="ud-new", saz_code="100002"),
         ],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
-        courses=[_ru_course(ukma_data_id="ud-old", ratings=6, status="FINISHED")],
+        courses=[ru_course(ukma_data_id="ud-old", ratings=6, status="FINISHED")],
         offerings=[
-            _ru_offering("ru-1", code="100001", ukma_data_id="ud-1"),
-            _ru_offering("ru-2", code="100002", ukma_data_id="ud-2"),
+            ru_offering("ru-1", code="100001", ukma_data_id="ud-1"),
+            ru_offering("ru-2", code="100002", ukma_data_id="ud-2"),
         ],
     )
     return ud, ru
@@ -538,7 +444,7 @@ def _relink_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
 def test_a_majority_different_from_the_stored_link_asks_to_relink():
     ud, ru = _relink_scenario()
 
-    draft = _only(_propose(ud, ru), "relink_course")
+    draft = only(_propose(ud, ru), "relink_course")
 
     assert (draft.key, draft.target_id, draft.ukma_data_id) == ("ru-course", "ru-course", "ud-new")
     assert draft.before == {"ukma_data_id": "ud-old"}
@@ -550,7 +456,7 @@ def test_a_live_keep_decision_answers_the_relink_question():
     ud, ru = _relink_scenario()
     keep = _decision("relink_course", "ru-course", "keep", RELINK_PREMISE, ukma_course_id="ud-new")
 
-    assert _by_kind(_propose(ud, ru, [keep]), "relink_course") == []
+    assert by_kind(_propose(ud, ru, [keep]), "relink_course") == []
 
 
 def _complete_mapping_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
@@ -571,21 +477,21 @@ def _complete_mapping_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
             _ud_offering("r2", course_id="ud-new", saz_code="200005"),
         ],
     )
-    ru = _ru_snapshot(
-        faculties=[_ru_faculty()],
+    ru = ru_snapshot(
+        faculties=[ru_faculty()],
         departments=[_ru_department()],
         courses=[
-            _ru_course("ru-a", ukma_data_id="ud-a", ratings=2),
-            _ru_course("ru-b", ukma_data_id="ud-a", ratings=3),
-            _ru_course("ru-target", ukma_data_id="ud-b"),
-            _ru_course("ru-relink", ukma_data_id="ud-old", ratings=6),
+            ru_course("ru-a", ukma_data_id="ud-a", ratings=2),
+            ru_course("ru-b", ukma_data_id="ud-a", ratings=3),
+            ru_course("ru-target", ukma_data_id="ud-b"),
+            ru_course("ru-relink", ukma_data_id="ud-old", ratings=6),
         ],
         offerings=[
-            _ru_offering("ru-m1", code="200001", course_id="ru-a", ukma_data_id="m1"),
-            _ru_offering("ru-m2", code="200002", course_id="ru-b", ukma_data_id="m2"),
-            _ru_offering("ru-mv", code="200003", course_id="ru-a", ukma_data_id="mv"),
-            _ru_offering("ru-r1", code="200004", course_id="ru-relink", ukma_data_id="r1"),
-            _ru_offering("ru-r2", code="200005", course_id="ru-relink", ukma_data_id="r2"),
+            ru_offering("ru-m1", code="200001", course_id="ru-a", ukma_data_id="m1"),
+            ru_offering("ru-m2", code="200002", course_id="ru-b", ukma_data_id="m2"),
+            ru_offering("ru-mv", code="200003", course_id="ru-a", ukma_data_id="mv"),
+            ru_offering("ru-r1", code="200004", course_id="ru-relink", ukma_data_id="r1"),
+            ru_offering("ru-r2", code="200005", course_id="ru-relink", ukma_data_id="r2"),
         ],
     )
     return ud, ru
@@ -614,7 +520,7 @@ def test_the_builder_stays_linear_in_the_catalog_size():
         ud_courses.append(_ud_course(ud_course_id))
         for index in range(courses_per_group):
             ru_course_id = f"ru-{group:05d}-{index}"
-            ru_courses.append(_ru_course(ru_course_id, ukma_data_id=ud_course_id))
+            ru_courses.append(ru_course(ru_course_id, ukma_data_id=ud_course_id))
             for offering_index in range(offerings_per_course):
                 number = group * courses_per_group * offerings_per_course + (
                     index * offerings_per_course + offering_index
@@ -625,7 +531,7 @@ def test_the_builder_stays_linear_in_the_catalog_size():
                     _ud_offering(ud_offering_id, course_id=ud_course_id, saz_code=saz_code)
                 )
                 ru_offerings.append(
-                    _ru_offering(
+                    ru_offering(
                         f"ru-offering-{group}-{index}-{offering_index}",
                         code=saz_code,
                         course_id=ru_course_id,
@@ -638,18 +544,18 @@ def test_the_builder_stays_linear_in_the_catalog_size():
         courses=ud_courses,
         offerings=ud_offerings,
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
         courses=ru_courses,
         offerings=ru_offerings,
     )
-    offerings = _CountingOfferings(dict(ru.offerings))
+    offerings = CountingOfferings(dict(ru.offerings))
     ru = replace(ru, offerings=offerings)
 
     started = time.perf_counter()
     drafts = _propose(ud, ru)
     elapsed = time.perf_counter() - started
 
-    assert len(_by_kind(drafts, "merge_courses")) == groups
+    assert len(by_kind(drafts, "merge_courses")) == groups
     assert offerings.values_calls <= 2
     assert elapsed < 5.0

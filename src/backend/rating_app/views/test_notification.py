@@ -13,9 +13,9 @@ from rating_app.tests.semester_dates import (
     DEFAULT_YEAR,
 )
 
-NOTIFICATIONS_URL = "/api/v1/notifications/"
-UNREAD_COUNT_URL = "/api/v1/notifications/unread-count/"
-MARK_READ_URL = "/api/v1/notifications/mark-read/"
+NOTIFICATIONS_URL = reverse("notification-list")
+UNREAD_COUNT_URL = reverse("notification-unread-count")
+MARK_READ_URL = reverse("notification-mark-read")
 
 
 @pytest.fixture
@@ -45,12 +45,12 @@ def enrolled_voter_setup(
 
 
 def _cast_vote(client, rating_id, vote_type=RatingVoteStrType.UPVOTE):
-    url = f"/api/v1/ratings/{rating_id}/votes/"
+    url = reverse("course-rating-votes", kwargs={"rating_id": rating_id})
     return client.put(url, data={"vote_type": vote_type}, format="json")
 
 
 def _create_comment(client, rating_id, *, is_anonymous=False, content="Comment"):
-    url = f"/api/v1/ratings/{rating_id}/comments/"
+    url = reverse("comment-get", kwargs={"rating_id": rating_id})
     return client.post(
         url,
         data={
@@ -77,7 +77,7 @@ def _make_client(user):
 def test_notifications_unauthenticated(api_client):
     response = api_client.get(NOTIFICATIONS_URL)
 
-    assert response.status_code in (401, 403)
+    assert response.status_code == 403
 
 
 @pytest.mark.django_db
@@ -273,7 +273,9 @@ def test_comment_delete_removes_comment_notification(
     assert response.status_code == 200
     assert len(response.json()) == 1
 
-    delete_response = commenter_client.delete(f"/api/v1/comments/{comment_id}/")
+    delete_response = commenter_client.delete(
+        reverse("comment-detail", kwargs={"comment_id": comment_id})
+    )
     assert delete_response.status_code == 204
 
     response = author_client.get(NOTIFICATIONS_URL)
