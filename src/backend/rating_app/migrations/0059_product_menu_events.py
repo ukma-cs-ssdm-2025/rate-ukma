@@ -18,7 +18,7 @@ ORDER BY e.name;
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("rating_app", "0057_new_enrollments_auto"),
+        ("rating_app", "0058_nightly_sync_view"),
     ]
 
     operations = [

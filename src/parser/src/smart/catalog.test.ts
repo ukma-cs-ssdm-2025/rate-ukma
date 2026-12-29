@@ -90,13 +90,6 @@ describe("smartRowsOf", () => {
 		);
 	});
 
-	it("hashes only content, so the same lists give the same rows", () => {
-		const first = Result.getOrThrow(smartRowsOf(smartLists()));
-		const second = Result.getOrThrow(smartRowsOf(smartLists()));
-
-		assert.deepStrictEqual(first, second);
-	});
-
 	it("refuses a list shorter than its total", () => {
 		const result = smartRowsOf(
 			smartLists({

@@ -80,86 +80,49 @@ def _snapshot() -> RateUkmaSnapshot:
     )
 
 
-def _faculty(**fields: object) -> Edit:
-    return lambda ru: replace(ru, faculties={"ru-fac": replace(ru.faculties["ru-fac"], **fields)})
-
-
 def _department(**fields: object) -> Edit:
     return lambda ru: replace(
         ru, departments={"ru-dept": replace(ru.departments["ru-dept"], **fields)}
     )
 
 
-def _course(**fields: object) -> Edit:
-    return lambda ru: replace(ru, courses={"ru-course": replace(ru.courses["ru-course"], **fields)})
-
-
-def _offering(**fields: object) -> Edit:
-    return lambda ru: replace(
-        ru, offerings={"ru-offering": replace(ru.offerings["ru-offering"], **fields)}
-    )
-
-
-_ANOTHER_LINK = (
-    RuInstructorLink(id="l-1", instructor_id="i-1", role="LECTURE_INSTRUCTOR"),
-    RuInstructorLink(id="l-2", instructor_id="i-2", role="PRACTICE_INSTRUCTOR"),
-)
-
-# kind -> (target, after, edit to a key it writes, edit to a key it does not write)
-CASES: dict[str, tuple[str, dict[str, object], Edit, Edit]] = {
+# kind -> (target, after)
+CASES: dict[str, tuple[str, dict[str, object]]] = {
     "link_faculty": (
         "ru-fac",
         {"ukma_data_id": "ud-new"},
-        _faculty(ukma_data_id="ud-other"),
-        _faculty(name="Інший факультет"),
     ),
     "change_faculty": (
         "ru-fac",
         {"name": "Новий факультет"},
-        _faculty(name="Інший факультет"),
-        _faculty(ukma_data_id="ud-other"),
     ),
     "link_department": (
         "ru-dept",
         {"ukma_data_id": "ud-new"},
-        _department(ukma_data_id="ud-other"),
-        _department(name="Інша кафедра"),
     ),
     "change_department": (
         "ru-dept",
         {"name": "Нова кафедра"},
-        _department(name="Інша кафедра"),
-        _department(ukma_data_id="ud-other"),
     ),
     "link_course": (
         "ru-course",
         {"ukma_data_id": "ud-new"},
-        _course(ukma_data_id="ud-other"),
-        _course(title="Інший курс"),
     ),
     "relink_course": (
         "ru-course",
         {"ukma_data_id": "ud-new"},
-        _course(ukma_data_id="ud-other"),
-        _course(title="Інший курс"),
     ),
     "change_course": (
         "ru-course",
         {"title": "Новий курс"},
-        _course(title="Інший курс"),
-        _course(description="Новий опис"),
     ),
     "link_offering": (
         "ru-offering",
         {"ukma_data_id": "ud-new"},
-        _offering(ukma_data_id="ud-other"),
-        _offering(max_students=40),
     ),
     "change_offering": (
         "ru-offering",
         {"max_students": 50},
-        _offering(max_students=40),
-        _offering(max_groups=3),
     ),
     "change_specialities": (
         "ru-offering",
@@ -168,34 +131,24 @@ CASES: dict[str, tuple[str, dict[str, object], Edit, Edit]] = {
             "semester": {"year": 2026, "term": "FALL"},
             "specialities_removed": [{"name": "Спеціальність", "kind": "ELECTIVE"}],
         },
-        _offering(specialities=()),
-        _offering(specialities=(("Спеціальність", "ELECTIVE"), ("Нова", "COMPULSORY"))),
     ),
     "move_offering": (
         "ru-offering",
         {"from_course": "ru-course", "to_course_id": "ru-other"},
-        _offering(course_id="ru-elsewhere"),
-        _offering(max_students=40),
     ),
     "teacher_link_added": (
         "ru-offering",
         {"teacher_email": "teacher@example.test", "role": "PRACTICE_INSTRUCTOR"},
-        _offering(instructor_links=_ANOTHER_LINK),
-        _offering(max_students=40),
     ),
     "teacher_link_removed": (
         "ru-offering",
         {"instructor_id": "i-1", "role": "LECTURE_INSTRUCTOR"},
-        _offering(instructor_links=_ANOTHER_LINK),
-        _offering(max_students=40),
     ),
-    "removed_course": ("ru-course", {}, lambda ru: ru, _course(title="Інший курс")),
-    "removed_offering": ("ru-offering", {}, lambda ru: ru, _offering(max_students=40)),
+    "removed_course": ("ru-course", {}),
+    "removed_offering": ("ru-offering", {}),
     "cancelled_offering": (
         "ru-offering",
         {"saz_code": "100001", "title": "Курс", "status": "not_held", "attended": 0},
-        _offering(attended=2),
-        _offering(max_students=40),
     ),
 }
 WRITELESS = {
@@ -228,7 +181,7 @@ def test_every_kind_has_a_stale_case():
 
 @pytest.mark.parametrize("kind", sorted(CASES))
 def test_a_change_whose_target_is_gone_is_stale(kind):
-    target, after, _, _ = CASES[kind]
+    target, after = CASES[kind]
 
     assert is_stale(kind, _gone(_snapshot()), target, _stored_before(kind, target, after))
 

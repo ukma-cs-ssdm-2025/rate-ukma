@@ -20,12 +20,6 @@ class VoteOnOwnRatingException(APIException):
     status_code = status.HTTP_403_FORBIDDEN
 
 
-class DeleteVoteOnUnenrolledCourseException(APIException):
-    default_detail = "You cannot delete a vote on a rating for a course you are not enrolled in"
-    default_code = "unenrolled_course_vote"
-    status_code = status.HTTP_403_FORBIDDEN
-
-
 class RatingVoteNotFoundError(NotFound):
     default_detail = "Rating vote not found"
     default_code = "rating_vote_not_found"

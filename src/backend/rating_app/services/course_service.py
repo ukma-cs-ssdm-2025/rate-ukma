@@ -1,5 +1,3 @@
-import structlog
-
 from rateukma.caching.decorators import rcached
 from rateukma.caching.instances import redis_cache_manager
 from rateukma.caching.patterns import (
@@ -28,8 +26,6 @@ from rating_app.services.faculty_service import FacultyService
 from rating_app.services.instructor_service import InstructorService
 from rating_app.services.semester_service import SemesterService
 from rating_app.services.speciality_service import SpecialityService
-
-logger = structlog.get_logger(__name__)
 
 
 def _course_detail_namespace(

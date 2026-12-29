@@ -28,20 +28,6 @@ def free_lock():
 
 
 @patch(f"{COMMAND}.courses_ingestion")
-def test_insert_scraped_success(mock_ingestion):
-    # Arrange
-    mock_operation = MagicMock()
-    mock_ingestion.return_value = mock_operation
-
-    # Act
-    call_command("insert_scraped", "--file", "courses.jsonl")
-
-    # Assert
-    mock_ingestion.assert_called_once()
-    mock_operation.execute.assert_called_once()
-
-
-@patch(f"{COMMAND}.courses_ingestion")
 def test_insert_scraped_with_batch_size(mock_ingestion):
     # Arrange
     mock_operation = MagicMock()

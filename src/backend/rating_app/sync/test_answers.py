@@ -1,26 +1,14 @@
 from __future__ import annotations
 
-from django.utils import timezone
-
 import pytest
 
 from rating_app.models import (
     CatalogMappingDecision,
     MappingAnswer,
     SyncChangeGroup,
-    SyncRunStatus,
     SyncSource,
 )
 from rating_app.sync import answers
-
-
-@pytest.fixture
-def catalog_run(sync_run_factory):
-    return sync_run_factory(
-        source=SyncSource.CATALOG,
-        status=SyncRunStatus.SUCCEEDED,
-        finished_at=timezone.now(),
-    )
 
 
 @pytest.fixture

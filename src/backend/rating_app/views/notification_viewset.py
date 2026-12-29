@@ -5,7 +5,6 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-import structlog
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 
 from rating_app.serializers.notification import (
@@ -23,8 +22,6 @@ from rating_app.views.responses import (
     R_NOTIFICATION_MARK_READ,
     R_NOTIFICATION_UNREAD_COUNT,
 )
-
-logger = structlog.get_logger(__name__)
 
 
 @extend_schema(tags=["notifications"])

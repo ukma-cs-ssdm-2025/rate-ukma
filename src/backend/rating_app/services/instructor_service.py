@@ -12,10 +12,9 @@ from rating_app.application_schemas.pagination import PaginationFilters
 from rating_app.pagination.paginator import GenericQuerysetPaginator
 from rating_app.repositories import InstructorRepository
 from rating_app.repositories.to_domain_mappers import InstructorMapper
-from rating_app.services.protocols import IFilterable
 
 
-class InstructorService(IFilterable):
+class InstructorService:
     def __init__(
         self,
         instructor_repository: InstructorRepository,

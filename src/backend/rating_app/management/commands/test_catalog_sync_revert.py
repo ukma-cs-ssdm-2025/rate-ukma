@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 from django.core.management.base import CommandError
 from django.utils import timezone
@@ -106,7 +107,7 @@ def test_revert_yes_with_a_blocker_writes_nothing(
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_revert_reports_an_unknown_decision(run_catalog_sync, admin):
-    with pytest.raises(CommandError, match="Рішення не знайдено."):
+    with pytest.raises(CommandError, match=re.escape("Рішення не знайдено.")):
         run_catalog_sync("revert", "999999", "--by", admin.username)
 
 

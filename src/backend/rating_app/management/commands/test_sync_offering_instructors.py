@@ -1,9 +1,7 @@
-import os
 from contextlib import contextmanager
 from unittest.mock import patch
 
 from django.core.management import call_command
-from django.db.utils import ConnectionHandler
 
 import pytest
 from structlog.testing import capture_logs
@@ -17,6 +15,8 @@ from rating_app.exception.ukma_data_exceptions import (
 )
 from rating_app.models import (
     Instructor,
+    SyncApproval,
+    SyncApprovalOutcome,
     SyncChange,
     SyncChangeState,
     SyncRun,
@@ -218,30 +218,36 @@ def test_fails_the_run_naming_the_year_of_a_short_read(course_offering_factory, 
     assert short[0]["years"] == [YEAR]
 
 
-DSN = os.environ.get("ADVISORY_LOCK_TEST_POSTGRES")
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.postgres
+def test_a_second_holder_of_the_advisory_lock_is_refused():
+    with advisory_lock(864_999) as first, advisory_lock(864_999) as second:
+        assert (first, second) == (True, False)
+
+    with advisory_lock(864_999) as again:
+        assert again is True
 
 
-@pytest.mark.skipif(
-    not DSN, reason="needs Postgres: set ADVISORY_LOCK_TEST_POSTGRES=host:port:db:user:password"
-)
-def test_a_second_holder_of_the_advisory_lock_is_refused(django_db_blocker):
-    host, port, name, user, password = (DSN or "").split(":")
-    postgres = ConnectionHandler(
-        {
-            "default": {
-                "ENGINE": "django.db.backends.postgresql",
-                "HOST": host,
-                "PORT": port,
-                "NAME": name,
-                "USER": user,
-                "PASSWORD": password,
-            }
-        }
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_a_failed_auto_apply_is_logged_and_recorded_by_type_and_the_run_still_succeeds(
+    course_offering_factory,
+):
+    secret = "teacher.person@example.test"
+    course_offering_factory(code="990001")
+
+    with patch(f"{COMMAND}.apply_by_policy", side_effect=RuntimeError(secret)):
+        logs = run_command(FakeUkmaData(current=[_offering("990001")]))
+
+    run = SyncRun.objects.get()
+    approval = SyncApproval.objects.get()
+    assert run.status == SyncRunStatus.SUCCEEDED
+    assert (approval.run, approval.user, approval.outcome, approval.error) == (
+        run,
+        None,
+        SyncApprovalOutcome.FAILED,
+        "apply_failed:RuntimeError",
     )
-
-    with django_db_blocker.unblock(), patch("rating_app.scheduler.lock.connections", postgres):
-        with advisory_lock(864_999) as first, advisory_lock(864_999) as second:
-            assert (first, second) == (True, False)
-
-        with advisory_lock(864_999) as again:
-            assert again is True
+    assert "offering_instructors_auto_apply_failed" in [log["event"] for log in logs]
+    assert secret not in repr(logs)

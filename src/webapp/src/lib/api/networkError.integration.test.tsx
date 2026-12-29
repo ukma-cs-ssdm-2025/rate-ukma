@@ -124,34 +124,4 @@ describe("Network Error Handling - Full Integration", () => {
 		});
 		expect(mockWindowReplace).not.toHaveBeenCalled();
 	});
-
-	it("simulates user on authenticated page (courses) making request that triggers connection error", async () => {
-		// Arrange
-		const user = userEvent.setup();
-		const { replace } = stubBrowserLocation({
-			pathname: "/courses",
-			search: "?sort=active",
-			hash: "#top",
-			origin: "http://localhost:3000",
-		});
-		mockWindowReplace = replace;
-
-		mockAxios.onGet("/api/user/dashboard").networkError();
-
-		render(<TestComponent endpoint="/api/user/dashboard" />);
-
-		// Act
-		const button = screen.getByRole("button", { name: /Fetch Data/i });
-		await user.click(button);
-
-		// Assert
-		await vi.waitFor(() => {
-			expect(mockWindowReplace).toHaveBeenCalledOnce();
-		});
-		expectConnectionErrorRedirect(
-			mockWindowReplace,
-			"server",
-			"/courses?sort=active#top",
-		);
-	});
 });

@@ -24,6 +24,9 @@ env:
 jobs:
   e2e-test:
     runs-on: ubuntu-24.04
+    # Holds the test account's CORPORATE_EMAIL and CORPORATE_PASSWORD, which win
+    # over the ones the caller passes. Only runs from main can read them.
+    environment: E2E
     # Every run signs in with the same account, and the suite first deletes the
     # account's leftover e2e ratings. One run per target at a time, so a deploy's
     # E2E and a manual run never delete each other's ratings mid-test.
@@ -44,15 +47,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('src/webapp/pnpm-lock.yaml') }}
+          key: ${{ runner.os }}-playwright-chromium-${{ hashFiles('src/webapp/pnpm-lock.yaml') }}
 
-      - name: Install Playwright browsers
+      # No --with-deps: the runner image already has Chromium's libraries, and
+      # a slow apt mirror has held this step for up to 40 minutes.
+      - name: Install Chromium
         working-directory: ${{ env.WEBAPP_DIR }}
-        run: pnpm exec playwright install chromium firefox webkit --with-deps
-
-      - name: Generate API client
-        working-directory: ${{ env.WEBAPP_DIR }}
-        run: pnpm run generate-api
+        run: pnpm exec playwright install chromium
 
       - name: Run E2E tests
         working-directory: ${{ env.WEBAPP_DIR }}
@@ -61,24 +62,10 @@ jobs:
           CI: true
           CORPORATE_EMAIL: ${{ secrets.CORPORATE_EMAIL }}
           CORPORATE_PASSWORD: ${{ secrets.CORPORATE_PASSWORD }}
-        run: pnpm run test:e2e
-
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report-${{ inputs.deployment_ref || github.sha }}
-          path: |
-            ${{ env.WEBAPP_DIR }}/playwright-report/
-            ${{ env.WEBAPP_DIR }}/test-results/
-          retention-days: 30
-
-      - name: Upload test videos and screenshots
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-failures-${{ inputs.deployment_ref || github.sha }}
-          path: |
-            ${{ env.WEBAPP_DIR }}/test-results/**/*.png
-            ${{ env.WEBAPP_DIR }}/test-results/**/*.webm
-          retention-days: 7
+        # When an API call fails, Playwright prints its cookies, and anyone can
+        # read this log. `shell: bash` keeps the exit code of the tests.
+        # Screenshots and videos show the account's name and courses, so none are
+        # uploaded: to see a failure, run the suite locally (src/webapp/README.md).
+        shell: bash
+        run: |
+          pnpm run test:e2e 2>&1 | perl -pe 'BEGIN { $| = 1 } s/(cookie: ).*?(?=%0A|$)/$1\[hidden\]/gi'

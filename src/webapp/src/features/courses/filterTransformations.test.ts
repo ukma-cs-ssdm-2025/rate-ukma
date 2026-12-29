@@ -46,22 +46,6 @@ describe("filterTransformations", () => {
 			});
 		});
 
-		it("should include instructor when provided", () => {
-			// Arrange
-			const filters = {
-				...DEFAULT_PARAMS,
-				instructor: "instructor-789",
-			};
-
-			// Act
-			const result = transformFiltersToApiParams(filters);
-
-			// Assert
-			expect(result).toEqual({
-				instructor: "instructor-789",
-			});
-		});
-
 		it("should include course type when provided", () => {
 			// Arrange
 			const filters = {

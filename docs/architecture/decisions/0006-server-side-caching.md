@@ -130,3 +130,10 @@ Use Python libraries like cachetools or diskcache for in-memory/file-based cachi
 - No built-in clustering or replication
 
 **Reason for rejection**: Redis provides better persistence, scalability, and distributed caching capabilities needed for production deployment.
+
+## Update 2026-12-26: Pattern Invalidation Decorator and Response Caching Removed
+
+Amends decision items 2 and 3. Two parts the app no longer used are gone from `src/backend/rateukma/caching`:
+
+- **`@invalidate_cache_for`.** Namespace versions replaced it. A cached method names its namespaces with `@rcached(versioned_by=...)`, their versions are part of the cache key, and a write calls `CacheManager.bump_version()`, so old entries are never read again and expire by TTL. `CacheManager.invalidate_pattern()` stays: the scraper's importer, the catalog sync and `manage_cache --clear` call it.
+- **Caching DRF `Response` objects.** Services cache the data they return (dataclasses, lists, dicts), and views build the response from it. `@rcached` on a function that returns a `Response` now raises `TypeError`.

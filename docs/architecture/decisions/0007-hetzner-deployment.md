@@ -63,6 +63,7 @@ We will migrate both environments to **Hetzner Cloud** VMs in the `nbg1` (Nuremb
 5. **Backups**
    - **Backups are explicitly deferred** (regression vs. ADR-0002 §3). The separate backup EC2 from ADR-0002 was never wired up; the migration is not the right moment to design the backup pipeline.
    - A dedicated follow-up will pick between Hetzner Storage Box, an S3-compatible bucket (Hetzner Object Storage / Backblaze B2), or a second small VM with `rsync`. Until then, [NFR-R-004](../../requirements/requirements.md#nfr-r-004) is **not met**.
+   - **Update (2026-12-26):** Hetzner Cloud's server backups cover the live server: [runbook](../../runbooks/live-backups.md).
 
 6. **DNS**
    - `rateukma.com` and `staging.rateukma.com` remain on Route 53. Only the A records are updated to point at the new Hetzner IPs; NS/SOA are unchanged.
