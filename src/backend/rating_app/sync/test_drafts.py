@@ -12,7 +12,6 @@ from rating_app.sync.drafts import (
 )
 from rating_app.sync.snapshot import (
     RuDepartment,
-    RuFaculty,
     RuInstructorLink,
     RuOffering,
 )
@@ -31,15 +30,6 @@ def _ru_department(
         faculty_id="ru-fac",
         ukma_data_id=ukma_data_id,
     )
-
-
-def _ru_faculty(
-    faculty_id: str,
-    *,
-    name: str,
-    ukma_data_id: str | None = None,
-) -> RuFaculty:
-    return RuFaculty(id=faculty_id, name=name, ukma_data_id=ukma_data_id)
 
 
 @pytest.mark.parametrize(

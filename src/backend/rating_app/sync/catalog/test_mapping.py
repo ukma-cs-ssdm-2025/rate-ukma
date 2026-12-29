@@ -13,11 +13,17 @@ from rating_app.sync.payloads import PAYLOADS
 from rating_app.sync.snapshot import (
     RateUkmaSnapshot,
     RuDepartment,
-    RuFaculty,
-    RuOffering,
     UkmaDataSnapshot,
 )
-from rating_app.tests.sync_snapshots import CountingOfferings, by_kind, only, ru_course, ru_snapshot
+from rating_app.tests.sync_snapshots import (
+    CountingOfferings,
+    by_kind,
+    only,
+    ru_course,
+    ru_faculty,
+    ru_offering,
+    ru_snapshot,
+)
 
 MAPPING_KINDS = {"relink_course", "move_offering", "merge_courses"}
 
@@ -144,12 +150,6 @@ def _ud_snapshot(
     )
 
 
-def _ru_faculty(
-    faculty_id: str = "ru-fac", *, name: str = "Факультет", ukma_data_id: str | None = "ud-fac"
-) -> RuFaculty:
-    return RuFaculty(id=faculty_id, name=name, ukma_data_id=ukma_data_id)
-
-
 def _ru_department(
     department_id: str = "ru-dept",
     *,
@@ -162,38 +162,6 @@ def _ru_department(
         name=name,
         faculty_id=faculty_id,
         ukma_data_id=ukma_data_id,
-    )
-
-
-def _ru_offering(
-    offering_id: str = "ru-offering",
-    *,
-    code: str = "100001",
-    course_id: str = "ru-course",
-    year: int = 2025,
-    term: str = "FALL",
-    exam_type: str = "EXAM",
-    ukma_data_id: str | None = None,
-    ratings: int = 0,
-) -> RuOffering:
-    return RuOffering(
-        id=offering_id,
-        code=code,
-        course_id=course_id,
-        semester_year=year,
-        semester_term=term,
-        exam_type=exam_type,
-        study_year=1,
-        max_students=30,
-        max_groups=1,
-        group_size_min=5,
-        group_size_max=30,
-        ukma_data_id=ukma_data_id,
-        terms=(),
-        specialities=(),
-        instructor_links=(),
-        ratings=ratings,
-        planned=0,
     )
 
 
@@ -245,8 +213,8 @@ def _merge_scenario(
             ru_course("ru-b", ukma_data_id="ud-a", ratings=3),
         ],
         offerings=[
-            _ru_offering("ru-1", code="100001", course_id="ru-a", ukma_data_id="ud-1"),
-            _ru_offering("ru-2", code="100002", course_id="ru-b", ukma_data_id="ud-2"),
+            ru_offering("ru-1", code="100001", course_id="ru-a", ukma_data_id="ud-1"),
+            ru_offering("ru-2", code="100002", course_id="ru-b", ukma_data_id="ud-2"),
         ],
     )
     return ud, ru
@@ -337,13 +305,13 @@ def _move_scenario(
         _ud_offering("ud-2", course_id="ud-b", saz_code="100002"),
     ]
     ru_offerings = [
-        _ru_offering("ru-1", code="100001", course_id="ru-a", ukma_data_id="ud-1"),
-        _ru_offering("ru-2", code="100002", course_id="ru-a", ukma_data_id="ud-2", ratings=4),
+        ru_offering("ru-1", code="100001", course_id="ru-a", ukma_data_id="ud-1"),
+        ru_offering("ru-2", code="100002", course_id="ru-a", ukma_data_id="ud-2", ratings=4),
     ]
     if target_has_offering:
         ud_offerings.append(_ud_offering("ud-3", course_id="ud-b", saz_code="100003"))
         ru_offerings.append(
-            _ru_offering("ru-3", code="100003", course_id="ru-b", ukma_data_id="ud-3")
+            ru_offering("ru-3", code="100003", course_id="ru-b", ukma_data_id="ud-3")
         )
     ud = _ud_snapshot(
         departments=[_ud_department()],
@@ -434,9 +402,9 @@ def test_a_move_never_targets_a_course_the_same_run_asks_to_relink():
             ru_course("ru-t", ukma_data_id="ud-b", status="FINISHED"),
         ],
         offerings=[
-            _ru_offering("ru-1", code="100001", course_id="ru-a", ukma_data_id="ud-1"),
-            _ru_offering("ru-2", code="100002", course_id="ru-a", ukma_data_id="ud-2"),
-            _ru_offering("ru-3", code="100003", course_id="ru-t", ukma_data_id="ud-3"),
+            ru_offering("ru-1", code="100001", course_id="ru-a", ukma_data_id="ud-1"),
+            ru_offering("ru-2", code="100002", course_id="ru-a", ukma_data_id="ud-2"),
+            ru_offering("ru-3", code="100003", course_id="ru-t", ukma_data_id="ud-3"),
         ],
     )
 
@@ -466,8 +434,8 @@ def _relink_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
         departments=[_ru_department()],
         courses=[ru_course(ukma_data_id="ud-old", ratings=6, status="FINISHED")],
         offerings=[
-            _ru_offering("ru-1", code="100001", ukma_data_id="ud-1"),
-            _ru_offering("ru-2", code="100002", ukma_data_id="ud-2"),
+            ru_offering("ru-1", code="100001", ukma_data_id="ud-1"),
+            ru_offering("ru-2", code="100002", ukma_data_id="ud-2"),
         ],
     )
     return ud, ru
@@ -510,7 +478,7 @@ def _complete_mapping_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
         ],
     )
     ru = ru_snapshot(
-        faculties=[_ru_faculty()],
+        faculties=[ru_faculty()],
         departments=[_ru_department()],
         courses=[
             ru_course("ru-a", ukma_data_id="ud-a", ratings=2),
@@ -519,11 +487,11 @@ def _complete_mapping_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
             ru_course("ru-relink", ukma_data_id="ud-old", ratings=6),
         ],
         offerings=[
-            _ru_offering("ru-m1", code="200001", course_id="ru-a", ukma_data_id="m1"),
-            _ru_offering("ru-m2", code="200002", course_id="ru-b", ukma_data_id="m2"),
-            _ru_offering("ru-mv", code="200003", course_id="ru-a", ukma_data_id="mv"),
-            _ru_offering("ru-r1", code="200004", course_id="ru-relink", ukma_data_id="r1"),
-            _ru_offering("ru-r2", code="200005", course_id="ru-relink", ukma_data_id="r2"),
+            ru_offering("ru-m1", code="200001", course_id="ru-a", ukma_data_id="m1"),
+            ru_offering("ru-m2", code="200002", course_id="ru-b", ukma_data_id="m2"),
+            ru_offering("ru-mv", code="200003", course_id="ru-a", ukma_data_id="mv"),
+            ru_offering("ru-r1", code="200004", course_id="ru-relink", ukma_data_id="r1"),
+            ru_offering("ru-r2", code="200005", course_id="ru-relink", ukma_data_id="r2"),
         ],
     )
     return ud, ru
@@ -563,7 +531,7 @@ def test_the_builder_stays_linear_in_the_catalog_size():
                     _ud_offering(ud_offering_id, course_id=ud_course_id, saz_code=saz_code)
                 )
                 ru_offerings.append(
-                    _ru_offering(
+                    ru_offering(
                         f"ru-offering-{group}-{index}-{offering_index}",
                         code=saz_code,
                         course_id=ru_course_id,

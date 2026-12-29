@@ -12,11 +12,9 @@ from rating_app.sync.matching import (
 )
 from rating_app.sync.snapshot import (
     RuDepartment,
-    RuFaculty,
-    RuOffering,
     UkmaDataSnapshot,
 )
-from rating_app.tests.sync_snapshots import ru_course, ru_snapshot
+from rating_app.tests.sync_snapshots import ru_course, ru_offering, ru_snapshot
 
 
 def _term(*, academic_year: int = 2025, season: str = "FALL") -> ud.Term:
@@ -138,34 +136,6 @@ def _ud_faculty(faculty_id: str, *, name: str) -> ud.Faculty:
     )
 
 
-def _ru_offering(
-    offering_id: str,
-    *,
-    code: str = "123456",
-    course_id: str = "ru-course",
-    ukma_data_id: str | None = None,
-) -> RuOffering:
-    return RuOffering(
-        id=offering_id,
-        code=code,
-        course_id=course_id,
-        semester_year=2025,
-        semester_term="FALL",
-        exam_type="EXAM",
-        study_year=1,
-        max_students=30,
-        max_groups=1,
-        group_size_min=5,
-        group_size_max=30,
-        ukma_data_id=ukma_data_id,
-        terms=(),
-        specialities=(),
-        instructor_links=(),
-        ratings=0,
-        planned=0,
-    )
-
-
 def _ru_department(
     department_id: str,
     *,
@@ -178,15 +148,6 @@ def _ru_department(
         faculty_id="ru-fac",
         ukma_data_id=ukma_data_id,
     )
-
-
-def _ru_faculty(
-    faculty_id: str,
-    *,
-    name: str,
-    ukma_data_id: str | None = None,
-) -> RuFaculty:
-    return RuFaculty(id=faculty_id, name=name, ukma_data_id=ukma_data_id)
 
 
 def _ud_snapshot(
@@ -235,8 +196,8 @@ def test_course_majority_keeps_a_stored_link_that_was_merged_away_on_a_tie():
     ru = ru_snapshot(
         courses=[ru_course(title="Course ru-course", ukma_data_id="ud-old")],
         offerings=[
-            _ru_offering("ru-1", course_id="ru-course"),
-            _ru_offering("ru-2", course_id="ru-course"),
+            ru_offering("ru-1", course_id="ru-course", code="123456"),
+            ru_offering("ru-2", course_id="ru-course", code="123456"),
         ],
     )
 
