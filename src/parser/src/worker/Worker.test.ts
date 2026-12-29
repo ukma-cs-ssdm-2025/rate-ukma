@@ -65,7 +65,8 @@ const siteDown = (status: number): SignIn => ({
 	callback: () => new Response("error", { status }),
 });
 
-const CATALOG_YEARS = `<select name="filter[academic_year][]"><option value="2031">2031–2032</option><option value="2032">2032–2033</option></select>`;
+/** Three years, so a sign-in that fails in the first run leaves two waiting. */
+const CATALOG_YEARS = `<select name="filter[academic_year][]"><option value="2031">2031–2032</option><option value="2032">2032–2033</option><option value="2033">2033–2034</option></select>`;
 
 const CATALOG_PAGE = `<div class="summary">Показані <b>1-1</b> із <b>1</b> записів.</div><a class="btn btn-block btn-default" href="/course/100001">Детальніше</a>`;
 
@@ -409,7 +410,7 @@ describe("WorkerLive", () => {
 					assert.strictEqual((yield* day)[0], 1);
 					assert.deepStrictEqual(
 						runs.map(({ status }) => status),
-						["failed", "failed"],
+						["failed", "failed", "failed"],
 					);
 				}).pipe(Effect.provide(TestClock.layer())),
 		);
