@@ -1,6 +1,7 @@
 # Custom CNPG metrics for crawl health, in CNPG's monitoring-queries format.
 # CNPG prefixes each metric with cnpg_<query name>_, as in cnpg_parser_runs_total.
-# They run as cnpg_metrics_exporter (a pg_monitor member), which may read runs and run_pages only
+# They run as cnpg_metrics_exporter (a pg_monitor member), which may read runs, run_pages,
+# audit_log and the id and name of api_keys only.
 # page_snapshots holds student lists and stays out of reach.
 # kustomization.yaml turns this file into the parser-db-monitoring ConfigMap that cluster.yaml names.
 
@@ -88,3 +89,36 @@ parser_freshness:
     - source_part: { usage: LABEL, description: "Source part (САЗ year, or smart-ukma)" }
     - tier: { usage: LABEL, description: "daily or rotation" }
     - age_seconds: { usage: GAUGE, description: "Seconds since the part last succeeded" }
+
+parser_run_pages:
+  # Pages fetched and failed per run, for the latest 20 runs: older runs add series and say little.
+  query: |
+    SELECT r.id::text AS run_id, r.source_part, rp.kind, rp.status, count(*) AS pages
+    FROM run_pages rp
+    JOIN (SELECT id, source_part FROM runs ORDER BY id DESC LIMIT 20) r ON r.id = rp.run_id
+    GROUP BY r.id, r.source_part, rp.kind, rp.status
+  target_databases: [parser]
+  primary: true
+  metrics:
+    - run_id: { usage: LABEL, description: "Run id" }
+    - source_part: { usage: LABEL, description: "Source part (year)" }
+    - kind: { usage: LABEL, description: "Page kind" }
+    - status: { usage: LABEL, description: "Page status" }
+    - pages: { usage: GAUGE, description: "Pages of this run with this kind and status" }
+
+parser_api_requests:
+  # Requests per key and route since the key was made; route is the method and route template.
+  # The label is the key's opaque id, never its name: a name may be the holder's, and labels leave the cluster.
+  # list-keys, run in the cluster, shows which name an id belongs to.
+  query: |
+    SELECT a.key_id, a.action, coalesce(a.route, '') AS route, count(*) AS total
+    FROM audit_log a
+    WHERE a.action IN ('request', 'request_denied')
+    GROUP BY a.key_id, a.action, a.route
+  target_databases: [parser]
+  primary: true
+  metrics:
+    - key_id: { usage: LABEL, description: "API key id" }
+    - action: { usage: LABEL, description: "request or request_denied" }
+    - route: { usage: LABEL, description: "Method and route template" }
+    - total: { usage: COUNTER, description: "Requests by this key to this route" }
