@@ -56,9 +56,9 @@ interface SignIn {
 	readonly callback?: () => Response;
 	/** Whether the site forgets the account right after the sign-in. */
 	readonly forgets?: boolean;
-	/** Whether САЗ drops the session at the first catalog page of a year and
-	 *  answers 500 to each sign-in from then on. */
-	readonly dropsMidCrawl?: boolean;
+	/** How sign-ins go once САЗ has dropped the session, at the first catalog
+	 *  page of a year. */
+	readonly dropsTo?: SignIn;
 }
 
 const siteDown = (status: number): SignIn => ({
@@ -114,9 +114,9 @@ const makeFakeWeb = (first: SignIn) => {
 
 		if (url.search === "") return new Response(CATALOG_YEARS);
 
-		if (state.signIn.dropsMidCrawl) {
+		if (state.signIn.dropsTo) {
 			signedIn.clear();
-			state.signIn = siteDown(500);
+			state.signIn = state.signIn.dropsTo;
 
 			return redirect("/auth/o365");
 		}
@@ -150,7 +150,7 @@ const makeFakeWeb = (first: SignIn) => {
 			: new Response(null, { status: 401 });
 	};
 
-	return { fetch, posts, state };
+	return { fetch, posts, state, signOut: () => signedIn.clear() };
 };
 
 const Scheduled = Schema.Tuple([
@@ -187,12 +187,17 @@ const makeLog = () => {
 /** Runs the real worker against the fake web, on a test clock. The database
  *  answers in real time, so each step waits until both loops sleep or have
  *  stopped. */
-const startWorker = Effect.fnUntraced(function* (signIn: SignIn) {
+const startWorker = Effect.fnUntraced(function* (
+	signIn: SignIn,
+	restart = false,
+) {
 	const sql = yield* SqlClient.SqlClient;
 	const web = makeFakeWeb(signIn);
 	const log = makeLog();
 
-	yield* sql`TRUNCATE runs, run_pages, page_snapshots RESTART IDENTITY CASCADE`;
+	if (!restart) {
+		yield* sql`TRUNCATE runs, run_pages, page_snapshots RESTART IDENTITY CASCADE`;
+	}
 
 	yield* Layer.build(
 		WorkerLive.pipe(
@@ -230,10 +235,10 @@ const startWorker = Effect.fnUntraced(function* (signIn: SignIn) {
 		);
 	};
 
-	/** Lets a day pass by the hour, so a crawl that resumes after an hour
-	 *  shows, and returns the day's password posts of САЗ and smart.ukma. */
-	const day = Effect.gen(function* () {
-		for (let hour = 0; hour < 24; hour++) {
+	/** Lets the hours pass one by one and returns their password posts of САЗ
+	 *  and smart.ukma. */
+	const hours = Effect.fnUntraced(function* (count: number) {
+		for (let hour = 0; hour < count; hour++) {
 			yield* TestClock.adjust("1 hour");
 			yield* settle;
 		}
@@ -243,8 +248,51 @@ const startWorker = Effect.fnUntraced(function* (signIn: SignIn) {
 
 	yield* settle;
 
-	return { web, log, day, firstPosts: newPosts() };
+	return { web, log, hours, day: hours(24), firstPosts: newPosts() };
 });
+
+/** Starts the worker when a crawl is due, 30 hours after a good one. */
+const startAfterGoodRuns = Effect.fnUntraced(function* (signIn: SignIn) {
+	const sql = yield* SqlClient.SqlClient;
+
+	yield* sql`TRUNCATE runs, run_pages, page_snapshots RESTART IDENTITY CASCADE`;
+	yield* sql`
+		INSERT INTO runs (source_part, status, started_at, finished_at)
+		SELECT part, 'succeeded', now() - interval '30 hours', now() - interval '26 hours'
+		FROM unnest(ARRAY['saz-courses:2032-33', 'smart-ukma:2031-09-01']) AS part
+	`;
+
+	return yield* startWorker(signIn, true);
+});
+
+/** Whether the latest run of САЗ and of smart.ukma failed. */
+const lastFailed = Effect.gen(function* () {
+	const sql = yield* SqlClient.SqlClient;
+
+	const runs = yield* sql<{ readonly failed: boolean }>`
+		SELECT DISTINCT ON (split_part(source_part, ':', 1)) status = 'failed' AS failed
+		FROM runs ORDER BY split_part(source_part, ':', 1), id DESC
+	`;
+
+	return runs.map(({ failed }) => failed);
+});
+
+/** The statuses of the САЗ runs, oldest first. */
+const sazStatuses = Effect.gen(function* () {
+	const sql = yield* SqlClient.SqlClient;
+
+	const runs = yield* sql<{ readonly status: string }>`
+		SELECT status FROM runs WHERE source_part LIKE 'saz-courses:%' ORDER BY id
+	`;
+
+	return runs.map(({ status }) => status);
+});
+
+const SIGNED_IN = SITES.map(({ source }) => `Info Signed in to ${source}`);
+
+const REFUSED: SignIn = {
+	password: () => microsoftPage({ sErrorCode: "50126" }),
+};
 
 const STOPPED = SITES.map(
 	({ source }) =>
@@ -261,7 +309,7 @@ const FINAL: ReadonlyArray<{
 }> = [
 	{
 		name: "Microsoft refuses the password",
-		signIn: { password: () => microsoftPage({ sErrorCode: "50126" }) },
+		signIn: REFUSED,
 		reason: "Microsoft error 50126",
 	},
 	{
@@ -342,17 +390,15 @@ describe("WorkerLive", () => {
 
 		for (const status of [500, 503]) {
 			it.effect(
-				`signs in once a day while the sites answer ${status}, until they recover`,
+				`tries by the hour for a day while the sites answer ${status}, then once a day until they recover`,
 				() =>
 					Effect.gen(function* () {
-						const sql = yield* SqlClient.SqlClient;
-
 						const { web, log, day, firstPosts } = yield* startWorker(
 							siteDown(status),
 						);
 
 						assert.deepStrictEqual(firstPosts, [1, 1]);
-						assert.deepStrictEqual(yield* day, [1, 1]);
+						assert.deepStrictEqual(yield* day, [24, 24]);
 						assert.deepStrictEqual(yield* day, [1, 1]);
 						assert.deepStrictEqual(yield* day, [1, 1]);
 
@@ -363,56 +409,169 @@ describe("WorkerLive", () => {
 									line.startsWith("Error") &&
 									line.includes(`the sign-in ended with HTTP ${status}`),
 							).length,
-							8,
+							2 * 27,
 						);
 						assert.notInclude(log.lines.join("\n"), "Signed in to");
 
 						web.state.signIn = {};
 
 						assert.deepStrictEqual(yield* day, [1, 1]);
-						assert.includeMembers(log.lines, [
-							"Info Signed in to САЗ",
-							"Info Signed in to smart.ukma",
-						]);
+						assert.includeMembers(log.lines, SIGNED_IN);
 						assert.notInclude(log.lines.join("\n"), "Crawling stopped");
-
-						const succeeded = yield* sql<{ readonly source: string }>`
-							SELECT DISTINCT split_part(source_part, ':', 1) AS source
-							FROM runs WHERE status = 'succeeded' ORDER BY 1
-						`;
-
-						assert.deepStrictEqual(
-							succeeded.map(({ source }) => source),
-							["saz-courses", "smart-ukma"],
-						);
+						assert.deepStrictEqual(yield* lastFailed, [false, false]);
 					}).pipe(Effect.provide(TestClock.layer())),
 			);
 		}
 
 		it.effect(
-			"waits for the next daily crawl when САЗ fails a sign-in mid-crawl",
+			"goes back to the daily schedule once the sites recover, and counts the next outage anew",
 			() =>
 				Effect.gen(function* () {
-					const sql = yield* SqlClient.SqlClient;
+					const { web, hours, firstPosts } = yield* startWorker(siteDown(500));
 
-					const { day, firstPosts } = yield* startWorker({
-						dropsMidCrawl: true,
+					assert.deepStrictEqual(firstPosts, [1, 1]);
+					assert.deepStrictEqual(yield* hours(3), [3, 3]);
+
+					web.state.signIn = {};
+
+					assert.deepStrictEqual(yield* hours(1), [1, 1]);
+					assert.deepStrictEqual(yield* lastFailed, [false, false]);
+
+					web.signOut();
+					web.state.signIn = siteDown(500);
+
+					assert.deepStrictEqual(yield* hours(23), [0, 0]);
+					assert.deepStrictEqual(yield* hours(1), [1, 1]);
+					assert.deepStrictEqual(yield* hours(24), [24, 24]);
+					assert.deepStrictEqual(yield* hours(24), [1, 1]);
+				}).pipe(Effect.provide(TestClock.layer())),
+		);
+
+		it.effect(
+			"tries again by the hour when САЗ fails a sign-in mid-crawl",
+			() =>
+				Effect.gen(function* () {
+					const { web, day, hours, firstPosts } = yield* startWorker({
+						dropsTo: siteDown(500),
 					});
 
 					// The first post opened the session that САЗ then dropped.
 					assert.strictEqual(firstPosts[0], 2);
+					assert.deepStrictEqual(yield* sazStatuses, [
+						"failed",
+						"failed",
+						"failed",
+					]);
+					assert.strictEqual((yield* hours(1))[0], 1);
 
-					const runs = yield* sql<{ readonly status: string }>`
-						SELECT status FROM runs WHERE source_part LIKE 'saz-courses:%'
-					`;
+					web.state.signIn = {};
 
+					// The one post crawls every year, the failed ones included.
 					assert.strictEqual((yield* day)[0], 1);
-					assert.strictEqual((yield* day)[0], 1);
-					assert.deepStrictEqual(
-						runs.map(({ status }) => status),
-						["failed", "failed", "failed"],
-					);
+					assert.deepStrictEqual((yield* sazStatuses).slice(-3), [
+						"succeeded",
+						"succeeded",
+						"succeeded",
+					]);
 				}).pipe(Effect.provide(TestClock.layer())),
 		);
+
+		it.effect(
+			"tries at once after a restart when the last run failed, but not within ten minutes",
+			() =>
+				Effect.gen(function* () {
+					const sql = yield* SqlClient.SqlClient;
+
+					const restart = (signIn: SignIn) =>
+						startWorker(signIn, true).pipe(
+							Effect.flatMap(({ firstPosts, day }) =>
+								Effect.map(day, (dayPosts) => ({ firstPosts, dayPosts })),
+							),
+							Effect.scoped,
+						);
+
+					yield* startAfterGoodRuns(REFUSED).pipe(Effect.scoped);
+
+					// A crash loop: each start comes right after the failed one.
+					for (let crash = 0; crash < 5; crash++) {
+						const { firstPosts } = yield* startWorker(REFUSED, true).pipe(
+							Effect.scoped,
+						);
+
+						assert.deepStrictEqual(firstPosts, [0, 0]);
+					}
+
+					// Left running, it tries once after the ten minutes, then stops.
+					assert.deepStrictEqual(yield* restart(REFUSED), {
+						firstPosts: [0, 0],
+						dayPosts: [1, 1],
+					});
+
+					yield* sql`UPDATE runs SET started_at = started_at - interval '1 hour'`;
+
+					assert.deepStrictEqual(yield* restart(REFUSED), {
+						firstPosts: [1, 1],
+						dayPosts: [0, 0],
+					});
+
+					yield* sql`UPDATE runs SET started_at = started_at - interval '1 hour'`;
+
+					const recovered = yield* startWorker({}, true).pipe(Effect.scoped);
+
+					assert.deepStrictEqual(recovered.firstPosts, [1, 1]);
+
+					yield* sql`UPDATE runs SET started_at = started_at - interval '1 hour'`;
+
+					// The last run succeeded, so its 24 hours hold.
+					const { hours, firstPosts } = yield* startWorker({}, true);
+
+					assert.deepStrictEqual(firstPosts, [0, 0]);
+					assert.deepStrictEqual(yield* hours(22), [0, 0]);
+					assert.deepStrictEqual(yield* hours(1), [1, 1]);
+				}).pipe(Effect.provide(TestClock.layer())),
+		);
+
+		for (const { name, signIn, posts } of [
+			{ name: "at the start", signIn: REFUSED, posts: 1 },
+			{ name: "mid-crawl", signIn: { dropsTo: REFUSED }, posts: 2 },
+		]) {
+			it.effect(
+				`stops after a refusal ${name} that the database fails to record`,
+				() =>
+					Effect.gen(function* () {
+						const sql = yield* SqlClient.SqlClient;
+
+						yield* Effect.acquireRelease(
+							sql`
+								CREATE FUNCTION fail_update() RETURNS trigger LANGUAGE plpgsql AS $$
+								BEGIN RAISE EXCEPTION 'update failed'; END $$
+							`.pipe(
+								Effect.andThen(sql`
+									CREATE TRIGGER fail_update BEFORE UPDATE ON runs FOR EACH ROW
+									WHEN (NEW.status = 'failed') EXECUTE FUNCTION fail_update()
+								`),
+							),
+							() => sql`DROP FUNCTION fail_update CASCADE`.pipe(Effect.orDie),
+						);
+
+						const { day, log, firstPosts } = yield* startAfterGoodRuns(signIn);
+
+						assert.strictEqual(firstPosts[0], posts);
+						assert.strictEqual((yield* day)[0], 0);
+						assert.include(log.lines, STOPPED[0]);
+
+						// smart.ukma signs in well when only САЗ drops its session.
+						if (signIn === REFUSED) {
+							assert.strictEqual(firstPosts[1], posts);
+							assert.include(log.lines, STOPPED[1]);
+							assert.strictEqual(
+								log.lines.filter((line) => line.startsWith("Error Crawling"))
+									.length,
+								2,
+							);
+						}
+					}).pipe(Effect.provide(TestClock.layer())),
+			);
+		}
 	});
 });

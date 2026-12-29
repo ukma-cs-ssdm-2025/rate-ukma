@@ -434,16 +434,27 @@ describe("CrawlStore", () => {
 
 				const finished = yield* store.lastCrawl("saz-courses");
 
+				yield* sql`UPDATE runs SET status = 'failed' WHERE id = ${older.id}`;
+
+				const olderFailed = yield* store.lastCrawl("saz-courses");
+
+				yield* sql`UPDATE runs SET status = 'failed' WHERE id = ${newer.id}`;
+
+				const newerFailed = yield* store.lastCrawl("saz-courses");
+
 				assert.deepStrictEqual(
-					[running, finished].map((last) => ({
+					[running, finished, olderFailed, newerFailed].map((last) => ({
 						hours: Math.round(
 							last === undefined ? 0 : Duration.toHours(last.ago),
 						),
 						open: last?.open,
+						failed: last?.failed,
 					})),
 					[
-						{ hours: 2, open: true },
-						{ hours: 2, open: false },
+						{ hours: 2, open: true, failed: false },
+						{ hours: 2, open: false, failed: false },
+						{ hours: 2, open: false, failed: false },
+						{ hours: 2, open: false, failed: true },
 					],
 				);
 			}),

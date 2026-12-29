@@ -383,7 +383,7 @@ describe("crawlYears", () => {
 		}).pipe(Effect.provide([store.layer, saz.layer]));
 	});
 
-	it.effect("fails the run and stops when the sign-in fails", () => {
+	it.effect("fails every open run and stops when the sign-in fails", () => {
 		const store = makeMemoryStore();
 
 		const saz = makeFakeSaz({
@@ -398,6 +398,7 @@ describe("crawlYears", () => {
 			assert.isTrue(Exit.isFailure(exit));
 			assert.deepStrictEqual(store.finished, [
 				{ sourcePart: "saz-courses:2031-32", status: "failed" },
+				{ sourcePart: "saz-courses:2032-33", status: "failed" },
 			]);
 			assert.notInclude(saz.fetched, "/course/100001/students");
 		}).pipe(Effect.provide([store.layer, saz.layer]));
@@ -469,9 +470,10 @@ describe("crawlDelay", () => {
 	const hours = (delay: Duration.Duration) =>
 		Duration.toMillis(delay) / 3_600_000;
 
-	const lastCrawl = (hoursAgo: number, open: boolean) => ({
+	const lastCrawl = (hoursAgo: number, open: boolean, failed = false) => ({
 		ago: Duration.hours(hoursAgo),
 		open,
+		failed,
 	});
 
 	const finished = (hoursAgo: number) => lastCrawl(hoursAgo, false);
@@ -493,6 +495,24 @@ describe("crawlDelay", () => {
 
 	it("crawls at once when the last crawl started over a day ago", () => {
 		assert.strictEqual(hours(crawlDelay(DAY, finished(30), undefined)), 0);
+	});
+
+	it("crawls at once after a restart when the last crawl failed, but not within ten minutes of its start", () => {
+		assert.deepStrictEqual(
+			[1, 0.1].map(
+				(hoursAgo) =>
+					hours(crawlDelay(DAY, lastCrawl(hoursAgo, false, true), undefined)) *
+					60,
+			),
+			[0, 4],
+		);
+	});
+
+	it("waits a day after its own try that failed", () => {
+		assert.strictEqual(
+			hours(crawlDelay(DAY, lastCrawl(1, false, true), Duration.hours(1))),
+			23,
+		);
 	});
 
 	it("waits a day after its own try that stored no run", () => {

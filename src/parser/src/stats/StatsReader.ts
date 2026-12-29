@@ -8,7 +8,7 @@ import {
 	Schema,
 } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { CrawlInterval, untilNextCrawl } from "../crawl/crawl.ts";
+import { crawlDelay, CrawlInterval, SAZ_SOURCE } from "../crawl/crawl.ts";
 import { CrawlStore } from "../crawl/CrawlStore.ts";
 import { type Stats, YearStats } from "./stats.ts";
 
@@ -116,9 +116,20 @@ export class StatsReader extends Context.Service<
 				const [years, overall, wait, now] = yield* Effect.all([
 					findYears(),
 					findOverall(),
-					untilNextCrawl(interval, undefined),
+					// A failed crawl is due at once only for a worker that restarts.
+					crawls
+						.lastCrawl(SAZ_SOURCE)
+						.pipe(
+							Effect.map((last) =>
+								crawlDelay(
+									interval,
+									last && { ...last, failed: false },
+									undefined,
+								),
+							),
+						),
 					Clock.currentTimeMillis,
-				]).pipe(Effect.provideService(CrawlStore, crawls), Effect.orDie);
+				]).pipe(Effect.orDie);
 
 				return {
 					years,

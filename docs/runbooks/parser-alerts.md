@@ -38,9 +38,8 @@ A run ended `failed` in the last 24 hours.
 A failed catalog page, a long rate limit or a failed sign-in fails a САЗ run, and any failed list fails a smart.ukma run.
 Check the sign-in first: if [Sign in failed](#sign-in-failed) fires too, the crawls stay stopped until the worker restarts.
 If the worker logged `the sign-in ended with HTTP 5xx` and then `Next crawl scheduled`, Microsoft accepted the account and the site itself failed.
-Don't restart: the worker signs in again at the next daily crawl, one password post a day for as long as the site fails.
-This alert ends 24 hours after the last failed run.
-A САЗ sign-in that fails before the crawl opens a run shows only as [Error logged](#error-logged), and after 36 hours as [Daily source stale](#daily-source-stale).
+No restart is needed: the worker tries again every hour for a day, then once a day, and each try sends the password once. After a good try the next crawl is 24 hours later.
+This alert ends 24 hours after the last failed run, also when a later try worked.
 If the sign-in worked, read the run's `report` and the worker's `Page failed` lines. The next crawl then tries again by itself.
 
 ### Daily source stale
@@ -69,9 +68,9 @@ A run that stays `running` with nothing working on it keeps this alert firing.
 A sign-in was refused or ended in a way the worker can't judge, and that source's crawls stopped until the worker restarts: a Microsoft error page, another host such as an MFA page, a broken connection, a form that did not parse, or a site still signed out after a fresh sign-in.
 A site that answers 5xx after Microsoft accepted the account does not stop the crawls and does not fire this alert ([Run failed](#run-failed)).
 The alert keeps firing until the worker signs in to that source again, however long that takes.
-After a restart that is at the source's next crawl, which can be a day away.
+After a restart the worker tries again at once, or 10 minutes after the start of the failed try if that is later. If the source's last run succeeded, it waits 24 hours from the start of that run instead.
 Changing the rule's query or pausing the rule in the meantime ends the alert with ⚪ although nothing is fixed. [Daily source stale](#daily-source-stale) still fires after 36 hours.
-Each try sends the password, so check the account first.
+Each try, so each restart after a failure, sends the password: check the account first.
 To change it, see [Before the first deploy](../../infra/deploy/parser/README.md#before-the-first-deploy), then restart the worker.
 
 From GitHub: Actions → "UKMAData Parser Pipeline" → Run workflow, on `main`.
@@ -87,7 +86,7 @@ A restart during a САЗ crawl resumes it at once, with a new sign-in.
 ### Error logged
 
 The api, worker or migrate Job logged an `ERROR` or `FATAL` line, other than the one that says a source's crawls stopped.
-A site that answers 5xx during the sign-in logs one too, once a day ([Run failed](#run-failed)).
+A site that answers 5xx during the sign-in logs one too, at each try ([Run failed](#run-failed)).
 Read the lines around it in Loki.
 
 ### SAZ rate limit

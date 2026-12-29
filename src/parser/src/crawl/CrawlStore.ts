@@ -77,11 +77,12 @@ const PartStart = Schema.Struct({
 
 export type PartStart = typeof PartStart.Type;
 
-/** How long ago a source's latest run started, and whether any of its runs
- *  is still open. */
+/** How long ago a source's latest run started, whether any of its runs is still
+ *  open, and whether a run of the latest crawl failed. */
 export interface LastCrawl {
 	readonly ago: Duration.Duration;
 	readonly open: boolean;
+	readonly failed: boolean;
 }
 
 export class CrawlStore extends Context.Service<
@@ -220,22 +221,28 @@ export class CrawlStore extends Context.Service<
 				Result: Schema.Struct({
 					secondsAgo: Schema.NullOr(Schema.Number),
 					open: Schema.Boolean,
+					failed: Schema.Boolean,
 				}),
+				// The runs of one crawl start in one transaction, at the same time.
 				execute: (source) => sql`
 					SELECT
 						extract(epoch FROM now() - max(started_at))::float8 AS "secondsAgo",
-						coalesce(bool_or(status = 'running'), false) AS open
-					FROM runs
-					WHERE split_part(source_part, ':', 1) = ${source}
+						coalesce(bool_or(status = 'running'), false) AS open,
+						coalesce(bool_or(status = 'failed') FILTER (WHERE latest), false) AS failed
+					FROM (
+						SELECT status, started_at, rank() OVER (ORDER BY started_at DESC) = 1 AS latest
+						FROM runs
+						WHERE split_part(source_part, ':', 1) = ${source}
+					) AS source_runs
 				`,
 			});
 
 			const lastCrawl = (source: string) =>
 				findLastCrawl(source).pipe(
-					Effect.map(({ secondsAgo, open }) =>
+					Effect.map(({ secondsAgo, open, failed }) =>
 						secondsAgo === null
 							? undefined
-							: { ago: Duration.seconds(secondsAgo), open },
+							: { ago: Duration.seconds(secondsAgo), open, failed },
 					),
 					Effect.orDie,
 				);

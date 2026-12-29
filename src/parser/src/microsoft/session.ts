@@ -24,7 +24,7 @@ const MICROSOFT_URL = "https://login.microsoftonline.com";
 const MAX_REDIRECTS = 10;
 
 /** `passing`: Microsoft accepted the account and the app itself then failed, so
- *  the next regular crawl may sign in again. Any other failure is final. */
+ *  the worker may sign in again later. Any other failure is final. */
 export class MicrosoftSignInFailed extends Schema.TaggedError<MicrosoftSignInFailed>()(
 	"MicrosoftSignInFailed",
 	{ reason: Schema.String, passing: Schema.optional(Schema.Boolean) },
