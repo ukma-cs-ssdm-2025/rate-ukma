@@ -80,6 +80,7 @@ FIELD_LABELS: dict[str, str] = {
     "speciality": "спеціальність",
     "student": "студент в UKMA Data",
     "offering_id": "семестр дисципліни",
+    "auto": "може застосуватися автоматично",
     "program_start_academic_year_start": "рік вступу",
     "role": "роль",
     "instructor_id": "викладач",

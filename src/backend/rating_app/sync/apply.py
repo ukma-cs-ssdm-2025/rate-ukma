@@ -90,6 +90,8 @@ LOCK_KEYS: dict[str, int] = {
     "enrollments": constants.ENROLLMENTS_SYNC_LOCK_KEY,
 }
 
+# Their policy covers only the changes the run marked `auto` (ADR-0027).
+_MARKED_KINDS = frozenset({"change_enrollment", "dropped_enrollment"})
 _UNIT_LINK_KINDS = frozenset({"teacher_link_added", "teacher_link_removed"})
 # The filtered snapshot holds faculties and departments only through courses, so a
 # selection targeting one of them reads the whole catalog.
@@ -351,9 +353,10 @@ def apply_by_policy(run: SyncRun, *, lock_held: bool = False) -> SyncApproval | 
 
     A unit applies only when every kind in it is ``auto``. A catalog change whose
     row has ratings or plans now is left proposed for a person (D13). Never-auto
-    kinds are refused in code as well as by the check constraint. Cancellations
-    apply in an approval of their own. Returns the last approval, or ``None``
-    when there is nothing to apply or the lock is held.
+    kinds are refused in code as well as by the check constraint. A drop or status
+    change of an enrollment applies only when the run marked it ``auto``.
+    Cancellations and drops apply in an approval of their own. Returns the last
+    approval, or ``None`` when there is nothing to apply or the lock is held.
     """
     sweep_interrupted_approvals()
     with _source_lock(run.source, held=lock_held) as held:
@@ -374,6 +377,7 @@ def apply_by_policy(run: SyncRun, *, lock_held: bool = False) -> SyncApproval | 
             change
             for change in SyncChange.objects.filter(run=run, state=SyncChangeState.PROPOSED)
             if _auto_kind(change.kind, modes)
+            and (change.kind not in _MARKED_KINDS or as_dict(change.after).get("auto") is True)
         ]
         if not auto_changes:
             return None
@@ -400,10 +404,10 @@ def apply_by_policy(run: SyncRun, *, lock_held: bool = False) -> SyncApproval | 
         if not eligible:
             return None
 
-        # Cancellations get their own approval: a revert is refused whole when
-        # its approval holds a kind that cannot be reverted, such as `new_*`.
+        # Drops get their own approval, so a revert of them is never refused for,
+        # nor takes back, the additions of the same night.
         approval = None
-        for batch in _split_cancellations(eligible):
+        for batch in _split_drops(eligible):
             approval = _start_approval(
                 run,
                 [change.pk for change in _unit_members(batch)],
@@ -441,13 +445,15 @@ def record_failed_auto_apply(run: SyncRun, exc: Exception) -> None:
         )
 
 
-def _split_cancellations(units: list[_Unit]) -> list[list[_Unit]]:
-    def cancels(unit: _Unit) -> bool:
-        return any(change.kind == "cancelled_offering" for change in unit.changes)
+def _split_drops(units: list[_Unit]) -> list[list[_Unit]]:
+    def drops(unit: _Unit) -> bool:
+        return any(
+            change.kind in {"cancelled_offering", "dropped_enrollment"} for change in unit.changes
+        )
 
     batches = [
-        [unit for unit in units if not cancels(unit)],
-        [unit for unit in units if cancels(unit)],
+        [unit for unit in units if not drops(unit)],
+        [unit for unit in units if drops(unit)],
     ]
     return [batch for batch in batches if batch]
 
