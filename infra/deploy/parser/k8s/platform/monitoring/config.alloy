@@ -239,9 +239,10 @@ otelcol.connector.spanmetrics "parser" {
 		name = "outcome"
 	}
 
-	// A guard under the ~10k series free tier: about 12 series per combination, so a
-	// runaway attribute costs a few thousand series at most.
-	aggregation_cardinality_limit = 2000
+	// A guard under the ~10k series free tier, counted per service (parser-api, parser-worker).
+	// Each combination makes about 12 series: 9 histogram buckets, sum, count and calls.
+	// Normal traffic needs well under 250 combinations per service, so the worst case is about 6k series.
+	aggregation_cardinality_limit = 250
 
 	histogram {
 		explicit {
