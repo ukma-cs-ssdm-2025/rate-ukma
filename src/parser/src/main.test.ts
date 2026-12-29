@@ -10,6 +10,7 @@ import { assert, layer } from "@effect/vitest";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestDatabase, testDatabaseUrl } from "./db/testing.ts";
+import { SMART_PAGES } from "./smart/crawl.ts";
 
 const MICROSOFT = "login.microsoftonline.com";
 
@@ -190,11 +191,16 @@ layer(TestDatabase(testDatabaseUrl), {
 		"crawl-smart signs in through the redirects and stores the lists",
 		() =>
 			Effect.gen(function* () {
+				const sql = yield* SqlClient.SqlClient;
+
 				const { code, output, exports, posts } =
 					yield* runCommand("crawl-smart");
 
+				const stored = yield* sql`SELECT DISTINCT path FROM page_snapshots`;
+
 				assert.notInclude(output, "SmartSignInFailed");
 				assert.strictEqual(code, 0);
+				assert.lengthOf(stored, SMART_PAGES.length);
 				assert.deepStrictEqual(posts, ["smart.ukma.edu.ua"]);
 				assert.include(exports, "/v1/traces");
 			}),

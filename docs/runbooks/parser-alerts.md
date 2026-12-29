@@ -77,7 +77,8 @@ sudo k3s kubectl -n parser rollout restart deployment/parser-worker
 #### Crawl smart.ukma by hand
 
 Use it after the cause is fixed, to check the smart.ukma sign-in and store its lists without waiting for the worker's next crawl.
-It sends the password once, so don't repeat it after a refusal.
+It usually sends the password once, and again if smart.ukma rejects the new token mid-crawl, so don't repeat it after a refusal.
+The account works only if the output says `Signed in to smart.ukma`: a run that a crash left open can finish without signing in.
 
 ```bash
 sudo k3s kubectl -n parser exec deploy/parser-worker -- node main.js crawl-smart
@@ -85,7 +86,7 @@ sudo k3s kubectl -n parser exec deploy/parser-worker -- node main.js crawl-smart
 
 - After changing the account, restart the worker first: the command uses the container's account.
 - It only stores the lists. The worker parses them when it next starts or crawls smart.ukma, so restart it after a good run. That also starts a stopped crawl loop again.
-- It moves the worker's schedule: after a restart the worker waits 24 hours from the start of the last run, a failed one and one by hand included.
+- It moves the worker's schedule: after a restart the worker waits 24 hours from the start of the last run, a failed one and one by hand included. An open run this command finishes keeps its first start, so after more than 24 hours the restart crawls at once and sends the password again.
 - Its log goes to your terminal, not to Loki, so a good run does not end this alert. The worker's own next sign-in does.
 
 ### Error logged
