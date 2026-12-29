@@ -8,7 +8,7 @@ import {
 	Schema,
 } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { CrawlInterval, untilNextCrawl } from "../crawl/crawl.ts";
+import { CrawlInterval, SAZ_SOURCE } from "../crawl/crawl.ts";
 import { CrawlStore } from "../crawl/CrawlStore.ts";
 import { type Stats, YearStats } from "./stats.ts";
 
@@ -113,12 +113,20 @@ export class StatsReader extends Context.Service<
 			});
 
 			const stats = Effect.fn("StatsReader.stats")(function* () {
-				const [years, overall, wait, now] = yield* Effect.all([
+				const [years, overall, last, now] = yield* Effect.all([
 					findYears(),
 					findOverall(),
-					untilNextCrawl(interval, undefined),
+					crawls.lastCrawl(SAZ_SOURCE),
 					Clock.currentTimeMillis,
-				]).pipe(Effect.provideService(CrawlStore, crawls), Effect.orDie);
+				]).pipe(Effect.orDie);
+
+				const wait =
+					last === undefined || last.open
+						? Duration.zero
+						: Duration.max(
+								Duration.zero,
+								Duration.subtract(interval, last.ago),
+							);
 
 				return {
 					years,

@@ -16,7 +16,7 @@ export const SAZ_URL = "https://my.ukma.edu.ua";
 
 export class SazSignInFailed extends Schema.TaggedError<SazSignInFailed>()(
 	"SazSignInFailed",
-	{ reason: Schema.String },
+	{ reason: Schema.String, passing: Schema.optional(Schema.Boolean) },
 ) {
 	override get message() {
 		return this.reason;
@@ -201,8 +201,8 @@ export class SazClient extends Context.Service<
 
 			const get = (path: string) =>
 				withSignIn(retryStep(fetchPage(path)), retryStep(signIn)).pipe(
-					Effect.catchTag("MicrosoftSignInFailed", ({ reason }) =>
-						Effect.fail(new SazSignInFailed({ reason })),
+					Effect.catchTag("MicrosoftSignInFailed", ({ reason, passing }) =>
+						Effect.fail(new SazSignInFailed({ reason, passing })),
 					),
 				);
 

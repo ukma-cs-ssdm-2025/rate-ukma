@@ -1,11 +1,14 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Fiber } from "effect";
 import { TestClock } from "effect/testing";
-import { crawlLoop } from "./crawlLoop.ts";
+import { crawlLoop, type CrawlOutcome } from "./crawlLoop.ts";
 
 /** The loop with fake steps: `waits` are what `nextWait` answers in turn,
  *  then a day; `log` records each step and the `triedAt` it was asked with. */
-const makeSteps = (waits: ReadonlyArray<Duration.Input>, signedIn = true) => {
+const makeSteps = (
+	waits: ReadonlyArray<Duration.Input>,
+	outcome: CrawlOutcome = "crawled",
+) => {
 	const log: Array<string> = [];
 	const pending = waits.map(Duration.fromInputUnsafe);
 
@@ -20,7 +23,7 @@ const makeSteps = (waits: ReadonlyArray<Duration.Input>, signedIn = true) => {
 		crawl: Effect.sync(() => {
 			log.push("crawl");
 
-			return signedIn;
+			return outcome;
 		}),
 		parse: Effect.sync(() => {
 			log.push("parse");
@@ -71,7 +74,7 @@ describe("crawlLoop", () => {
 	});
 
 	it.effect("parses and stops after a failed sign-in", () => {
-		const { log, steps } = makeSteps([0, 0, 0, 0], false);
+		const { log, steps } = makeSteps([0, 0, 0, 0], "refused");
 
 		return Effect.gen(function* () {
 			const fiber = yield* Effect.forkChild(crawlLoop(steps));

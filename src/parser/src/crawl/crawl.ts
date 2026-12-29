@@ -1,4 +1,12 @@
-import { Cause, Clock, Config, Duration, Effect, Result, Schema } from "effect";
+import {
+	Clock,
+	Config,
+	Duration,
+	Effect,
+	Predicate,
+	Result,
+	Schema,
+} from "effect";
 import {
 	catalogPath,
 	catalogProblem,
@@ -44,6 +52,8 @@ export interface PageSource<E> {
 		},
 		PageFailed | E
 	>;
+	/** Whether the run stays open after this error, to be resumed. */
+	readonly resumes: (error: E) => boolean;
 	/** Whether these failed pages fail the whole run. */
 	readonly failsRun: (counts: PageCounts) => boolean;
 }
@@ -64,7 +74,7 @@ export class CrawlAlreadyRunning extends Schema.TaggedError<CrawlAlreadyRunning>
 	{},
 ) {}
 
-const SAZ_SOURCE = "saz-courses";
+export const SAZ_SOURCE = "saz-courses";
 
 /** `2025` is the academic year 2025-26, as in the САЗ catalog filter. */
 export const sourcePartOf = (year: number): string =>
@@ -177,12 +187,16 @@ export const crawlRun = Effect.fn("Crawl.crawlRun")(function* <E>(
 		}),
 	);
 
-	// An error of the source ends the run here as failed, leaving
-	// its other pages unfetched. An interrupted or crashed run stays `running`,
-	// so the next start resumes it.
+	// An error of the source ends the run here as failed, leaving its other
+	// pages unfetched, unless the source resumes after it. An interrupted or
+	// crashed run stays `running`, so the next start resumes it.
 	return yield* crawl.pipe(
-		Effect.tapCause((cause) =>
-			Cause.hasFails(cause) ? finishRun(true) : Effect.void,
+		// A lost database here must not hide the error: the worker would take a
+		// failed sign-in for a crash and post the password again.
+		Effect.tapError((error) =>
+			source.resumes(error)
+				? Effect.void
+				: finishRun(true).pipe(Effect.ignoreCause({ log: "Error" })),
 		),
 		Effect.andThen(finishRun(false)),
 	);
@@ -213,6 +227,15 @@ export const yearsToCrawl = (
 	);
 };
 
+const isPassing = (error: SazSignInFailed | SazRateLimited) =>
+	Predicate.isTagged(error, "SazSignInFailed") && error.passing === true;
+
+/** A run of one year, which finds its other pages from the first. */
+const yearRun = (year: number) => ({
+	sourcePart: sourcePartOf(year),
+	pages: [{ kind: "catalog" as const, path: catalogPath(year, 1) }],
+});
+
 /** Crawls the years `yearsToCrawl` picks from the catalog, one run per year.
  *  Runs that a crash left open are resumed instead, so finished pages are not
  *  fetched again. */
@@ -241,6 +264,8 @@ export const crawlYears = Effect.fn("Crawl.crawlYears")(function* () {
 					}),
 				),
 			),
+		// A crawl takes hours, so what it has read is kept.
+		resumes: isPassing,
 		// A failed catalog page hides the courses it lists.
 		failsRun: (counts) => counts.kind === "catalog" && counts.failed > 0,
 	};
@@ -260,22 +285,59 @@ export const crawlYears = Effect.fn("Crawl.crawlYears")(function* () {
 			),
 		);
 
-		return yield* store.startRuns(
-			yearsToCrawl(years, secondsAgo).map((year) => ({
-				sourcePart: sourcePartOf(year),
-				pages: [{ kind: "catalog", path: catalogPath(year, 1) }],
-			})),
-		);
+		return yield* store.startRuns(yearsToCrawl(years, secondsAgo).map(yearRun));
 	});
 
-	const runs = resumed.length > 0 ? resumed : yield* startRuns;
+	const failOpenRuns = store
+		.openRuns(SAZ_SOURCE)
+		.pipe(
+			Effect.flatMap(
+				Effect.forEach(({ id }) =>
+					store
+						.report(id)
+						.pipe(
+							Effect.flatMap((report) => store.finishRun(id, "failed", report)),
+						),
+				),
+			),
+		);
+
+	// A crawl that fails before its runs start leaves a failed run of the latest
+	// year known, so a restart sees when it was tried.
+	const recordFailedStart = Effect.gen(function* () {
+		const years = (yield* store.lastStarts(SAZ_SOURCE)).flatMap(
+			({ sourcePart }) => academicYearOf(sourcePart) ?? [],
+		);
+
+		if (years.length === 0) return;
+
+		yield* store.startRuns([yearRun(Math.max(...years))]);
+		yield* failOpenRuns;
+	});
+
+	const runs =
+		resumed.length > 0
+			? resumed
+			: yield* startRuns.pipe(
+					Effect.tapError(() =>
+						recordFailedStart.pipe(Effect.ignoreCause({ log: "Error" })),
+					),
+				);
 
 	yield* Effect.logInfo("Crawl started", {
 		runs: runs.length,
 		resumed: resumed.length > 0,
 	});
 
-	const results = yield* Effect.forEach(runs, (run) => crawlRun(run, source));
+	const results = yield* Effect.forEach(runs, (run) =>
+		crawlRun(run, source),
+	).pipe(
+		Effect.tapErrorTag("SazSignInFailed", (error) =>
+			isPassing(error)
+				? Effect.void
+				: failOpenRuns.pipe(Effect.ignoreCause({ log: "Error" })),
+		),
+	);
 
 	yield* Effect.logInfo(
 		"Crawl finished",
@@ -302,29 +364,38 @@ export const CrawlInterval = Config.schema(
 	"CRAWL_INTERVAL",
 ).pipe(Config.withDefault(Duration.hours(24)));
 
-/** How long a crawl this worker left open, such as through a database outage
- *  its retries did not outlast, waits before it resumes. */
-const RESUME_AFTER = Duration.hours(1);
+/** How long the worker waits after a crawl it left open, such as through a
+ *  database outage its retries did not outlast, and after the site failed. */
+export const RESUME_AFTER = Duration.hours(1);
+
+/** The least time from the last page a failed or open crawl asked for to the
+ *  crawl a restart starts, so a worker that keeps crashing does not post the
+ *  password each time. */
+const RESTART_GAP = Duration.minutes(10);
 
 /** How long to wait before the next crawl: `interval` after the latest start,
  *  the one stored or this worker's own try, since a try that fails before it
- *  opens a run stores none. A crawl a restart left open resumes at once, and
- *  one this worker left open `RESUME_AFTER` its try. */
+ *  opens a run stores none. A crawl this worker left open resumes
+ *  `RESUME_AFTER` its try. After a restart, an open crawl resumes and a failed
+ *  one is tried again, `RESTART_GAP` after the last page it asked for. */
 export const crawlDelay = (
 	interval: Duration.Duration,
 	last: LastCrawl | undefined,
 	sinceTry: Duration.Duration | undefined,
 ): Duration.Duration => {
+	if (sinceTry === undefined && (last?.open || last?.failed)) {
+		return Duration.max(
+			Duration.zero,
+			Duration.subtract(RESTART_GAP, last.askedAgo),
+		);
+	}
+
 	const since = Duration.min(
 		last?.ago ?? Duration.infinity,
 		sinceTry ?? Duration.infinity,
 	);
 
-	let gap = interval;
-
-	if (last?.open) {
-		gap = sinceTry === undefined ? Duration.zero : RESUME_AFTER;
-	}
+	const gap = last?.open ? RESUME_AFTER : interval;
 
 	return Duration.max(Duration.zero, Duration.subtract(gap, since));
 };

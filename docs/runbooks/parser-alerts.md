@@ -36,14 +36,17 @@ To mute an alert during planned work, add a silence in Grafana (Alerting → Sil
 
 A run ended `failed` in the last 24 hours.
 A failed catalog page, a long rate limit or a failed sign-in fails a САЗ run, and any failed list fails a smart.ukma run.
-Check the sign-in first: if it failed, the crawls stay stopped until the worker restarts ([Sign in failed](#sign-in-failed)).
-If it worked, read the run's `report` and the worker's `Page failed` lines. The next crawl then tries again by itself.
+Check the sign-in first: if [Sign in failed](#sign-in-failed) fires too, the crawls stay stopped until the worker restarts.
+If the worker logged an HTTP 5xx, from the sign-in or from the first pages, and then `Next crawl scheduled` an hour later, the site itself failed.
+No restart is needed: the worker tries again every hour for a day, then once a day, and a try sends the password if it gets as far as the sign-in. After a good try the crawls go back to the time of day of the first failed one.
+This alert ends 24 hours after the last failed run, also when a later try worked.
+If the sign-in worked, read the run's `report` and the worker's `Page failed` lines. The next crawl then tries again by itself.
 
 ### Daily source stale
 
 One of the two latest academic years, or smart.ukma, has had no successful run for 36 hours.
 Check whether the worker runs, whether a sign-in failed ([Sign in failed](#sign-in-failed)) and whether its runs fail.
-If only smart.ukma is stale and the cause is fixed, crawl it now instead of waiting for the next day: [Crawl smart.ukma by hand](#crawl-smartukma-by-hand).
+If the last run failed and the cause is fixed, restart the worker to try again at once ([Sign in failed](#sign-in-failed)).
 
 ### Older year stale
 
@@ -57,41 +60,37 @@ A run is `running`, and no page has finished for an hour, in any running run.
 The metric is one value for the whole crawl: progress on one run keeps the alert quiet for another run that is idle.
 Check the worker's logs and the database.
 A crawl left open by a database outage resumes an hour later by itself.
+So does a САЗ crawl whose new sign-in the site answered with a 5xx: it is tried every hour for a day, then once a day, and this alert can fire between the tries.
 A run that stays `running` with nothing working on it keeps this alert firing.
 
 ## Logs
 
 ### Sign in failed
 
-A source refused the sign-in, and its crawls stopped until the worker restarts.
+A sign-in was refused or ended in a way the worker can't judge, and that source's crawls stopped until the worker restarts: a Microsoft error page, another host such as an MFA page, a broken connection, a form that did not parse, or a site still signed out after a fresh sign-in.
+A site that answers 5xx after Microsoft accepted the account does not stop the crawls and does not fire this alert ([Run failed](#run-failed)).
 The alert keeps firing until the worker signs in to that source again, however long that takes.
-After a restart that is at the source's next crawl, which can be a day away.
+After a restart the worker tries again at once, or 10 minutes after the last page it asked for if that is later. If the source's last run succeeded, it waits 24 hours from the start of that run instead.
 Changing the rule's query or pausing the rule in the meantime ends the alert with ⚪ although nothing is fixed. [Daily source stale](#daily-source-stale) still fires after 36 hours.
-Each try sends the password, so check the account first.
-To change it, see [Before the first deploy](../../infra/deploy/parser/README.md#before-the-first-deploy), then restart:
+Each try, so each restart after a failure, sends the password: check the account first.
+To change it, see [Before the first deploy](../../infra/deploy/parser/README.md#before-the-first-deploy), then restart the worker.
+
+From GitHub: Actions → "UKMAData Parser Pipeline" → Run workflow, on `main`.
+It deploys `main` as it is, and the worker restarts when the image tag changes.
+If "Roll out" in the deploy job says `deployment.apps/parser-worker unchanged`, that commit was already live and nothing restarted. Then restart on the node:
 
 ```bash
 sudo k3s kubectl -n parser rollout restart deployment/parser-worker
 ```
 
-#### Crawl smart.ukma by hand
-
-Use it after the cause is fixed, to check the smart.ukma sign-in and store its lists without waiting for the worker's next crawl.
-It usually sends the password once, and again if smart.ukma rejects the new token mid-crawl, so don't repeat it after a refusal.
-The account works only if the output says `Signed in to smart.ukma`: a run that a crash left open can finish without signing in.
-
-```bash
-sudo k3s kubectl -n parser exec deploy/parser-worker -- node main.js crawl-smart
-```
-
-- After changing the account, restart the worker first: the command uses the container's account.
-- It only stores the lists. The worker parses them when it next starts or crawls smart.ukma, so restart it after a good run. That also starts a stopped crawl loop again.
-- It moves the worker's schedule: after a restart the worker waits 24 hours from the start of the last run, a failed one and one by hand included. An open run this command finishes keeps its first start, so after more than 24 hours the restart crawls at once and sends the password again.
-- Its log goes to your terminal, not to Loki, so a good run does not end this alert. The worker's own next sign-in does.
+Restart when no САЗ crawl is running (it runs from 22:05 to about 02:00 Kyiv time): a restart cuts it, and it resumes within 10 minutes with one more sign-in.
+After a failed САЗ crawl a restart also sets the time of the next ones: restart in the daytime, and САЗ is crawled at that time every day.
+Don't run `crawl-smart` with `kubectl exec` in the worker's container: two Node processes don't fit its memory limit, so the container is killed and the restarted worker sends the password again.
 
 ### Error logged
 
-The api, worker or migrate Job logged an `ERROR` or `FATAL` line, other than a failed sign-in.
+The api, worker or migrate Job logged an `ERROR` or `FATAL` line, other than the one that says a source's crawls stopped.
+A site that answers 5xx during the sign-in logs one too, at each try ([Run failed](#run-failed)).
 Read the lines around it in Loki.
 
 ### SAZ rate limit

@@ -516,6 +516,18 @@ layer(TestLive, { timeout: 30_000, excludeTestServices: true })(
 
 					assert.isTrue(nextIn > day - 60_000 && nextIn <= day, `${nextIn}`);
 
+					yield* sql`
+						INSERT INTO runs (source_part, status, started_at, finished_at)
+						VALUES ('saz-courses:2032-33', 'failed', now() + interval '1 minute', now())
+					`;
+
+					const failed = yield* client.catalog.stats();
+
+					yield* sql`DELETE FROM runs WHERE source_part = 'saz-courses:2032-33'`;
+
+					// A failed run is due at once only for a worker that restarts.
+					assert.isAbove(failed.nextCrawlAt.getTime() - before, day - 60_000);
+
 					// The later tests read the courses, review cases and runs.
 					yield* changes.withTurn(
 						Effect.gen(function* () {

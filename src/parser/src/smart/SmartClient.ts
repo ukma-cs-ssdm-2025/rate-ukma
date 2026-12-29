@@ -25,7 +25,7 @@ export const SMART_URL = "https://smart.ukma.edu.ua";
 
 export class SmartSignInFailed extends Schema.TaggedError<SmartSignInFailed>()(
 	"SmartSignInFailed",
-	{ reason: Schema.String },
+	{ reason: Schema.String, passing: Schema.optional(Schema.Boolean) },
 ) {
 	override get message() {
 		return this.reason;
@@ -205,8 +205,8 @@ export class SmartClient extends Context.Service<
 					retryTransient(signIn),
 					retryTransient(fetchJson(path, true)),
 				).pipe(
-					Effect.catchTag("MicrosoftSignInFailed", ({ reason }) =>
-						Effect.fail(new SmartSignInFailed({ reason })),
+					Effect.catchTag("MicrosoftSignInFailed", ({ reason, passing }) =>
+						Effect.fail(new SmartSignInFailed({ reason, passing })),
 					),
 				);
 

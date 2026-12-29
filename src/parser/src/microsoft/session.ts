@@ -24,9 +24,11 @@ const MICROSOFT_URL = "https://login.microsoftonline.com";
 
 const MAX_REDIRECTS = 10;
 
+/** `passing`: Microsoft accepted the account and the app itself then failed, so
+ *  the worker may sign in again later. Any other failure is final. */
 export class MicrosoftSignInFailed extends Schema.TaggedError<MicrosoftSignInFailed>()(
 	"MicrosoftSignInFailed",
-	{ reason: Schema.String },
+	{ reason: Schema.String, passing: Schema.optional(Schema.Boolean) },
 ) {
 	override get message() {
 		return this.reason;
@@ -220,6 +222,13 @@ const open = Effect.fnUntraced(function* (
 				});
 			}
 
+			const app = new URL(start).origin;
+
+			// Whether the last hop was on the app, reached with the code Microsoft
+			// gives only to an account it accepted. A refusal can come back too,
+			// with an `error` instead.
+			let accepted = false;
+
 			const { response, stoppedAt } = yield* walk(
 				HttpClientRequest.post(target).pipe(
 					HttpClientRequest.bodyUrlParams({
@@ -233,7 +242,12 @@ const open = Effect.fnUntraced(function* (
 						LoginOptions: "3",
 					}),
 				),
-				stopAt,
+				(next) => {
+					accepted =
+						next.origin === app && (accepted || next.searchParams.has("code"));
+
+					return stopAt(next);
+				},
 			).pipe(
 				// A retry would post the password again.
 				Effect.catchTag(["HttpClientError", "TimeoutError"], () =>
@@ -262,7 +276,7 @@ const open = Effect.fnUntraced(function* (
 
 			// Another host, such as an MFA setup page, is a failed sign-in too;
 			// taken as a success, every later page would post the password again.
-			if (end !== new URL(start).origin) {
+			if (end !== app) {
 				return yield* new MicrosoftSignInFailed({
 					reason: `stopped on ${new URL(end).host}`,
 				});
@@ -271,6 +285,7 @@ const open = Effect.fnUntraced(function* (
 			if (response.status !== 200) {
 				return yield* new MicrosoftSignInFailed({
 					reason: `the sign-in ended with HTTP ${response.status}`,
+					passing: accepted && response.status >= 500,
 				});
 			}
 
