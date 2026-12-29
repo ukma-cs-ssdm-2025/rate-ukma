@@ -1,4 +1,5 @@
 import { Clock, DateTime, Duration, Effect, Schema } from "effect";
+import { constFalse } from "effect/Function";
 import {
 	CrawlAlreadyRunning,
 	crawlDelay,
@@ -26,10 +27,11 @@ export const SMART_PAGES: ReadonlyArray<QueuedPage> = [
 const smartSourcePartOf = (day: DateTime.DateTime): string =>
 	`${SMART_SOURCE}:${DateTime.formatIsoDate(day)}`;
 
-/** A run ended `failed`, so a scheduled `crawl-smart` exits non-zero. */
+/** A run ended `failed`, so a scheduled `crawl-smart` exits non-zero.
+ *  `siteFailed`: the site answered a list with a 5xx. */
 export class SmartCrawlFailed extends Schema.TaggedError<SmartCrawlFailed>()(
 	"SmartCrawlFailed",
-	{ sourcePart: Schema.String },
+	{ sourcePart: Schema.String, siteFailed: Schema.Boolean },
 ) {}
 
 /** Fetches the smart.ukma lists into one run, or finishes the run a crash
@@ -65,6 +67,7 @@ export const crawlSmart = Effect.fn("Smart.crawlSmart")(function* () {
 						Effect.fail(new PageFailed({ reason: "not JSON" })),
 				}),
 			),
+		resumes: constFalse,
 		failsRun: (counts) => counts.failed > 0,
 	};
 
@@ -72,7 +75,12 @@ export const crawlSmart = Effect.fn("Smart.crawlSmart")(function* () {
 	const failed = results.find(({ status }) => status === "failed");
 
 	if (failed !== undefined) {
-		return yield* new SmartCrawlFailed({ sourcePart: failed.sourcePart });
+		return yield* new SmartCrawlFailed({
+			sourcePart: failed.sourcePart,
+			siteFailed: failed.report.failures.some(({ error }) =>
+				error.startsWith("HTTP 5"),
+			),
+		});
 	}
 
 	return results;

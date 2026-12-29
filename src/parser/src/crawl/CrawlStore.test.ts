@@ -266,10 +266,17 @@ describe("CrawlStore", () => {
 				const store = yield* CrawlStore;
 
 				const [run] = yield* store.startRuns([
-					{ sourcePart: "saz-courses:2031-32", pages: [FIRST] },
+					{
+						sourcePart: "saz-courses:2031-32",
+						pages: [FIRST, course("100001")],
+					},
 				]);
 
-				// The crash hit the first page an hour ago.
+				const first = yield* store.claim(run.id);
+
+				if (first !== undefined) yield* store.fail(first, "HTTP 404");
+
+				// The crash hit the second page an hour ago.
 				yield* store.claim(run.id);
 				yield* sql`
 					UPDATE run_pages SET claimed_at = claimed_at - interval '1 hour'
@@ -428,6 +435,11 @@ describe("CrawlStore", () => {
 				yield* sql`UPDATE runs SET started_at = now() - interval '3 hours' WHERE id = ${older.id}`;
 				yield* sql`UPDATE runs SET started_at = now() - interval '2 hours' WHERE id = ${newer.id}`;
 
+				const unasked = yield* store.lastCrawl("saz-courses");
+
+				yield* store.claim(newer.id);
+				yield* sql`UPDATE run_pages SET claimed_at = now() - interval '1 hour'`;
+
 				const running = yield* store.lastCrawl("saz-courses");
 
 				yield* sql`UPDATE runs SET status = 'succeeded' WHERE source_part LIKE 'saz-courses:%'`;
@@ -443,18 +455,24 @@ describe("CrawlStore", () => {
 				const newerFailed = yield* store.lastCrawl("saz-courses");
 
 				assert.deepStrictEqual(
-					[running, finished, olderFailed, newerFailed].map((last) => ({
-						hours: Math.round(
-							last === undefined ? 0 : Duration.toHours(last.ago),
-						),
-						open: last?.open,
-						failed: last?.failed,
-					})),
+					[unasked, running, finished, olderFailed, newerFailed].map(
+						(last) => ({
+							hours: Math.round(
+								last === undefined ? 0 : Duration.toHours(last.ago),
+							),
+							asked: Math.round(
+								last === undefined ? 0 : Duration.toHours(last.askedAgo),
+							),
+							open: last?.open,
+							failed: last?.failed,
+						}),
+					),
 					[
-						{ hours: 2, open: true, failed: false },
-						{ hours: 2, open: false, failed: false },
-						{ hours: 2, open: false, failed: false },
-						{ hours: 2, open: false, failed: true },
+						{ hours: 2, asked: 2, open: true, failed: false },
+						{ hours: 2, asked: 1, open: true, failed: false },
+						{ hours: 2, asked: 1, open: false, failed: false },
+						{ hours: 2, asked: 1, open: false, failed: false },
+						{ hours: 2, asked: 1, open: false, failed: true },
 					],
 				);
 			}),

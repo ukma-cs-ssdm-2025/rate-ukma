@@ -18,9 +18,12 @@ import { OfferingTeacherStore } from "../smart/OfferingTeacherStore.ts";
 import { SmartStore } from "../smart/SmartStore.ts";
 import { crawlLoop, type CrawlOutcome } from "./crawlLoop.ts";
 
-const outcomeOf = (error: {
+const afterSignIn = (error: {
 	readonly passing?: boolean | undefined;
 }): CrawlOutcome => (error.passing === true ? "site failed" : "refused");
+
+const afterCrawl = (siteFailed: boolean): CrawlOutcome =>
+	siteFailed ? "site failed" : "crawled";
 
 export const WorkerLive = Layer.effectDiscard(
 	Effect.gen(function* () {
@@ -44,11 +47,16 @@ export const WorkerLive = Layer.effectDiscard(
 		// resumes them.
 		const crawl = crawlYears().pipe(
 			Effect.as<CrawlOutcome>("crawled"),
-			Effect.catchTag("SazSignInFailed", (error) =>
-				Effect.logError("Crawl failed", error).pipe(
-					Effect.as(outcomeOf(error)),
-				),
-			),
+			Effect.catchTags({
+				SazSignInFailed: (error) =>
+					Effect.logError("Crawl failed", error).pipe(
+						Effect.as(afterSignIn(error)),
+					),
+				SazRequestFailed: (error) =>
+					Effect.logError("Crawl failed", error).pipe(
+						Effect.as(afterCrawl(error.status >= 500)),
+					),
+			}),
 			Effect.sandbox,
 			Effect.tapError((cause) =>
 				Cause.hasDies(cause)
@@ -125,11 +133,16 @@ export const WorkerLive = Layer.effectDiscard(
 
 		const smartCrawl = crawlSmart().pipe(
 			Effect.as<CrawlOutcome>("crawled"),
-			Effect.catchTag("SmartSignInFailed", (error) =>
-				Effect.logError("smart.ukma crawl failed", error).pipe(
-					Effect.as(outcomeOf(error)),
-				),
-			),
+			Effect.catchTags({
+				SmartSignInFailed: (error) =>
+					Effect.logError("smart.ukma crawl failed", error).pipe(
+						Effect.as(afterSignIn(error)),
+					),
+				SmartCrawlFailed: (error) =>
+					Effect.logError("smart.ukma crawl failed", error).pipe(
+						Effect.as(afterCrawl(error.siteFailed)),
+					),
+			}),
 			Effect.catchCause((cause) =>
 				Effect.logError("smart.ukma crawl failed", cause).pipe(
 					Effect.as<CrawlOutcome>("crawled"),

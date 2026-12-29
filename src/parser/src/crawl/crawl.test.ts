@@ -470,8 +470,14 @@ describe("crawlDelay", () => {
 	const hours = (delay: Duration.Duration) =>
 		Duration.toMillis(delay) / 3_600_000;
 
-	const lastCrawl = (hoursAgo: number, open: boolean, failed = false) => ({
+	const lastCrawl = (
+		hoursAgo: number,
+		open: boolean,
+		failed = false,
+		askedHoursAgo = hoursAgo,
+	) => ({
 		ago: Duration.hours(hoursAgo),
+		askedAgo: Duration.hours(askedHoursAgo),
 		open,
 		failed,
 	});
@@ -482,10 +488,14 @@ describe("crawlDelay", () => {
 		assert.strictEqual(hours(crawlDelay(DAY, undefined, undefined)), 0);
 	});
 
-	it("resumes at once a crawl a restart cut short", () => {
-		assert.strictEqual(
-			hours(crawlDelay(DAY, lastCrawl(1, true), undefined)),
-			0,
+	it("resumes a crawl a restart cut short, ten minutes after its last page", () => {
+		assert.deepStrictEqual(
+			[1, 0.1].map(
+				(asked) =>
+					hours(crawlDelay(DAY, lastCrawl(5, true, false, asked), undefined)) *
+					60,
+			),
+			[0, 4],
 		);
 	});
 
@@ -497,7 +507,7 @@ describe("crawlDelay", () => {
 		assert.strictEqual(hours(crawlDelay(DAY, finished(30), undefined)), 0);
 	});
 
-	it("crawls at once after a restart when the last crawl failed, but not within ten minutes of its start", () => {
+	it("crawls at once after a restart when the last crawl failed, but not within ten minutes of its last page", () => {
 		assert.deepStrictEqual(
 			[1, 0.1].map(
 				(hoursAgo) =>

@@ -77,10 +77,12 @@ const PartStart = Schema.Struct({
 
 export type PartStart = typeof PartStart.Type;
 
-/** How long ago a source's latest run started, whether any of its runs is still
- *  open, and whether a run of the latest crawl failed. */
+/** How long ago a source's latest run started and its latest crawl last asked
+ *  for a page, whether any of its runs is still open, and whether a run of the
+ *  latest crawl failed. */
 export interface LastCrawl {
 	readonly ago: Duration.Duration;
+	readonly askedAgo: Duration.Duration;
 	readonly open: boolean;
 	readonly failed: boolean;
 }
@@ -220,6 +222,7 @@ export class CrawlStore extends Context.Service<
 				Request: Schema.String,
 				Result: Schema.Struct({
 					secondsAgo: Schema.NullOr(Schema.Number),
+					askedSecondsAgo: Schema.NullOr(Schema.Number),
 					open: Schema.Boolean,
 					failed: Schema.Boolean,
 				}),
@@ -227,10 +230,15 @@ export class CrawlStore extends Context.Service<
 				execute: (source) => sql`
 					SELECT
 						extract(epoch FROM now() - max(started_at))::float8 AS "secondsAgo",
+						extract(epoch FROM now() - greatest(max(started_at), max(
+							CASE WHEN latest THEN (
+								SELECT max(claimed_at) FROM run_pages WHERE run_id = source_runs.id
+							) END
+						)))::float8 AS "askedSecondsAgo",
 						coalesce(bool_or(status = 'running'), false) AS open,
 						coalesce(bool_or(status = 'failed') FILTER (WHERE latest), false) AS failed
 					FROM (
-						SELECT status, started_at, rank() OVER (ORDER BY started_at DESC) = 1 AS latest
+						SELECT id, status, started_at, rank() OVER (ORDER BY started_at DESC) = 1 AS latest
 						FROM runs
 						WHERE split_part(source_part, ':', 1) = ${source}
 					) AS source_runs
@@ -239,10 +247,15 @@ export class CrawlStore extends Context.Service<
 
 			const lastCrawl = (source: string) =>
 				findLastCrawl(source).pipe(
-					Effect.map(({ secondsAgo, open, failed }) =>
-						secondsAgo === null
+					Effect.map(({ secondsAgo, askedSecondsAgo, open, failed }) =>
+						secondsAgo === null || askedSecondsAgo === null
 							? undefined
-							: { ago: Duration.seconds(secondsAgo), open, failed },
+							: {
+									ago: Duration.seconds(secondsAgo),
+									askedAgo: Duration.seconds(askedSecondsAgo),
+									open,
+									failed,
+								},
 					),
 					Effect.orDie,
 				);
@@ -252,7 +265,7 @@ export class CrawlStore extends Context.Service<
 				Result: ClaimedPage,
 				execute: (runId) => sql`
 					UPDATE run_pages
-					SET status = 'claimed', claimed_at = coalesce(claimed_at, now()), attempts = attempts + 1
+					SET status = 'claimed', claimed_at = now(), attempts = attempts + 1
 					WHERE id = (
 						SELECT id FROM run_pages
 						WHERE run_id = ${runId} AND status = 'pending'

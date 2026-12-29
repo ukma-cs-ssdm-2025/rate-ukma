@@ -54,10 +54,12 @@ interface SignIn {
 	readonly password?: (site: Site) => Response;
 	/** The site's answer when Microsoft sends the account back. */
 	readonly callback?: () => Response;
+	/** The site's answer to each page or list after the sign-in. */
+	readonly page?: () => Response;
 	/** Whether the site forgets the account right after the sign-in. */
 	readonly forgets?: boolean;
-	/** How sign-ins go once САЗ has dropped the session, at the first catalog
-	 *  page of a year. */
+	/** How sign-ins go once САЗ has dropped the session, at the second of the
+	 *  three years it crawls. */
 	readonly dropsTo?: SignIn;
 }
 
@@ -74,6 +76,8 @@ const CATALOG_PAGE = `<div class="summary">Показані <b>1-1</b> із <b>1
  *  of each password post. */
 const makeFakeWeb = (first: SignIn) => {
 	const posts: Array<string> = [];
+	/** Each request for a year's catalog page. */
+	const catalogs: Array<string> = [];
 	const signedIn = new Set<string>();
 	const state = { signIn: first };
 
@@ -110,11 +114,16 @@ const makeFakeWeb = (first: SignIn) => {
 	};
 
 	const sazPage = (url: URL) => {
+		if (url.search !== "") catalogs.push(url.search);
+
 		if (url.pathname !== "/course/catalog") return new Response("[]");
 
 		if (url.search === "") return new Response(CATALOG_YEARS);
 
-		if (state.signIn.dropsTo) {
+		if (
+			state.signIn.dropsTo &&
+			url.searchParams.get("filter[academic_year][]") === "2032"
+		) {
 			signedIn.clear();
 			state.signIn = state.signIn.dropsTo;
 
@@ -131,7 +140,11 @@ const makeFakeWeb = (first: SignIn) => {
 
 		const site = SITES.find(({ host }) => host === url.host);
 
-		if (site === undefined) return new Response("<html>MFA</html>");
+		if (site === undefined) {
+			const next = url.searchParams.get("next");
+
+			return next === null ? new Response("<html>MFA</html>") : redirect(next);
+		}
 
 		if (url.searchParams.has("code") || url.searchParams.has("error")) {
 			return callback(site);
@@ -140,6 +153,10 @@ const makeFakeWeb = (first: SignIn) => {
 		if (url.pathname === "/auth/o365" || url.pathname === "/start-login") {
 			return redirect(`${MICROSOFT}/common/oauth2/authorize?app=${site.host}`);
 		}
+
+		const failed = signedIn.has(site.host) && state.signIn.page?.();
+
+		if (failed) return failed;
 
 		if (site.source === "САЗ") {
 			return signedIn.has(site.host) ? sazPage(url) : redirect("/auth/o365");
@@ -150,7 +167,7 @@ const makeFakeWeb = (first: SignIn) => {
 			: new Response(null, { status: 401 });
 	};
 
-	return { fetch, posts, state, signOut: () => signedIn.clear() };
+	return { fetch, posts, catalogs, state, signOut: () => signedIn.clear() };
 };
 
 const Scheduled = Schema.Tuple([
@@ -223,6 +240,10 @@ const startWorker = Effect.fnUntraced(function* (
 			yield* Effect.promise(
 				() => new Promise((resolve) => setTimeout(resolve, 2)),
 			);
+
+			// The clients wait a few seconds before they ask again for a page
+			// that answered 5xx.
+			if (web.state.signIn.page) yield* TestClock.adjust("2 seconds");
 		}
 	});
 
@@ -263,6 +284,13 @@ const startAfterGoodRuns = Effect.fnUntraced(function* (signIn: SignIn) {
 	`;
 
 	return yield* startWorker(signIn, true);
+});
+
+const ageByAnHour = Effect.gen(function* () {
+	const sql = yield* SqlClient.SqlClient;
+
+	yield* sql`UPDATE runs SET started_at = started_at - interval '1 hour'`;
+	yield* sql`UPDATE run_pages SET claimed_at = claimed_at - interval '1 hour'`;
 });
 
 /** Whether the latest run of САЗ and of smart.ukma failed. */
@@ -332,6 +360,17 @@ const FINAL: ReadonlyArray<{
 		signIn: {
 			password: ({ host, callback }) =>
 				redirect(`https://${host}${callback}?error=access_denied`),
+			...siteDown(500),
+		},
+		reason: "the sign-in ended with HTTP 500",
+	},
+	{
+		name: "another host brings a code and the site then answers with a 500",
+		signIn: {
+			password: ({ host, callback }) =>
+				redirect(
+					`https://mfa.example.com/setup?code=code-1&next=${encodeURIComponent(`https://${host}${callback}?error=1`)}`,
+				),
 			...siteDown(500),
 		},
 		reason: "the sign-in ended with HTTP 500",
@@ -440,7 +479,8 @@ describe("WorkerLive", () => {
 					web.signOut();
 					web.state.signIn = siteDown(500);
 
-					assert.deepStrictEqual(yield* hours(23), [0, 0]);
+					// The next crawl is at the time of day of the first try.
+					assert.deepStrictEqual(yield* hours(19), [0, 0]);
 					assert.deepStrictEqual(yield* hours(1), [1, 1]);
 					assert.deepStrictEqual(yield* hours(24), [24, 24]);
 					assert.deepStrictEqual(yield* hours(24), [1, 1]);
@@ -448,7 +488,37 @@ describe("WorkerLive", () => {
 		);
 
 		it.effect(
-			"tries again by the hour when САЗ fails a sign-in mid-crawl",
+			"tries by the hour for a day while the sites answer 500 after the sign-in, then once a day",
+			() =>
+				Effect.gen(function* () {
+					const { web, log, day, hours } = yield* startAfterGoodRuns({
+						page: () => new Response("error", { status: 500 }),
+					});
+
+					const tries = () =>
+						["Error Crawl failed", "Error smart.ukma crawl failed"].map(
+							(start) =>
+								log.lines.filter((line) => line.startsWith(start)).length,
+						);
+
+					assert.deepStrictEqual(tries(), [1, 1]);
+					assert.deepStrictEqual(yield* lastFailed, [true, true]);
+
+					yield* day;
+					assert.deepStrictEqual(tries(), [25, 25]);
+
+					yield* day;
+					assert.deepStrictEqual(tries(), [26, 26]);
+
+					web.state.signIn = {};
+					yield* hours(24);
+					assert.deepStrictEqual(tries(), [26, 26]);
+					assert.deepStrictEqual(yield* lastFailed, [false, false]);
+				}).pipe(Effect.provide(TestClock.layer())),
+		);
+
+		it.effect(
+			"resumes a САЗ crawl by the hour after a sign-in that the site failed mid-crawl",
 			() =>
 				Effect.gen(function* () {
 					const { web, day, hours, firstPosts } = yield* startWorker({
@@ -458,21 +528,57 @@ describe("WorkerLive", () => {
 					// The first post opened the session that САЗ then dropped.
 					assert.strictEqual(firstPosts[0], 2);
 					assert.deepStrictEqual(yield* sazStatuses, [
-						"failed",
-						"failed",
-						"failed",
+						"succeeded",
+						"running",
+						"running",
 					]);
-					assert.strictEqual((yield* hours(1))[0], 1);
+					assert.strictEqual((yield* day)[0], 24);
+					assert.strictEqual((yield* day)[0], 1);
 
 					web.state.signIn = {};
+					web.catalogs.length = 0;
 
-					// The one post crawls every year, the failed ones included.
-					assert.strictEqual((yield* day)[0], 1);
-					assert.deepStrictEqual((yield* sazStatuses).slice(-3), [
+					assert.strictEqual((yield* hours(24))[0], 1);
+					assert.deepStrictEqual(yield* sazStatuses, [
 						"succeeded",
 						"succeeded",
 						"succeeded",
 					]);
+					// The year read before the failure is not read again.
+					assert.strictEqual(web.catalogs.length, 2);
+				}).pipe(Effect.provide(TestClock.layer())),
+		);
+
+		it.effect(
+			"resumes an open crawl after a restart, but not within ten minutes of its last page",
+			() =>
+				Effect.gen(function* () {
+					const sql = yield* SqlClient.SqlClient;
+
+					yield* startWorker({ dropsTo: siteDown(500) }).pipe(Effect.scoped);
+					// A crawl runs for hours, so its start says nothing here.
+					yield* sql`UPDATE runs SET started_at = started_at - interval '3 hours'`;
+
+					for (let crash = 0; crash < 5; crash++) {
+						const { firstPosts } = yield* startWorker(siteDown(500), true).pipe(
+							Effect.scoped,
+						);
+
+						assert.strictEqual(firstPosts[0], 0);
+					}
+
+					yield* sql`UPDATE run_pages SET claimed_at = claimed_at - interval '1 hour'`;
+
+					const resumed = yield* startWorker(siteDown(500), true).pipe(
+						Effect.scoped,
+					);
+
+					assert.strictEqual(resumed.firstPosts[0], 1);
+
+					// That try counts, although it asked for the same page.
+					const again = yield* startWorker(siteDown(500), true);
+
+					assert.strictEqual(again.firstPosts[0], 0);
 				}).pipe(Effect.provide(TestClock.layer())),
 		);
 
@@ -480,8 +586,6 @@ describe("WorkerLive", () => {
 			"tries at once after a restart when the last run failed, but not within ten minutes",
 			() =>
 				Effect.gen(function* () {
-					const sql = yield* SqlClient.SqlClient;
-
 					const restart = (signIn: SignIn) =>
 						startWorker(signIn, true).pipe(
 							Effect.flatMap(({ firstPosts, day }) =>
@@ -507,20 +611,20 @@ describe("WorkerLive", () => {
 						dayPosts: [1, 1],
 					});
 
-					yield* sql`UPDATE runs SET started_at = started_at - interval '1 hour'`;
+					yield* ageByAnHour;
 
 					assert.deepStrictEqual(yield* restart(REFUSED), {
 						firstPosts: [1, 1],
 						dayPosts: [0, 0],
 					});
 
-					yield* sql`UPDATE runs SET started_at = started_at - interval '1 hour'`;
+					yield* ageByAnHour;
 
 					const recovered = yield* startWorker({}, true).pipe(Effect.scoped);
 
 					assert.deepStrictEqual(recovered.firstPosts, [1, 1]);
 
-					yield* sql`UPDATE runs SET started_at = started_at - interval '1 hour'`;
+					yield* ageByAnHour;
 
 					// The last run succeeded, so its 24 hours hold.
 					const { hours, firstPosts } = yield* startWorker({}, true);
