@@ -1,5 +1,3 @@
-import * as React from "react";
-
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/Button";
@@ -37,6 +35,8 @@ export function RatingForm({
 }: RatingFormProps) {
 	const form = useForm<RatingFormData>({
 		resolver: zodResolver(ratingSchema),
+		values: initialData,
+		resetOptions: { keepDirtyValues: true },
 		defaultValues: initialData || {
 			difficulty: 0,
 			usefulness: 0,
@@ -46,12 +46,6 @@ export function RatingForm({
 			is_anonymous: false,
 		},
 	});
-
-	React.useEffect(() => {
-		if (initialData && !form.formState.isSubmitting) {
-			form.reset(initialData);
-		}
-	}, [initialData, form]);
 
 	return (
 		<Form {...form}>

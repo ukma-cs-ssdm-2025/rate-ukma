@@ -13,6 +13,7 @@ import {
 import { constFalse, constTrue } from "effect/Function";
 import {
 	Cookies,
+	FetchHttpClient,
 	HttpClient,
 	HttpClientRequest,
 	type HttpClientError,
@@ -146,6 +147,11 @@ const open = Effect.fnUntraced(function* (
 					Effect.tap((response) => response.arrayBuffer),
 					Effect.timeout(timeout),
 					Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+					// Set per request: the fetch layer is built once per process, so
+					// with telemetry on it is the exporter's, without this option.
+					Effect.provideService(FetchHttpClient.RequestInit, {
+						redirect: "manual",
+					}),
 					Effect.ensuring(Effect.sleep(gap)),
 				);
 

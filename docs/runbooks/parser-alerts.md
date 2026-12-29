@@ -46,6 +46,7 @@ If the sign-in worked, read the run's `report` and the worker's `Page failed` li
 
 One of the two latest academic years, or smart.ukma, has had no successful run for 36 hours.
 Check whether the worker runs, whether a sign-in failed ([Sign in failed](#sign-in-failed)) and whether its runs fail.
+If the last run failed and the cause is fixed, restart the worker to try again at once ([Sign in failed](#sign-in-failed)).
 
 ### Older year stale
 
@@ -81,7 +82,8 @@ If "Roll out" in the deploy job says `deployment.apps/parser-worker unchanged`, 
 sudo k3s kubectl -n parser rollout restart deployment/parser-worker
 ```
 
-A restart during a САЗ crawl resumes it at once, with a new sign-in.
+Restart when no САЗ crawl is running (it runs from 22:05 to about 02:00 Kyiv time): a restart cuts it, and it resumes at once with one more sign-in.
+Don't run `crawl-smart` with `kubectl exec` in the worker's container: two Node processes don't fit its memory limit, so the container is killed and the restarted worker sends the password again.
 
 ### Error logged
 

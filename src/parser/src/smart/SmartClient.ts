@@ -217,8 +217,5 @@ export class SmartClient extends Context.Service<
 	static readonly layer = this.layerNoDeps.pipe(
 		Layer.provide(MicrosoftSessions.layer),
 		Layer.provide(FetchHttpClient.layer),
-		Layer.provide(
-			Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual" }),
-		),
 	);
 }

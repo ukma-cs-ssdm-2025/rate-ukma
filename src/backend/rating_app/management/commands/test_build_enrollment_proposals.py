@@ -13,6 +13,8 @@ from rating_app.application_schemas import ukma_data_api as ud
 from rating_app.application_schemas.ukma_data_params import UkmaDataKey, UkmaDataStatus
 from rating_app.models import (
     Enrollment,
+    Rating,
+    RatingVote,
     Student,
     SyncApproval,
     SyncApprovalAction,
@@ -38,10 +40,18 @@ def lock_free(_key: int):
     yield True
 
 
-def _row(student: str, *, offering: str = "ud-off", change_no: int = 1) -> ud.Enrollment:
+def _row(
+    student: str,
+    *,
+    offering: str = "ud-off",
+    change_no: int = 1,
+    status: str = "enrolled",
+    removed_at: str | None = None,
+    record: str = "",
+) -> ud.Enrollment:
     return ud.Enrollment.model_validate(
         {
-            "id": f"e-{offering}-{student}",
+            "id": f"e-{offering}-{student}{record}",
             "offeringId": offering,
             "sazCode": "900001",
             "academicYear": YEAR,
@@ -54,13 +64,13 @@ def _row(student: str, *, offering: str = "ud-off", change_no: int = 1) -> ud.En
                 "programme": SPECIALITY,
             },
             "kind": "elective",
-            "status": "enrolled",
+            "status": status,
             "isStudentActive": True,
             "isForced": False,
             "groupNo": None,
             "studyYear": 2,
             "changeNo": change_no,
-            "removedAt": None,
+            "removedAt": removed_at,
         }
     )
 
@@ -403,6 +413,167 @@ def test_a_cancelled_course_gets_no_additions_until_it_is_held_again(
     back = SyncChange.objects.get(kind="change_enrollment")
     assert (back.target_id, back.state) == (str(dropped.pk), SyncChangeState.PROPOSED)
     assert back.after["status"] == EnrollmentStatus.ENROLLED
+
+
+@pytest.fixture
+def auto_withdrawals(free_sync_lock, sync_policy_factory):
+    for kind in ("change_enrollment", "dropped_enrollment"):
+        sync_policy_factory(kind=kind, mode=SyncPolicyMode.AUTO)
+
+
+@pytest.fixture
+def attending(offering, student_factory, enrollment_factory):
+    """Rows of linked students, with twenty who stay so the mass-drop guard is quiet."""
+
+    def attend(*names: str, status: str = EnrollmentStatus.ENROLLED) -> dict[str, Enrollment]:
+        return {
+            name: enrollment_factory(
+                student=student_factory(ukma_data_id=name), offering=offering, status=status
+            )
+            for name in names
+        }
+
+    attend(*STAYING)
+    return attend
+
+
+STAYING = tuple(f"u-stay-{index}" for index in range(20))
+
+
+def _saz(*rows: ud.Enrollment) -> FakeUkmaData:
+    """САЗ's list: the staying students and ``rows``, read just now."""
+    listed = (*(_row(name) for name in STAYING), *rows)
+    return FakeUkmaData(
+        tuple(row.model_copy(update={"change_no": n}) for n, row in enumerate(listed, start=1)),
+        statuses=(timezone.now(),),
+    )
+
+
+def _statuses(rows: dict[str, Enrollment]) -> dict[str, str]:
+    return {name: Enrollment.objects.get(pk=row.pk).status for name, row in rows.items()}
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.usefixtures("auto_withdrawals")
+def test_a_student_saz_lists_as_withdrawn_is_withdrawn_and_one_only_gone_waits(attending):
+    rows = attending("u-out", "u-removed", "u-gone", "u-two-records")
+
+    run_command(
+        _saz(
+            _row("u-out", status="unenrolled"),
+            _row("u-removed", status="unenrolled", removed_at="2026-12-01T00:00:00Z"),
+            _row("u-two-records", status="unenrolled"),
+            _row("u-two-records", record="-second"),
+        )
+    )
+
+    assert _statuses(rows) == {
+        "u-out": "DROPPED",
+        "u-removed": "ENROLLED",
+        "u-gone": "ENROLLED",
+        "u-two-records": "ENROLLED",
+    }
+    waiting = SyncChange.objects.filter(state=SyncChangeState.PROPOSED)
+    assert set(waiting.values_list("kind", "key")) == {
+        ("dropped_enrollment", str(rows["u-removed"].pk)),
+        ("dropped_enrollment", str(rows["u-gone"].pk)),
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.usefixtures("auto_withdrawals")
+def test_a_withdrawn_student_saz_lists_again_is_put_back(
+    attending, offering, student_factory, enrollment_factory
+):
+    rows = attending("u-back", status=EnrollmentStatus.DROPPED) | attending("u-forced")
+    # Matched by email and first name only: the link still needs a person.
+    rows["u-link"] = enrollment_factory(
+        student=student_factory(email="u-link@example.test", first_name="Тарас"),
+        offering=offering,
+        status=EnrollmentStatus.DROPPED,
+    )
+
+    run_command(
+        _saz(
+            _row("u-back"),
+            _row("u-forced").model_copy(update={"is_forced": True}),
+            _row("u-link"),
+        )
+    )
+
+    assert _statuses(rows) == {"u-back": "ENROLLED", "u-forced": "ENROLLED", "u-link": "DROPPED"}
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.usefixtures("auto_withdrawals")
+def test_no_withdrawal_applies_when_a_third_of_the_list_reads_as_withdrawn(attending):
+    rows = attending(*(f"u-out-{index}" for index in range(10)))
+
+    run_command(_saz(*(_row(name, status="unenrolled") for name in rows)))
+
+    assert SyncRun.objects.get().error == "mass_drop"
+    assert set(_statuses(rows).values()) == {"ENROLLED"}
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.usefixtures("auto_withdrawals")
+def test_no_withdrawal_applies_when_the_read_overlaps_a_crawl(attending):
+    rows = attending("u-out")
+    fake = _saz(_row("u-out", status="unenrolled"))
+    fake.statuses = (DATA_UPDATED_AT, timezone.now())
+
+    run_command(fake)
+
+    assert SyncRun.objects.get().error == "data_changed"
+    assert _statuses(rows) == {"u-out": "ENROLLED"}
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+@pytest.mark.usefixtures("auto_withdrawals")
+def test_an_automatic_withdrawal_keeps_reviews_and_votes_and_reverts_apart_from_additions(
+    attending,
+    rating_factory,
+    rating_vote_factory,
+    sync_policy_factory,
+    run_catalog_sync,
+    admin,
+):
+    for kind in ("new_student", "new_enrollment"):
+        sync_policy_factory(kind=kind, mode=SyncPolicyMode.AUTO)
+    rows = attending("u-out")
+    author = rows["u-out"].student
+    review = rating_factory(student=author, course_offering=rows["u-out"].offering)
+    vote = rating_vote_factory(student=author)
+    kept = (Rating.objects.values().get(pk=review.pk), RatingVote.objects.values().get(pk=vote.pk))
+    saz = (_row("u-out", status="unenrolled"), _row("u-new"))
+
+    run_command(_saz(*saz))
+
+    assert _statuses(rows) == {"u-out": "DROPPED"}
+    assert kept == (
+        Rating.objects.values().get(pk=review.pk),
+        RatingVote.objects.values().get(pk=vote.pk),
+    )
+
+    by = ("--by", admin.username, "--yes")
+    approval = SyncChange.objects.get(kind="dropped_enrollment").approval
+    run_catalog_sync("policy", "dropped_enrollment", "needs_approval", *by)
+    run_catalog_sync("revert", str(approval.pk), *by)
+
+    assert _statuses(rows) == {"u-out": "ENROLLED"}
+    assert Enrollment.objects.get(student__ukma_data_id="u-new").status == "ENROLLED"
+
+    run_command(_saz(*saz))
+    assert _statuses(rows) == {"u-out": "ENROLLED"}
+
+    run_catalog_sync("policy", "dropped_enrollment", "auto", *by)
+    run_command(_saz(*saz))
+    assert _statuses(rows) == {"u-out": "DROPPED"}
 
 
 @pytest.mark.django_db
