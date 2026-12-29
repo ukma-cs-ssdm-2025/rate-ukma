@@ -43,6 +43,7 @@ If it worked, read the run's `report` and the worker's `Page failed` lines. The 
 
 One of the two latest academic years, or smart.ukma, has had no successful run for 36 hours.
 Check whether the worker runs, whether a sign-in failed ([Sign in failed](#sign-in-failed)) and whether its runs fail.
+If only smart.ukma is stale and the cause is fixed, crawl it now instead of waiting for the next day: [Crawl smart.ukma by hand](#crawl-smartukma-by-hand).
 
 ### Older year stale
 
@@ -72,6 +73,20 @@ To change it, see [Before the first deploy](../../infra/deploy/parser/README.md#
 ```bash
 sudo k3s kubectl -n parser rollout restart deployment/parser-worker
 ```
+
+#### Crawl smart.ukma by hand
+
+Use it after the cause is fixed, to check the smart.ukma sign-in and store its lists without waiting for the worker's next crawl.
+It sends the password once, so don't repeat it after a refusal.
+
+```bash
+sudo k3s kubectl -n parser exec deploy/parser-worker -- node main.js crawl-smart
+```
+
+- After changing the account, restart the worker first: the command uses the container's account.
+- It only stores the lists. The worker parses them when it next starts or crawls smart.ukma, so restart it after a good run. That also starts a stopped crawl loop again.
+- It moves the worker's schedule: after a restart the worker waits 24 hours from the start of the last run, a failed one and one by hand included.
+- Its log goes to your terminal, not to Loki, so a good run does not end this alert. The worker's own next sign-in does.
 
 ### Error logged
 
