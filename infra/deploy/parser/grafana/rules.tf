@@ -87,13 +87,14 @@ locals {
       severity   = "critical"
       datasource = "loki"
       # 1 when a source's last sign-in failed, 0 when it worked.
+      # A failure the site caused after Microsoft accepted the account logs "waits for the next crawl", and the worker tries again by itself.
       # An hour after that log line the query finds nothing, and the alert keeps its state until the next sign-in:
       # no_data covers a query with no result, missing_evals one where only the other source has a line.
       # So the window stays short, which the log query quota needs.
       expr      = <<-EOT
         last_over_time({cluster="parser-live", namespace="parser", component="worker"}
-          |~ "Crawling stopped until the worker restarts|Signed in to "
-          | regexp `(?P<event>restarts: the|Signed in to) (?P<source>\S+)`
+          |~ "Crawling stopped until the worker restarts|Crawling waits for the next crawl|Signed in to "
+          | regexp `(?P<event>restarts: the|next crawl: the|Signed in to) (?P<source>\S+)`
           | label_format failed=`{{ if eq .event "Signed in to" }}0{{ else }}1{{ end }}`
           | unwrap failed [1h]) by (source)
       EOT
@@ -104,7 +105,7 @@ locals {
       missing_evals = 8640
       summary       = "The parser could not sign in"
       item          = "{{ $labels.source }}"
-      action        = "check the account first, because each try sends the password. Then restart the worker: the crawls stay stopped until then."
+      action        = "read the worker's log line. \"waits for the next crawl\": the site failed after the sign-in, and the next crawl tries again by itself. \"stopped until the worker restarts\": check the account first, because each try sends the password, then restart the worker."
       fixed         = "The parser signed in again"
     }
 
