@@ -6,7 +6,7 @@ import { TestDatabase, testDatabaseUrl } from "../testing.ts";
 layer(TestDatabase(testDatabaseUrl))((it) => {
 	describe("0019_monitoring_api_read", () => {
 		it.effect(
-			"lets pg_monitor read the audit log and key names but not the secrets",
+			"lets pg_monitor read audit actions and key names but not ids or secrets",
 			() =>
 				Effect.gen(function* () {
 					const sql = yield* SqlClient.SqlClient;
@@ -15,8 +15,9 @@ layer(TestDatabase(testDatabaseUrl))((it) => {
 						readonly target: string;
 						readonly canSelect: boolean;
 					}>`
-					SELECT 'audit_log' AS target,
-						has_table_privilege('pg_monitor', 'audit_log', 'SELECT') AS "canSelect"
+					SELECT 'audit_log.' || c AS target,
+						has_column_privilege('pg_monitor', 'audit_log', c, 'SELECT') AS "canSelect"
+					FROM unnest(ARRAY['key_id', 'action', 'route', 'target_id', 'related_id']) AS c
 					UNION ALL
 					SELECT 'api_keys.' || c,
 						has_column_privilege('pg_monitor', 'api_keys', c, 'SELECT')
@@ -26,7 +27,11 @@ layer(TestDatabase(testDatabaseUrl))((it) => {
 					assert.deepStrictEqual(
 						Object.fromEntries(rows.map((row) => [row.target, row.canSelect])),
 						{
-							audit_log: true,
+							"audit_log.key_id": true,
+							"audit_log.action": true,
+							"audit_log.route": true,
+							"audit_log.target_id": false,
+							"audit_log.related_id": false,
 							"api_keys.id": true,
 							"api_keys.name": true,
 							"api_keys.secret_hash": false,
