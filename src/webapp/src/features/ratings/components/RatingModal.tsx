@@ -26,6 +26,7 @@ import { RatingForm } from "./RatingForm";
 import type { RatingFormData } from "../ratingFormSchema";
 import { RatingContinuationContext } from "../RatingContinuationContext";
 import { useRatingFlowEnabled } from "../hooks/useRatingFlowEnabled";
+import { useRatingFormKey } from "../hooks/useRatingFormKey";
 import { refreshRatingQueries } from "../refreshRatingQueries";
 
 const ANONYMOUS_DEFAULTS: RatingFormData = {
@@ -73,6 +74,11 @@ export function RatingModal({
 	const isEditMode = !!existingRating;
 	const continuation = useContext(RatingContinuationContext);
 	const flowEnabled = useRatingFlowEnabled();
+	const formKey = useRatingFormKey({
+		isOpen,
+		courseId,
+		ratingId: existingRating?.id,
+	});
 	const queryClient = useQueryClient();
 	const { user } = useAuth();
 	const author = user
@@ -201,6 +207,7 @@ export function RatingModal({
 				</DialogHeader>
 
 				<RatingForm
+					key={formKey}
 					onSubmit={handleSubmit}
 					onCancel={onClose}
 					isLoading={isLoading}
