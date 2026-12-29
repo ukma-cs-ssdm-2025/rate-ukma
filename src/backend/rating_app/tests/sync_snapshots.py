@@ -62,7 +62,7 @@ def by_kind(drafts: Sequence[ChangeDraft], kind: str) -> list[ChangeDraft]:
 
 def only(drafts: Sequence[ChangeDraft], kind: str) -> ChangeDraft:
     matches = by_kind(drafts, kind)
-    assert len(matches) == 1
+    assert len(matches) == 1, matches
     return matches[0]
 
 
