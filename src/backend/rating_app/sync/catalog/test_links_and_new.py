@@ -30,8 +30,7 @@ from rating_app.sync.snapshot import (
     RuOffering,
     UkmaDataSnapshot,
 )
-from rating_app.tests.sync_snapshots import ru_course as _ru_course
-from rating_app.tests.sync_snapshots import ru_snapshot as _ru_snapshot
+from rating_app.tests.sync_snapshots import ru_course, ru_snapshot
 
 LONG_NAME = "Я" * 256
 
@@ -261,7 +260,7 @@ def _linked_base(
     offerings: Sequence[RuOffering] = (),
     speciality_names: frozenset[str] = frozenset(),
 ) -> RateUkmaSnapshot:
-    return _ru_snapshot(
+    return ru_snapshot(
         faculties=[_ru_faculty(name="Факультет даних", ukma_data_id="ud-fac")],
         departments=[_ru_department(name="Кафедра даних", ukma_data_id="ud-dept")],
         courses=courses,
@@ -295,7 +294,7 @@ def _shared_course(
             ),
         ],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         faculties=[_ru_faculty(name="Факультет даних", ukma_data_id="ud-fac")],
         departments=[
             _ru_department("ru-dept-a", name="Кафедра А", ukma_data_id="ud-dept-a"),
@@ -303,14 +302,14 @@ def _shared_course(
             _ru_department("ru-dept-c", name="Кафедра В", ukma_data_id="ud-dept-c"),
         ],
         courses=[
-            _ru_course(
+            ru_course(
                 "ru-a",
                 title="Курс А",
                 department_id="ru-dept-a",
                 ukma_data_id=None,
                 ratings=ratings.get("ru-a", 0),
             ),
-            _ru_course(
+            ru_course(
                 "ru-b",
                 title="Курс Б",
                 department_id="ru-dept-b",
@@ -368,10 +367,10 @@ def test_propose_links_and_new_links_matched_rows_when_they_are_unlinked():
             _ud_offering("ud-3", saz_code="333333", title="Нове"),
         ],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         faculties=[_ru_faculty()],
         departments=[_ru_department()],
-        courses=[_ru_course(title="Аналіз даних", ukma_data_id=None, ratings=2)],
+        courses=[ru_course(title="Аналіз даних", ukma_data_id=None, ratings=2)],
         offerings=[
             _ru_offering("ru-1", code="111111"),
             _ru_offering("ru-2", code="222222"),
@@ -428,7 +427,7 @@ def test_propose_links_and_new_links_a_course_to_the_majority_ukma_data_course()
     )
     lecturer = RuInstructorLink(id="l-1", instructor_id="i-1", role="LECTURE_INSTRUCTOR")
     ru = _linked_base(
-        courses=[_ru_course(ukma_data_id=None)],
+        courses=[ru_course(ukma_data_id=None)],
         offerings=[
             replace(_ru_offering("ru-1", code="111111"), instructor_links=(lecturer,)),
             _ru_offering("ru-2", code="222222"),
@@ -456,7 +455,7 @@ def test_propose_links_and_new_requires_parents_when_they_are_new_in_the_same_ru
         offerings=[_ud_offering()],
     )
 
-    drafts, skipped = propose_links_and_new(snapshot, _ru_snapshot(), [], academic_year=2025)
+    drafts, skipped = propose_links_and_new(snapshot, ru_snapshot(), [], academic_year=2025)
 
     assert skipped == {}
     assert [draft.kind for draft in drafts] == [
@@ -481,7 +480,7 @@ def test_propose_links_and_new_requires_parents_when_they_are_only_linked_in_the
         courses=[_ud_course(title="Новий курс")],
         offerings=[_ud_offering()],
     )
-    ru = _ru_snapshot(faculties=[_ru_faculty()], departments=[_ru_department()])
+    ru = ru_snapshot(faculties=[_ru_faculty()], departments=[_ru_department()])
 
     drafts, skipped = propose_links_and_new(snapshot, ru, [], academic_year=2025)
 
@@ -517,7 +516,7 @@ def test_propose_links_and_new_links_a_new_course_when_an_identity_exists():
         courses=[_ud_course(title="Аналіз даних")],
         offerings=[_ud_offering()],
     )
-    ru = _linked_base(courses=[_ru_course(title="Аналіз даних", ukma_data_id=None, ratings=3)])
+    ru = _linked_base(courses=[ru_course(title="Аналіз даних", ukma_data_id=None, ratings=3)])
 
     drafts, skipped = propose_links_and_new(snapshot, ru, [], academic_year=2025)
 
@@ -539,7 +538,7 @@ def test_propose_links_and_new_skips_a_course_when_its_identity_belongs_to_anoth
         courses=[_ud_course(title="Аналіз даних")],
         offerings=[_ud_offering("ud-off")],
     )
-    ru = _linked_base(courses=[_ru_course(title="Аналіз даних", ukma_data_id="ud-other")])
+    ru = _linked_base(courses=[ru_course(title="Аналіз даних", ukma_data_id="ud-other")])
 
     drafts, skipped = propose_links_and_new(snapshot, ru, [], academic_year=2025)
 
@@ -631,7 +630,7 @@ def test_propose_links_and_new_skips_names_when_they_exceed_the_model_limit():
         offerings=[_ud_offering("ud-off")],
     )
 
-    drafts, skipped = propose_links_and_new(snapshot, _ru_snapshot(), [], academic_year=2025)
+    drafts, skipped = propose_links_and_new(snapshot, ru_snapshot(), [], academic_year=2025)
 
     assert drafts == []
     assert skipped == {
@@ -829,7 +828,7 @@ def test_propose_links_and_new_ignores_removed_rows():
         offerings=[_ud_offering("ud-removed", removed_at="2026-01-01")],
     )
 
-    drafts, skipped = propose_links_and_new(snapshot, _ru_snapshot(), [], academic_year=2025)
+    drafts, skipped = propose_links_and_new(snapshot, ru_snapshot(), [], academic_year=2025)
 
     assert drafts == []
     assert skipped == {}
@@ -877,18 +876,18 @@ def test_propose_links_and_new_sorts_drafts_and_validates_payloads():
             _ud_offering("ud-c-1", course_id="ud-c-course", saz_code="555555"),
         ],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         faculties=[_ru_faculty("ru-a-fac", name="Факультет А")],
         departments=[_ru_department("ru-a-dept", name="Кафедра А", faculty_id="ru-a-fac")],
         courses=[
-            _ru_course("ru-a-course", title="Курс А", department_id="ru-a-dept", ukma_data_id=None),
-            _ru_course(
+            ru_course("ru-a-course", title="Курс А", department_id="ru-a-dept", ukma_data_id=None),
+            ru_course(
                 "ru-c-1",
                 title="Старий курс 1",
                 department_id="ru-a-dept",
                 ukma_data_id="ud-c-course",
             ),
-            _ru_course(
+            ru_course(
                 "ru-c-2",
                 title="Старий курс 2",
                 department_id="ru-a-dept",

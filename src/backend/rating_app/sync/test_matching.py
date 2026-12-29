@@ -16,8 +16,7 @@ from rating_app.sync.snapshot import (
     RuOffering,
     UkmaDataSnapshot,
 )
-from rating_app.tests.sync_snapshots import ru_course as _ru_course
-from rating_app.tests.sync_snapshots import ru_snapshot as _ru_snapshot
+from rating_app.tests.sync_snapshots import ru_course, ru_snapshot
 
 
 def _term(*, academic_year: int = 2025, season: str = "FALL") -> ud.Term:
@@ -233,8 +232,8 @@ def test_course_majority_keeps_a_stored_link_that_was_merged_away_on_a_tie():
             _ud_offering("ud-2", course_id="ud-a"),
         ],
     )
-    ru = _ru_snapshot(
-        courses=[_ru_course(title="Course ru-course", ukma_data_id="ud-old")],
+    ru = ru_snapshot(
+        courses=[ru_course(title="Course ru-course", ukma_data_id="ud-old")],
         offerings=[
             _ru_offering("ru-1", course_id="ru-course"),
             _ru_offering("ru-2", course_id="ru-course"),
@@ -248,7 +247,7 @@ def test_course_majority_keeps_a_stored_link_that_was_merged_away_on_a_tie():
 
 def test_match_departments_skips_a_name_two_rate_ukma_rows_share():
     ud_snapshot = _ud_snapshot(departments=[_ud_department("ud-dept", name="Кафедра даних")])
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[
             _ru_department("ru-1", name="Кафедра даних"),
             _ru_department("ru-2", name="Кафедра даних"),
@@ -265,7 +264,7 @@ def test_match_departments_skips_a_name_two_ukma_data_rows_share():
             _ud_department("ud-2", name="Кафедра даних"),
         ]
     )
-    ru = _ru_snapshot(departments=[_ru_department("ru-dept", name="Кафедра даних")])
+    ru = ru_snapshot(departments=[_ru_department("ru-dept", name="Кафедра даних")])
 
     assert match_departments(ud_snapshot, ru) == {}
 

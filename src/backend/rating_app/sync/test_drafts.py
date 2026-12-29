@@ -16,7 +16,7 @@ from rating_app.sync.snapshot import (
     RuInstructorLink,
     RuOffering,
 )
-from rating_app.tests.sync_snapshots import ru_snapshot as _ru_snapshot
+from rating_app.tests.sync_snapshots import ru_snapshot
 
 
 def _ru_department(
@@ -115,7 +115,7 @@ def test_make_before_of_a_teacher_link_is_the_whole_link_set():
         ratings=0,
         planned=0,
     )
-    ru = _ru_snapshot(offerings=[offering])
+    ru = ru_snapshot(offerings=[offering])
     links = {
         "links": [
             {"instructor_id": "i-1", "role": "LECTURE_INSTRUCTOR"},
