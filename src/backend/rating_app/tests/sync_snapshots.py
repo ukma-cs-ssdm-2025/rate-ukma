@@ -12,7 +12,14 @@ from rating_app.sync.snapshot import (
     RuDepartment,
     RuFaculty,
     RuOffering,
+    RuTerm,
 )
+
+
+def ru_faculty(
+    faculty_id: str = "ru-fac", *, name: str = "Факультет", ukma_data_id: str | None = "ud-fac"
+) -> RuFaculty:
+    return RuFaculty(id=faculty_id, name=name, ukma_data_id=ukma_data_id)
 
 
 def ru_course(
@@ -35,6 +42,45 @@ def ru_course(
         description=description,
         ukma_data_id=ukma_data_id,
         ratings=ratings,
+    )
+
+
+def ru_offering(
+    offering_id: str = "ru-offering",
+    *,
+    code: str = "100001",
+    course_id: str = "ru-course",
+    year: int = 2025,
+    term: str = "FALL",
+    exam_type: str = "EXAM",
+    ukma_data_id: str | None = None,
+    terms: tuple[RuTerm, ...] = (),
+    specialities: tuple[tuple[str, str], ...] = (),
+    ratings: int = 0,
+    planned: int = 0,
+    attended: int = 0,
+    attended_on_linked: int = 0,
+) -> RuOffering:
+    return RuOffering(
+        id=offering_id,
+        code=code,
+        course_id=course_id,
+        semester_year=year,
+        semester_term=term,
+        exam_type=exam_type,
+        study_year=1,
+        max_students=30,
+        max_groups=1,
+        group_size_min=5,
+        group_size_max=30,
+        ukma_data_id=ukma_data_id,
+        terms=terms,
+        specialities=specialities,
+        instructor_links=(),
+        ratings=ratings,
+        planned=planned,
+        attended=attended,
+        attended_on_linked=attended_on_linked,
     )
 
 

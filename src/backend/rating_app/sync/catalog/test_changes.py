@@ -14,12 +14,18 @@ from rating_app.sync.payloads import PAYLOADS
 from rating_app.sync.snapshot import (
     RateUkmaSnapshot,
     RuDepartment,
-    RuFaculty,
-    RuOffering,
     RuTerm,
     UkmaDataSnapshot,
 )
-from rating_app.tests.sync_snapshots import CountingOfferings, by_kind, only, ru_course, ru_snapshot
+from rating_app.tests.sync_snapshots import (
+    CountingOfferings,
+    by_kind,
+    only,
+    ru_course,
+    ru_faculty,
+    ru_offering,
+    ru_snapshot,
+)
 
 PROPOSED_KINDS = {
     "change_faculty",
@@ -210,12 +216,6 @@ def _ud_snapshot(
     )
 
 
-def _ru_faculty(
-    faculty_id: str = "ru-fac", *, name: str = "Факультет", ukma_data_id: str | None = "ud-fac"
-) -> RuFaculty:
-    return RuFaculty(id=faculty_id, name=name, ukma_data_id=ukma_data_id)
-
-
 def _ru_department(
     department_id: str = "ru-dept",
     *,
@@ -254,45 +254,6 @@ def _ru_term(
     )
 
 
-def _ru_offering(
-    offering_id: str = "ru-offering",
-    *,
-    code: str = "100001",
-    course_id: str = "ru-course",
-    year: int = 2025,
-    term: str = "FALL",
-    exam_type: str = "EXAM",
-    ukma_data_id: str | None = None,
-    terms: tuple[RuTerm, ...] = (),
-    specialities: tuple[tuple[str, str], ...] = (),
-    ratings: int = 0,
-    planned: int = 0,
-    attended: int = 0,
-    attended_on_linked: int = 0,
-) -> RuOffering:
-    return RuOffering(
-        id=offering_id,
-        code=code,
-        course_id=course_id,
-        semester_year=year,
-        semester_term=term,
-        exam_type=exam_type,
-        study_year=1,
-        max_students=30,
-        max_groups=1,
-        group_size_min=5,
-        group_size_max=30,
-        ukma_data_id=ukma_data_id,
-        terms=terms,
-        specialities=specialities,
-        instructor_links=(),
-        ratings=ratings,
-        planned=planned,
-        attended=attended,
-        attended_on_linked=attended_on_linked,
-    )
-
-
 def _propose(
     ud: UkmaDataSnapshot,
     ru: RateUkmaSnapshot,
@@ -309,7 +270,7 @@ def test_faculty_and_department_renames_are_change_drafts():
         departments=[_ud_department(name="Нова кафедра")],
     )
     ru = ru_snapshot(
-        faculties=[_ru_faculty(name="Старий факультет")],
+        faculties=[ru_faculty(name="Старий факультет")],
         departments=[_ru_department(name="Стара кафедра")],
     )
 
@@ -346,7 +307,7 @@ def test_course_status_finishes_when_the_latest_offering_is_older_than_the_year(
     ru = ru_snapshot(
         departments=[_ru_department()],
         courses=[ru_course(status="ACTIVE")],
-        offerings=[_ru_offering(year=2024, term="FALL")],
+        offerings=[ru_offering(year=2024, term="FALL")],
     )
 
     draft = only(_propose(ud, ru, academic_year=2025)[0], "change_course")
@@ -363,12 +324,12 @@ def test_course_description_is_filled_only_when_empty():
     empty = ru_snapshot(
         departments=[_ru_department()],
         courses=[ru_course(description="")],
-        offerings=[_ru_offering(ukma_data_id="ud-offering")],
+        offerings=[ru_offering(ukma_data_id="ud-offering")],
     )
     filled = ru_snapshot(
         departments=[_ru_department()],
         courses=[ru_course(description="Старий опис")],
-        offerings=[_ru_offering(ukma_data_id="ud-offering")],
+        offerings=[ru_offering(ukma_data_id="ud-offering")],
     )
 
     assert only(_propose(ud, empty)[0], "change_course").after == {"description": "Новий опис"}
@@ -508,7 +469,7 @@ def _offering_scenario(
         departments=[_ru_department()],
         courses=[ru_course()],
         offerings=[
-            _ru_offering(
+            ru_offering(
                 ukma_data_id="ud-offering",
                 terms=ru_terms,
                 specialities=ru_specialities,
@@ -756,10 +717,10 @@ def test_offerings_ukma_data_dropped_or_lists_only_as_removed_are_removed_offeri
         departments=[_ru_department()],
         courses=[ru_course()],
         offerings=[
-            _ru_offering("ru-live", code="100001", ukma_data_id="ud-live"),
-            _ru_offering("ru-gone", code="100002", ukma_data_id="ud-gone"),
-            _ru_offering("ru-unlisted", code="100003"),
-            _ru_offering("ru-unlinked", code="100004"),
+            ru_offering("ru-live", code="100001", ukma_data_id="ud-live"),
+            ru_offering("ru-gone", code="100002", ukma_data_id="ud-gone"),
+            ru_offering("ru-unlisted", code="100003"),
+            ru_offering("ru-unlinked", code="100004"),
         ],
     )
 
@@ -789,12 +750,12 @@ def test_an_attended_offering_saz_marks_not_held_this_year_or_later_is_cancelled
         departments=[_ru_department()],
         courses=[ru_course()],
         offerings=[
-            _ru_offering("ru-cancelled", code="100001", ukma_data_id="ud-cancelled", attended=21),
-            _ru_offering("ru-next", code="100002", year=2027, term="SPRING", attended=3),
-            _ru_offering("ru-past", code="100003", year=2024, attended=30),
-            _ru_offering("ru-held", code="100004", attended=30),
-            _ru_offering("ru-unknown", code="100005", attended=30),
-            _ru_offering("ru-empty", code="100006", attended=0),
+            ru_offering("ru-cancelled", code="100001", ukma_data_id="ud-cancelled", attended=21),
+            ru_offering("ru-next", code="100002", year=2027, term="SPRING", attended=3),
+            ru_offering("ru-past", code="100003", year=2024, attended=30),
+            ru_offering("ru-held", code="100004", attended=30),
+            ru_offering("ru-unknown", code="100005", attended=30),
+            ru_offering("ru-empty", code="100006", attended=0),
         ],
     )
 
@@ -833,12 +794,12 @@ def test_an_attended_offering_saz_removed_this_year_or_later_is_cancelled():
         departments=[_ru_department()],
         courses=[ru_course()],
         offerings=[
-            _ru_offering("ru-live", code="100001", ukma_data_id="ud-live", attended=28),
-            _ru_offering("ru-gone", code="100002", ukma_data_id="ud-gone", attended=28),
-            _ru_offering("ru-unlinked", code="100003", year=2026, term="SUMMER", attended=2),
-            _ru_offering("ru-past", code="100004", year=2024, ukma_data_id="ud-past", attended=30),
-            _ru_offering("ru-empty", code="100005", ukma_data_id="ud-empty", attended=0),
-            _ru_offering("ru-unlisted", code="100006", attended=30),
+            ru_offering("ru-live", code="100001", ukma_data_id="ud-live", attended=28),
+            ru_offering("ru-gone", code="100002", ukma_data_id="ud-gone", attended=28),
+            ru_offering("ru-unlinked", code="100003", year=2026, term="SUMMER", attended=2),
+            ru_offering("ru-past", code="100004", year=2024, ukma_data_id="ud-past", attended=30),
+            ru_offering("ru-empty", code="100005", ukma_data_id="ud-empty", attended=0),
+            ru_offering("ru-unlisted", code="100006", attended=30),
         ],
     )
 
@@ -879,13 +840,13 @@ def test_an_unlinked_offering_whose_students_all_attend_a_linked_one_is_replaced
         departments=[_ru_department()],
         courses=[ru_course()],
         offerings=[
-            _ru_offering("ru-new", code="100001", ukma_data_id="ud-new", attended=29),
-            _ru_offering("ru-old", code="100002", attended=28, attended_on_linked=28),
-            _ru_offering("ru-partly", code="100003", attended=5, attended_on_linked=4),
-            _ru_offering("ru-past", code="100004", year=2024, attended=30, attended_on_linked=30),
-            _ru_offering("ru-empty", code="100005"),
-            _ru_offering("ru-listed", code="100006", attended=3, attended_on_linked=3),
-            _ru_offering("ru-gone", code="100007", attended=2, attended_on_linked=2),
+            ru_offering("ru-new", code="100001", ukma_data_id="ud-new", attended=29),
+            ru_offering("ru-old", code="100002", attended=28, attended_on_linked=28),
+            ru_offering("ru-partly", code="100003", attended=5, attended_on_linked=4),
+            ru_offering("ru-past", code="100004", year=2024, attended=30, attended_on_linked=30),
+            ru_offering("ru-empty", code="100005"),
+            ru_offering("ru-listed", code="100006", attended=3, attended_on_linked=3),
+            ru_offering("ru-gone", code="100007", attended=2, attended_on_linked=2),
         ],
     )
 
@@ -935,7 +896,7 @@ def _complete_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
         ],
     )
     ru = ru_snapshot(
-        faculties=[_ru_faculty(name="Старий факультет")],
+        faculties=[ru_faculty(name="Старий факультет")],
         departments=[
             _ru_department(name="Стара кафедра"),
             _ru_department("ru-other", name="Інша кафедра", ukma_data_id="ud-other"),
@@ -947,15 +908,15 @@ def _complete_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
             ru_course("ru-removed", title="Зниклий", ukma_data_id="ud-removed"),
         ],
         offerings=[
-            _ru_offering(
+            ru_offering(
                 "ru-1", code="100001", course_id="ru-a", ukma_data_id="ud-1", terms=(_ru_term(),)
             ),
-            _ru_offering(
+            ru_offering(
                 "ru-2", code="100002", course_id="ru-c", ukma_data_id="ud-2", terms=(_ru_term(),)
             ),
-            _ru_offering("ru-3", code="100003", course_id="ru-a", ukma_data_id="ud-3"),
-            _ru_offering("ru-4", code="100004", course_id="ru-a"),
-            _ru_offering(
+            ru_offering("ru-3", code="100003", course_id="ru-a", ukma_data_id="ud-3"),
+            ru_offering("ru-4", code="100004", course_id="ru-a"),
+            ru_offering(
                 "ru-5",
                 code="100005",
                 course_id="ru-c",
@@ -997,7 +958,7 @@ def test_the_builder_stays_linear_in_the_catalog_size():
                 _ud_offering(ud_offering_id, course_id=ud_course_id, saz_code=saz_code)
             )
             ru_offerings.append(
-                _ru_offering(
+                ru_offering(
                     f"ru-offering-{i}-{j}",
                     code=saz_code,
                     course_id=ru_course_id,
