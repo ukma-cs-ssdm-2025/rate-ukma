@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import replace
-
 import pytest
 
 from rating_app.application_schemas import ukma_data_api as ud
@@ -13,13 +11,12 @@ from rating_app.sync.matching import (
     resolve_course,
 )
 from rating_app.sync.snapshot import (
-    RateUkmaSnapshot,
-    RuCourse,
     RuDepartment,
     RuFaculty,
     RuOffering,
     UkmaDataSnapshot,
 )
+from rating_app.tests.sync_snapshots import ru_course, ru_snapshot
 
 
 def _term(*, academic_year: int = 2025, season: str = "FALL") -> ud.Term:
@@ -141,19 +138,6 @@ def _ud_faculty(faculty_id: str, *, name: str) -> ud.Faculty:
     )
 
 
-def _ru_course(course_id: str, *, department_id: str = "ru-dept") -> RuCourse:
-    return RuCourse(
-        id=course_id,
-        title=f"Course {course_id}",
-        department_id=department_id,
-        education_level="BACHELOR",
-        status="ACTIVE",
-        description="",
-        ukma_data_id=None,
-        ratings=0,
-    )
-
-
 def _ru_offering(
     offering_id: str,
     *,
@@ -223,23 +207,6 @@ def _ud_snapshot(
     )
 
 
-def _ru_snapshot(
-    *,
-    faculties: list[RuFaculty] | None = None,
-    departments: list[RuDepartment] | None = None,
-    courses: list[RuCourse] | None = None,
-    offerings: list[RuOffering] | None = None,
-) -> RateUkmaSnapshot:
-    return RateUkmaSnapshot(
-        faculties={row.id: row for row in faculties or []},
-        departments={row.id: row for row in departments or []},
-        courses={row.id: row for row in courses or []},
-        offerings={row.id: row for row in offerings or []},
-        instructors={},
-        speciality_names=frozenset(),
-    )
-
-
 def test_resolve_course_returns_none_for_a_missing_course():
     ud_snapshot = _ud_snapshot(courses=[_ud_course("ud-kept")])
 
@@ -265,8 +232,8 @@ def test_course_majority_keeps_a_stored_link_that_was_merged_away_on_a_tie():
             _ud_offering("ud-2", course_id="ud-a"),
         ],
     )
-    ru = _ru_snapshot(
-        courses=[replace(_ru_course("ru-course"), ukma_data_id="ud-old")],
+    ru = ru_snapshot(
+        courses=[ru_course(title="Course ru-course", ukma_data_id="ud-old")],
         offerings=[
             _ru_offering("ru-1", course_id="ru-course"),
             _ru_offering("ru-2", course_id="ru-course"),
@@ -280,7 +247,7 @@ def test_course_majority_keeps_a_stored_link_that_was_merged_away_on_a_tie():
 
 def test_match_departments_skips_a_name_two_rate_ukma_rows_share():
     ud_snapshot = _ud_snapshot(departments=[_ud_department("ud-dept", name="Кафедра даних")])
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[
             _ru_department("ru-1", name="Кафедра даних"),
             _ru_department("ru-2", name="Кафедра даних"),
@@ -297,7 +264,7 @@ def test_match_departments_skips_a_name_two_ukma_data_rows_share():
             _ud_department("ud-2", name="Кафедра даних"),
         ]
     )
-    ru = _ru_snapshot(departments=[_ru_department("ru-dept", name="Кафедра даних")])
+    ru = ru_snapshot(departments=[_ru_department("ru-dept", name="Кафедра даних")])
 
     assert match_departments(ud_snapshot, ru) == {}
 

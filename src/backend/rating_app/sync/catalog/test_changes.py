@@ -13,13 +13,13 @@ from rating_app.sync.fields import semester_year, value_pairs
 from rating_app.sync.payloads import PAYLOADS
 from rating_app.sync.snapshot import (
     RateUkmaSnapshot,
-    RuCourse,
     RuDepartment,
     RuFaculty,
     RuOffering,
     RuTerm,
     UkmaDataSnapshot,
 )
+from rating_app.tests.sync_snapshots import CountingOfferings, by_kind, only, ru_course, ru_snapshot
 
 PROPOSED_KINDS = {
     "change_faculty",
@@ -231,29 +231,6 @@ def _ru_department(
     )
 
 
-def _ru_course(
-    course_id: str = "ru-course",
-    *,
-    title: str = "Курс",
-    department_id: str = "ru-dept",
-    education_level: str = "BACHELOR",
-    status: str = "ACTIVE",
-    description: str = "",
-    ukma_data_id: str | None = "ud-course",
-    ratings: int = 0,
-) -> RuCourse:
-    return RuCourse(
-        id=course_id,
-        title=title,
-        department_id=department_id,
-        education_level=education_level,
-        status=status,
-        description=description,
-        ukma_data_id=ukma_data_id,
-        ratings=ratings,
-    )
-
-
 def _ru_term(
     *,
     year: int = 2025,
@@ -316,24 +293,6 @@ def _ru_offering(
     )
 
 
-def _ru_snapshot(
-    *,
-    faculties: Sequence[RuFaculty] = (),
-    departments: Sequence[RuDepartment] = (),
-    courses: Sequence[RuCourse] = (),
-    offerings: Sequence[RuOffering] = (),
-    speciality_names: Sequence[str] = (),
-) -> RateUkmaSnapshot:
-    return RateUkmaSnapshot(
-        faculties={row.id: row for row in faculties},
-        departments={row.id: row for row in departments},
-        courses={row.id: row for row in courses},
-        offerings={row.id: row for row in offerings},
-        instructors={},
-        speciality_names=frozenset(speciality_names),
-    )
-
-
 def _propose(
     ud: UkmaDataSnapshot,
     ru: RateUkmaSnapshot,
@@ -344,46 +303,24 @@ def _propose(
     return propose_changes(ud, ru, decisions, academic_year=academic_year)
 
 
-def _by_kind(drafts: Sequence[ChangeDraft], kind: str) -> list[ChangeDraft]:
-    return [draft for draft in drafts if draft.kind == kind]
-
-
-def _only(drafts: Sequence[ChangeDraft], kind: str) -> ChangeDraft:
-    matches = _by_kind(drafts, kind)
-    assert len(matches) == 1
-    return matches[0]
-
-
-class _CountingOfferings(dict[str, RuOffering]):
-    """Counts whole-catalog scans; the builders must read the index instead."""
-
-    def __init__(self, rows: dict[str, RuOffering]) -> None:
-        super().__init__(rows)
-        self.values_calls = 0
-
-    def values(self):
-        self.values_calls += 1
-        return super().values()
-
-
 def test_faculty_and_department_renames_are_change_drafts():
     ud = _ud_snapshot(
         faculties=[_ud_faculty(name="Новий факультет")],
         departments=[_ud_department(name="Нова кафедра")],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         faculties=[_ru_faculty(name="Старий факультет")],
         departments=[_ru_department(name="Стара кафедра")],
     )
 
     drafts, skipped = _propose(ud, ru)
 
-    faculty = _only(drafts, "change_faculty")
+    faculty = only(drafts, "change_faculty")
     assert (faculty.key, faculty.target_id, faculty.ukma_data_id) == ("ru-fac", "ru-fac", "ud-fac")
     assert faculty.before == {"name": "Старий факультет"}
     assert faculty.after == {"name": "Новий факультет"}
     assert faculty.display == {"name": "Новий факультет"}
-    department = _only(drafts, "change_department")
+    department = only(drafts, "change_department")
     assert department.key == "ru-dept"
     assert department.before == {"name": "Стара кафедра"}
     assert department.after == {"name": "Нова кафедра"}
@@ -392,12 +329,12 @@ def test_faculty_and_department_renames_are_change_drafts():
 
 def test_a_course_change_proposes_only_the_fields_that_differ():
     ud = _ud_snapshot(departments=[_ud_department()], courses=[_ud_course(title="Нова назва")])
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
-        courses=[_ru_course(title="Стара назва", description="Старий опис", status="FINISHED")],
+        courses=[ru_course(title="Стара назва", description="Старий опис", status="FINISHED")],
     )
 
-    draft = _only(_propose(ud, ru)[0], "change_course")
+    draft = only(_propose(ud, ru)[0], "change_course")
 
     assert draft.key == "ru-course"
     assert draft.before == {"title": "Стара назва"}
@@ -406,13 +343,13 @@ def test_a_course_change_proposes_only_the_fields_that_differ():
 
 def test_course_status_finishes_when_the_latest_offering_is_older_than_the_year():
     ud = _ud_snapshot(departments=[_ud_department()], courses=[_ud_course()])
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
-        courses=[_ru_course(status="ACTIVE")],
+        courses=[ru_course(status="ACTIVE")],
         offerings=[_ru_offering(year=2024, term="FALL")],
     )
 
-    draft = _only(_propose(ud, ru, academic_year=2025)[0], "change_course")
+    draft = only(_propose(ud, ru, academic_year=2025)[0], "change_course")
 
     assert draft.after == {"status": "FINISHED"}
 
@@ -423,19 +360,19 @@ def test_course_description_is_filled_only_when_empty():
         courses=[_ud_course()],
         offerings=[_ud_offering(annotation="Новий опис")],
     )
-    empty = _ru_snapshot(
+    empty = ru_snapshot(
         departments=[_ru_department()],
-        courses=[_ru_course(description="")],
+        courses=[ru_course(description="")],
         offerings=[_ru_offering(ukma_data_id="ud-offering")],
     )
-    filled = _ru_snapshot(
+    filled = ru_snapshot(
         departments=[_ru_department()],
-        courses=[_ru_course(description="Старий опис")],
+        courses=[ru_course(description="Старий опис")],
         offerings=[_ru_offering(ukma_data_id="ud-offering")],
     )
 
-    assert _only(_propose(ud, empty)[0], "change_course").after == {"description": "Новий опис"}
-    assert _by_kind(_propose(ud, filled)[0], "change_course") == []
+    assert only(_propose(ud, empty)[0], "change_course").after == {"description": "Новий опис"}
+    assert by_kind(_propose(ud, filled)[0], "change_course") == []
 
 
 def test_course_moves_to_the_matched_department_of_its_ukma_data_course():
@@ -446,15 +383,15 @@ def test_course_moves_to_the_matched_department_of_its_ukma_data_course():
         ],
         courses=[_ud_course(department_id="ud-other")],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[
             _ru_department(),
             _ru_department("ru-other", name="Інша кафедра", ukma_data_id="ud-other"),
         ],
-        courses=[_ru_course(status="FINISHED")],
+        courses=[ru_course(status="FINISHED")],
     )
 
-    draft = _only(_propose(ud, ru)[0], "change_course")
+    draft = only(_propose(ud, ru)[0], "change_course")
 
     assert draft.after == {
         "department": {"id": "ru-other", "ukma_data_id": "ud-other", "name": "Інша кафедра"}
@@ -467,9 +404,9 @@ def test_course_moving_to_a_new_department_waits_on_it():
         departments=[_ud_department(), _ud_department("ud-new", name="Нова кафедра")],
         courses=[_ud_course(department_id="ud-new")],
     )
-    ru = _ru_snapshot(departments=[_ru_department()], courses=[_ru_course(status="FINISHED")])
+    ru = ru_snapshot(departments=[_ru_department()], courses=[ru_course(status="FINISHED")])
 
-    draft = _only(_propose(ud, ru)[0], "change_course")
+    draft = only(_propose(ud, ru)[0], "change_course")
 
     assert draft.after == {
         "department": {"id": "", "ukma_data_id": "ud-new", "name": "Нова кафедра"}
@@ -485,9 +422,9 @@ def test_a_course_does_not_move_to_a_department_no_run_creates():
         ],
         courses=[_ud_course(title="Нова назва", department_id="ud-orphan")],
     )
-    ru = _ru_snapshot(departments=[_ru_department()], courses=[_ru_course(status="FINISHED")])
+    ru = ru_snapshot(departments=[_ru_department()], courses=[ru_course(status="FINISHED")])
 
-    draft = _only(_propose(ud, ru)[0], "change_course")
+    draft = only(_propose(ud, ru)[0], "change_course")
 
     assert draft.after == {"title": "Нова назва"}
     assert draft.requires == []
@@ -498,11 +435,11 @@ def test_a_course_title_over_the_limit_is_skipped():
         departments=[_ud_department()],
         courses=[_ud_course(title="Д" * 256)],
     )
-    ru = _ru_snapshot(departments=[_ru_department()], courses=[_ru_course(status="FINISHED")])
+    ru = ru_snapshot(departments=[_ru_department()], courses=[ru_course(status="FINISHED")])
 
     drafts, skipped = _propose(ud, ru)
 
-    assert _by_kind(drafts, "change_course") == []
+    assert by_kind(drafts, "change_course") == []
     assert skipped == {"title_too_long": ["ru-course"]}
 
 
@@ -511,17 +448,17 @@ def test_a_colliding_course_identity_is_skipped_and_listed():
         departments=[_ud_department()],
         courses=[_ud_course("ud-a", title="Спільна назва")],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
         courses=[
-            _ru_course("ru-a", title="Стара назва", ukma_data_id="ud-a"),
-            _ru_course("ru-b", title="Спільна назва"),
+            ru_course("ru-a", title="Стара назва", ukma_data_id="ud-a"),
+            ru_course("ru-b", title="Спільна назва"),
         ],
     )
 
     drafts, skipped = _propose(ud, ru)
 
-    assert _by_kind(drafts, "change_course") == []
+    assert by_kind(drafts, "change_course") == []
     assert skipped == {"identity_collision": ["ru-a"]}
 
 
@@ -533,17 +470,17 @@ def test_two_courses_changed_into_one_identity_are_both_skipped():
             _ud_course("ud-b", title="Нова назва"),
         ],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
         courses=[
-            _ru_course("ru-a", title="Перша", ukma_data_id="ud-a"),
-            _ru_course("ru-b", title="Друга", ukma_data_id="ud-b"),
+            ru_course("ru-a", title="Перша", ukma_data_id="ud-a"),
+            ru_course("ru-b", title="Друга", ukma_data_id="ud-b"),
         ],
     )
 
     drafts, skipped = _propose(ud, ru)
 
-    assert _by_kind(drafts, "change_course") == []
+    assert by_kind(drafts, "change_course") == []
     assert skipped == {"identity_collision": ["ru-a", "ru-b"]}
 
 
@@ -567,9 +504,9 @@ def _offering_scenario(
             )
         ],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
-        courses=[_ru_course()],
+        courses=[ru_course()],
         offerings=[
             _ru_offering(
                 ukma_data_id="ud-offering",
@@ -586,7 +523,7 @@ def test_offering_terms_are_replaced_and_the_last_term_becomes_the_semester():
     spring = _ud_offering_term("term-2025-SPRING", control="pass_fail", credits=4.0)
     ud, ru = _offering_scenario(ud_terms=[fall, spring], ru_terms=(_ru_term(),))
 
-    draft = _only(_propose(ud, ru)[0], "change_offering")
+    draft = only(_propose(ud, ru)[0], "change_offering")
 
     assert draft.after["semester"] == {"year": 2026, "term": "SPRING"}
     assert draft.after["exam_type"] == "CREDIT"
@@ -620,7 +557,7 @@ def test_a_practice_term_is_labelled_practice():
         ru_terms=(_ru_term(practice_count=12, practice_type="SEMINAR"),),
     )
 
-    draft = _only(_propose(ud, ru)[0], "change_offering")
+    draft = only(_propose(ud, ru)[0], "change_offering")
 
     assert draft.after["terms"][0]["practice_type"] == "PRACTICE"
     assert draft.after["terms"][0]["practice_count"] == 12
@@ -645,7 +582,7 @@ def test_an_offering_with_a_term_ukma_data_does_not_list_is_skipped():
 
     drafts, skipped = _propose(ud, ru)
 
-    assert _by_kind(drafts, "change_offering") == []
+    assert by_kind(drafts, "change_offering") == []
     assert skipped == {"no_term": ["ru-offering"]}
 
 
@@ -672,7 +609,7 @@ def test_offering_specialities_are_only_added_when_the_name_exists_in_rate_ukma(
         courses=list(ud.courses.values()),
         offerings=list(ud.offerings.values()),
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         faculties=list(ru.faculties.values()),
         departments=list(ru.departments.values()),
         courses=list(ru.courses.values()),
@@ -680,7 +617,7 @@ def test_offering_specialities_are_only_added_when_the_name_exists_in_rate_ukma(
         speciality_names=["Програмна інженерія", "Вже є"],
     )
 
-    draft = _only(_propose(ud, ru)[0], "change_offering")
+    draft = only(_propose(ud, ru)[0], "change_offering")
 
     assert draft.after["specialities_added"] == [
         {"name": "Програмна інженерія", "kind": "COMPULSORY"}
@@ -721,7 +658,7 @@ def test_a_speciality_ukma_data_knows_but_does_not_list_is_proposed_for_removal(
         programmes=[{"programmeId": "ud-cs", "kind": "compulsory"}],
     )
 
-    draft = _only(_propose(ud, ru)[0], "change_specialities")
+    draft = only(_propose(ud, ru)[0], "change_specialities")
 
     assert draft.target_id == "ru-offering"
     assert semester_year(draft.after) is not None
@@ -743,7 +680,7 @@ def test_a_speciality_name_ukma_data_has_no_programme_for_stays():
         programmes=[{"programmeId": "ud-cs", "kind": "compulsory"}],
     )
 
-    assert _by_kind(_propose(ud, ru)[0], "change_specialities") == []
+    assert by_kind(_propose(ud, ru)[0], "change_specialities") == []
 
 
 def test_a_card_with_no_programmes_in_ukma_data_keeps_its_specialities():
@@ -752,17 +689,17 @@ def test_a_card_with_no_programmes_in_ukma_data_keeps_its_specialities():
         programmes=[],
     )
 
-    assert _by_kind(_propose(ud, ru)[0], "change_specialities") == []
+    assert by_kind(_propose(ud, ru)[0], "change_specialities") == []
 
 
 def test_a_course_ukma_data_lacks_is_a_removed_course():
     ud = _ud_snapshot(departments=[_ud_department()])
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
-        courses=[_ru_course(title="Зниклий курс", ukma_data_id="ud-gone", ratings=3)],
+        courses=[ru_course(title="Зниклий курс", ukma_data_id="ud-gone", ratings=3)],
     )
 
-    draft = _only(_propose(ud, ru)[0], "removed_course")
+    draft = only(_propose(ud, ru)[0], "removed_course")
 
     assert draft.key == "ru-course"
     assert draft.after == {
@@ -780,9 +717,9 @@ def test_a_removed_ukma_data_course_carries_its_removal_time():
         departments=[_ud_department()],
         courses=[_ud_course(removed_at=removed_at)],
     )
-    ru = _ru_snapshot(departments=[_ru_department()], courses=[_ru_course()])
+    ru = ru_snapshot(departments=[_ru_department()], courses=[ru_course()])
 
-    draft = _only(_propose(ud, ru)[0], "removed_course")
+    draft = only(_propose(ud, ru)[0], "removed_course")
 
     assert draft.after["removed_at"] == removed_at
 
@@ -795,14 +732,14 @@ def test_a_merged_ukma_data_course_is_not_removed():
             _ud_course("ud-new"),
         ],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
-        courses=[_ru_course(ukma_data_id="ud-old")],
+        courses=[ru_course(ukma_data_id="ud-old")],
     )
 
     drafts, _ = _propose(ud, ru)
 
-    assert _by_kind(drafts, "removed_course") == []
+    assert by_kind(drafts, "removed_course") == []
 
 
 def test_offerings_ukma_data_dropped_or_lists_only_as_removed_are_removed_offerings():
@@ -815,9 +752,9 @@ def test_offerings_ukma_data_dropped_or_lists_only_as_removed_are_removed_offeri
             _ud_offering("ud-old", saz_code="100004", removed_at="2026-03-03T00:00:00Z"),
         ],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
-        courses=[_ru_course()],
+        courses=[ru_course()],
         offerings=[
             _ru_offering("ru-live", code="100001", ukma_data_id="ud-live"),
             _ru_offering("ru-gone", code="100002", ukma_data_id="ud-gone"),
@@ -826,7 +763,7 @@ def test_offerings_ukma_data_dropped_or_lists_only_as_removed_are_removed_offeri
         ],
     )
 
-    drafts = _by_kind(_propose(ud, ru)[0], "removed_offering")
+    drafts = by_kind(_propose(ud, ru)[0], "removed_offering")
 
     assert [draft.key for draft in drafts] == ["ru-gone", "ru-unlinked"]
     assert [draft.after["removed_at"] for draft in drafts] == [
@@ -848,9 +785,9 @@ def test_an_attended_offering_saz_marks_not_held_this_year_or_later_is_cancelled
             _ud_offering("ud-empty", saz_code="100006", status="not_held"),
         ],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
-        courses=[_ru_course()],
+        courses=[ru_course()],
         offerings=[
             _ru_offering("ru-cancelled", code="100001", ukma_data_id="ud-cancelled", attended=21),
             _ru_offering("ru-next", code="100002", year=2027, term="SPRING", attended=3),
@@ -861,7 +798,7 @@ def test_an_attended_offering_saz_marks_not_held_this_year_or_later_is_cancelled
         ],
     )
 
-    drafts = _by_kind(_propose(ud, ru, academic_year=2025)[0], "cancelled_offering")
+    drafts = by_kind(_propose(ud, ru, academic_year=2025)[0], "cancelled_offering")
 
     assert [draft.key for draft in drafts] == ["ru-cancelled", "ru-next"]
     first = drafts[0]
@@ -892,9 +829,9 @@ def test_an_attended_offering_saz_removed_this_year_or_later_is_cancelled():
             _ud_offering("ud-empty", saz_code="100005", removed_at="2026-02-02T00:00:00Z"),
         ],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
-        courses=[_ru_course()],
+        courses=[ru_course()],
         offerings=[
             _ru_offering("ru-live", code="100001", ukma_data_id="ud-live", attended=28),
             _ru_offering("ru-gone", code="100002", ukma_data_id="ud-gone", attended=28),
@@ -905,7 +842,7 @@ def test_an_attended_offering_saz_removed_this_year_or_later_is_cancelled():
         ],
     )
 
-    drafts = _by_kind(_propose(ud, ru, academic_year=2025)[0], "cancelled_offering")
+    drafts = by_kind(_propose(ud, ru, academic_year=2025)[0], "cancelled_offering")
 
     assert [draft.key for draft in drafts] == ["ru-gone", "ru-unlinked"]
     first = drafts[0]
@@ -920,7 +857,7 @@ def test_an_attended_offering_saz_removed_this_year_or_later_is_cancelled():
     }
     assert drafts[1].ukma_data_id == "ud-unlinked"
     PAYLOADS["cancelled_offering"].model_validate({**first.after, "display": first.display})
-    assert [draft.key for draft in _by_kind(_propose(ud, ru)[0], "removed_offering")] == [
+    assert [draft.key for draft in by_kind(_propose(ud, ru)[0], "removed_offering")] == [
         "ru-empty",
         "ru-gone",
         "ru-past",
@@ -938,9 +875,9 @@ def test_an_unlinked_offering_whose_students_all_attend_a_linked_one_is_replaced
             _ud_offering("ud-gone", saz_code="100007", removed_at="2026-02-02T00:00:00Z"),
         ],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
-        courses=[_ru_course()],
+        courses=[ru_course()],
         offerings=[
             _ru_offering("ru-new", code="100001", ukma_data_id="ud-new", attended=29),
             _ru_offering("ru-old", code="100002", attended=28, attended_on_linked=28),
@@ -952,7 +889,7 @@ def test_an_unlinked_offering_whose_students_all_attend_a_linked_one_is_replaced
         ],
     )
 
-    drafts = _by_kind(_propose(ud, ru, academic_year=2025)[0], "cancelled_offering")
+    drafts = by_kind(_propose(ud, ru, academic_year=2025)[0], "cancelled_offering")
 
     assert [(draft.key, draft.after["status"]) for draft in drafts] == [
         ("ru-gone", "removed"),
@@ -997,17 +934,17 @@ def _complete_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
             _ud_offering("ud-5", course_id="ud-c", saz_code="100005", status="not_held"),
         ],
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         faculties=[_ru_faculty(name="Старий факультет")],
         departments=[
             _ru_department(name="Стара кафедра"),
             _ru_department("ru-other", name="Інша кафедра", ukma_data_id="ud-other"),
         ],
         courses=[
-            _ru_course("ru-a", ukma_data_id="ud-a", status="FINISHED", description="Опис"),
-            _ru_course("ru-c", ukma_data_id="ud-c"),
-            _ru_course("ru-moved", title="Стара назва", ukma_data_id="ud-moved"),
-            _ru_course("ru-removed", title="Зниклий", ukma_data_id="ud-removed"),
+            ru_course("ru-a", ukma_data_id="ud-a", status="FINISHED", description="Опис"),
+            ru_course("ru-c", ukma_data_id="ud-c"),
+            ru_course("ru-moved", title="Стара назва", ukma_data_id="ud-moved"),
+            ru_course("ru-removed", title="Зниклий", ukma_data_id="ud-removed"),
         ],
         offerings=[
             _ru_offering(
@@ -1052,7 +989,7 @@ def test_the_builder_stays_linear_in_the_catalog_size():
         ud_course_id = f"ud-{i:05d}"
         ru_course_id = f"ru-{i:05d}"
         ud_courses.append(_ud_course(ud_course_id))
-        ru_courses.append(_ru_course(ru_course_id, ukma_data_id=ud_course_id, status="FINISHED"))
+        ru_courses.append(ru_course(ru_course_id, ukma_data_id=ud_course_id, status="FINISHED"))
         for j in range(offerings_per_course):
             saz_code = f"{i * offerings_per_course + j:06d}"
             ud_offering_id = f"ud-offering-{i}-{j}"
@@ -1075,18 +1012,18 @@ def test_the_builder_stays_linear_in_the_catalog_size():
         courses=ud_courses,
         offerings=ud_offerings,
     )
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[_ru_department()],
         courses=ru_courses,
         offerings=ru_offerings,
     )
-    offerings = _CountingOfferings(dict(ru.offerings))
+    offerings = CountingOfferings(dict(ru.offerings))
     ru = replace(ru, offerings=offerings)
 
     started = time.perf_counter()
     drafts, _ = _propose(ud, ru)
     elapsed = time.perf_counter() - started
 
-    assert len(_by_kind(drafts, "change_course")) == courses
+    assert len(by_kind(drafts, "change_course")) == courses
     assert offerings.values_calls <= 2
     assert elapsed < 5.0
