@@ -60,7 +60,7 @@ beforeEach(() => {
 
 describe("useInfiniteInstructors", () => {
 	describe("Query Params", () => {
-		it("should omit empty search, courseOfferingId, and specialityId", () => {
+		it("should omit empty search and courseOfferingId", () => {
 			renderHook(() => useInfiniteInstructors());
 
 			expect(lastCallParams()).toEqual({ page_size: 20 });
@@ -71,7 +71,6 @@ describe("useInfiniteInstructors", () => {
 				useInfiniteInstructors({
 					search: "Іван",
 					courseOfferingId: "offering-1",
-					specialityId: "spec-1",
 				}),
 			);
 
@@ -79,7 +78,6 @@ describe("useInfiniteInstructors", () => {
 				page_size: 20,
 				search: "Іван",
 				course_offering_id: "offering-1",
-				speciality_id: "spec-1",
 			});
 		});
 

@@ -53,11 +53,7 @@ describe("InstructorMultiSelect", () => {
 	describe("Selected Chips", () => {
 		it("should show the placeholder when nothing is selected", () => {
 			renderWithProviders(
-				<InstructorMultiSelect
-					value={[]}
-					onChange={vi.fn()}
-					placeholder="Обрати викладача…"
-				/>,
+				<InstructorMultiSelect value={[]} onChange={vi.fn()} />,
 			);
 
 			expect(screen.getByText("Обрати викладача…")).toBeInTheDocument();
@@ -186,32 +182,6 @@ describe("InstructorMultiSelect", () => {
 			await user.click(within(list).getByText("Алексенко Іван"));
 
 			expect(onChange).toHaveBeenCalledWith([]);
-		});
-	});
-
-	describe("maxSelected", () => {
-		it("should not add beyond the cap", async () => {
-			const user = userEvent.setup();
-			const onChange = vi.fn();
-			const a = createMockInstructor({ id: "a", last_name: "Алексенко" });
-			const b = createMockInstructor({ id: "b", last_name: "Борисенко" });
-			mockInstructors([a, b]);
-
-			renderWithProviders(
-				<InstructorMultiSelect
-					value={["a"]}
-					onChange={onChange}
-					initialOptions={[a]}
-					maxSelected={1}
-					data-testid="instructor-select"
-				/>,
-			);
-
-			await user.click(screen.getByRole("combobox"));
-			const list = await screen.findByTestId("instructor-select-list");
-			await user.click(within(list).getByText("Борисенко Іван"));
-
-			expect(onChange).not.toHaveBeenCalled();
 		});
 	});
 

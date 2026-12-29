@@ -21,7 +21,6 @@ interface RatingVotesProps {
 	initialDownvotes?: number;
 	initialUserVote?: RatingVoteStrType | null;
 	disabledReason?: string;
-	inline?: boolean;
 }
 
 interface VoteProps {
@@ -110,7 +109,6 @@ export function RatingVotes({
 	initialDownvotes = 0,
 	initialUserVote = null,
 	disabledReason,
-	inline = false,
 }: Readonly<RatingVotesProps>) {
 	const queryClient = useQueryClient();
 	const [userVote, setUserVote] = useState<RatingVoteStrType | null>(
@@ -184,12 +182,8 @@ export function RatingVotes({
 	const upActive = userVote === RatingVoteStrType.UPVOTE;
 	const downActive = userVote === RatingVoteStrType.DOWNVOTE;
 
-	const wrapperClass = inline
-		? "flex items-center gap-1"
-		: "flex items-center gap-1 mt-3 justify-end";
-
 	return (
-		<div className={wrapperClass}>
+		<div className="flex items-center gap-1">
 			<Vote
 				isUpvote
 				count={upvotes}

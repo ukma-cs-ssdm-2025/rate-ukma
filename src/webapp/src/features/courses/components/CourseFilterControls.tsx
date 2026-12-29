@@ -295,13 +295,10 @@ export function SelectFilters({
 					options,
 					contentClassName,
 					useCombobox,
-					disabled,
-					disabledMessage,
 				}) => {
 					const currentValue = getSelectValue(key);
 					const testId = SELECT_FILTER_TEST_IDS[key];
-					const isDisabled = disabled || options.length === 0;
-					const shownPlaceholder = disabledMessage ?? placeholder;
+					const isDisabled = options.length === 0;
 
 					if (key === "instructor") {
 						return (
@@ -325,7 +322,7 @@ export function SelectFilters({
 							onValueChange={(nextValue) => {
 								onSelectChange(key, nextValue);
 							}}
-							placeholder={shownPlaceholder}
+							placeholder={placeholder}
 							searchPlaceholder="Пошук..."
 							emptyText="Нічого не знайдено."
 							disabled={isDisabled}
@@ -342,13 +339,13 @@ export function SelectFilters({
 							disabled={isDisabled}
 						>
 							<SelectTrigger className="w-full" data-testid={testId}>
-								<SelectValue placeholder={shownPlaceholder} />
+								<SelectValue placeholder={placeholder} />
 							</SelectTrigger>
 							<SelectContent
 								className={contentClassName}
-								data-testid={testId ? `${testId}-content` : undefined}
+								data-testid={`${testId}-content`}
 							>
-								<SelectItem value="all">{shownPlaceholder}</SelectItem>
+								<SelectItem value="all">{placeholder}</SelectItem>
 								{options.map((option) => (
 									<SelectItem key={option.value} value={option.value}>
 										{option.label}

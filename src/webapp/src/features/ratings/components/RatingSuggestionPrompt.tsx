@@ -1,6 +1,5 @@
 import { useId, useState } from "react";
 
-import { cn } from "@/lib/utils";
 import { useRatingFlowEnabled } from "../hooks/useRatingFlowEnabled";
 import { useRatingSuggestions } from "../hooks/useRatingSuggestions";
 import type { RatingSuggestion } from "@/lib/api/generated";
@@ -11,12 +10,10 @@ import { RatingSuggestions } from "./RatingSuggestions";
 
 interface RatingSuggestionPromptProps {
 	readonly excludeCourse?: string;
-	readonly className?: string;
 }
 
 export function RatingSuggestionPrompt({
 	excludeCourse,
-	className,
 }: RatingSuggestionPromptProps) {
 	const titleId = useId();
 	const flowEnabled = useRatingFlowEnabled();
@@ -35,10 +32,7 @@ export function RatingSuggestionPrompt({
 	return (
 		<>
 			{items.length > 0 && (
-				<section
-					aria-labelledby={titleId}
-					className={cn("space-y-3", className)}
-				>
+				<section aria-labelledby={titleId} className="space-y-3">
 					<h2 id={titleId} className="text-lg font-semibold">
 						Що оцінити далі
 					</h2>

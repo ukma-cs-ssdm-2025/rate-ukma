@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import replace
-
 import pytest
 
 from rating_app.application_schemas import ukma_data_api as ud
@@ -13,13 +11,10 @@ from rating_app.sync.matching import (
     resolve_course,
 )
 from rating_app.sync.snapshot import (
-    RateUkmaSnapshot,
-    RuCourse,
     RuDepartment,
-    RuFaculty,
-    RuOffering,
     UkmaDataSnapshot,
 )
+from rating_app.tests.sync_snapshots import ru_course, ru_offering, ru_snapshot
 
 
 def _term(*, academic_year: int = 2025, season: str = "FALL") -> ud.Term:
@@ -141,47 +136,6 @@ def _ud_faculty(faculty_id: str, *, name: str) -> ud.Faculty:
     )
 
 
-def _ru_course(course_id: str, *, department_id: str = "ru-dept") -> RuCourse:
-    return RuCourse(
-        id=course_id,
-        title=f"Course {course_id}",
-        department_id=department_id,
-        education_level="BACHELOR",
-        status="ACTIVE",
-        description="",
-        ukma_data_id=None,
-        ratings=0,
-    )
-
-
-def _ru_offering(
-    offering_id: str,
-    *,
-    code: str = "123456",
-    course_id: str = "ru-course",
-    ukma_data_id: str | None = None,
-) -> RuOffering:
-    return RuOffering(
-        id=offering_id,
-        code=code,
-        course_id=course_id,
-        semester_year=2025,
-        semester_term="FALL",
-        exam_type="EXAM",
-        study_year=1,
-        max_students=30,
-        max_groups=1,
-        group_size_min=5,
-        group_size_max=30,
-        ukma_data_id=ukma_data_id,
-        terms=(),
-        specialities=(),
-        instructor_links=(),
-        ratings=0,
-        planned=0,
-    )
-
-
 def _ru_department(
     department_id: str,
     *,
@@ -194,15 +148,6 @@ def _ru_department(
         faculty_id="ru-fac",
         ukma_data_id=ukma_data_id,
     )
-
-
-def _ru_faculty(
-    faculty_id: str,
-    *,
-    name: str,
-    ukma_data_id: str | None = None,
-) -> RuFaculty:
-    return RuFaculty(id=faculty_id, name=name, ukma_data_id=ukma_data_id)
 
 
 def _ud_snapshot(
@@ -220,23 +165,6 @@ def _ud_snapshot(
         courses={row.id: row for row in courses or []},
         offerings={row.id: row for row in offerings or []},
         data_updated_at=None,
-    )
-
-
-def _ru_snapshot(
-    *,
-    faculties: list[RuFaculty] | None = None,
-    departments: list[RuDepartment] | None = None,
-    courses: list[RuCourse] | None = None,
-    offerings: list[RuOffering] | None = None,
-) -> RateUkmaSnapshot:
-    return RateUkmaSnapshot(
-        faculties={row.id: row for row in faculties or []},
-        departments={row.id: row for row in departments or []},
-        courses={row.id: row for row in courses or []},
-        offerings={row.id: row for row in offerings or []},
-        instructors={},
-        speciality_names=frozenset(),
     )
 
 
@@ -265,11 +193,11 @@ def test_course_majority_keeps_a_stored_link_that_was_merged_away_on_a_tie():
             _ud_offering("ud-2", course_id="ud-a"),
         ],
     )
-    ru = _ru_snapshot(
-        courses=[replace(_ru_course("ru-course"), ukma_data_id="ud-old")],
+    ru = ru_snapshot(
+        courses=[ru_course(title="Course ru-course", ukma_data_id="ud-old")],
         offerings=[
-            _ru_offering("ru-1", course_id="ru-course"),
-            _ru_offering("ru-2", course_id="ru-course"),
+            ru_offering("ru-1", course_id="ru-course", code="123456"),
+            ru_offering("ru-2", course_id="ru-course", code="123456"),
         ],
     )
 
@@ -280,7 +208,7 @@ def test_course_majority_keeps_a_stored_link_that_was_merged_away_on_a_tie():
 
 def test_match_departments_skips_a_name_two_rate_ukma_rows_share():
     ud_snapshot = _ud_snapshot(departments=[_ud_department("ud-dept", name="Кафедра даних")])
-    ru = _ru_snapshot(
+    ru = ru_snapshot(
         departments=[
             _ru_department("ru-1", name="Кафедра даних"),
             _ru_department("ru-2", name="Кафедра даних"),
@@ -297,7 +225,7 @@ def test_match_departments_skips_a_name_two_ukma_data_rows_share():
             _ud_department("ud-2", name="Кафедра даних"),
         ]
     )
-    ru = _ru_snapshot(departments=[_ru_department("ru-dept", name="Кафедра даних")])
+    ru = ru_snapshot(departments=[_ru_department("ru-dept", name="Кафедра даних")])
 
     assert match_departments(ud_snapshot, ru) == {}
 

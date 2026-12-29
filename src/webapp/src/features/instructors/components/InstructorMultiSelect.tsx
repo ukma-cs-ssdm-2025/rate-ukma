@@ -29,13 +29,6 @@ interface InstructorMultiSelectProps {
 	readonly initialOptions?: readonly Instructor[];
 	readonly courseOfferingId?: string;
 	readonly courseId?: string;
-	readonly specialityId?: string;
-	readonly placeholder?: string;
-	readonly searchPlaceholder?: string;
-	readonly emptyText?: string;
-	readonly disabled?: boolean;
-	readonly maxSelected?: number;
-	readonly className?: string;
 	readonly "data-testid"?: string;
 }
 
@@ -46,13 +39,6 @@ function InstructorMultiSelect({
 	initialOptions = [],
 	courseOfferingId,
 	courseId,
-	specialityId,
-	placeholder = "Обрати викладача…",
-	searchPlaceholder = "Пошук викладача…",
-	emptyText = "Викладачів не знайдено.",
-	disabled = false,
-	maxSelected,
-	className,
 	"data-testid": testId,
 }: InstructorMultiSelectProps) {
 	const [open, setOpen] = React.useState(false);
@@ -75,21 +61,16 @@ function InstructorMultiSelect({
 			search: debouncedSearch || undefined,
 			courseOfferingId,
 			courseId,
-			specialityId,
 			enabled: open,
 		});
 
 	const optionsById = React.useMemo(() => {
 		const map = new Map<string, Instructor>();
 		for (const option of initialOptions) {
-			if (option.id) {
-				map.set(option.id, option);
-			}
+			map.set(option.id, option);
 		}
 		for (const option of allInstructors) {
-			if (option.id) {
-				map.set(option.id, option);
-			}
+			map.set(option.id, option);
 		}
 		return map;
 	}, [initialOptions, allInstructors]);
@@ -109,7 +90,7 @@ function InstructorMultiSelect({
 			}
 
 			for (const option of [...initialOptions, ...allInstructors]) {
-				if (!option.id || !selectedSet.has(option.id)) {
+				if (!selectedSet.has(option.id)) {
 					continue;
 				}
 
@@ -124,16 +105,10 @@ function InstructorMultiSelect({
 	}, [initialOptions, allInstructors, selectedSet]);
 
 	const toggleValue = (instr: Instructor) => {
-		if (!instr.id) {
-			return;
-		}
-		const id = instr.id;
+		const { id } = instr;
 
 		if (selectedSet.has(id)) {
 			onChange(value.filter((v) => v !== id));
-			return;
-		}
-		if (maxSelected !== undefined && value.length >= maxSelected) {
 			return;
 		}
 		setSelectedOptionsById((current) => {
@@ -155,39 +130,29 @@ function InstructorMultiSelect({
 
 	const selectedInstructors = value
 		.map((id) => selectedOptionsById.get(id) ?? optionsById.get(id))
-		.filter(
-			(instr): instr is Instructor & { id: string } =>
-				instr !== undefined && Boolean(instr.id),
-		);
+		.filter((instr) => instr !== undefined);
 
 	return (
 		<Popover open={open} onOpenChange={setOpen} modal>
 			<PopoverTrigger asChild>
 				<div
 					role="combobox"
-					tabIndex={disabled ? -1 : 0}
+					tabIndex={0}
 					aria-expanded={open}
 					aria-haspopup="listbox"
 					aria-controls={listId}
-					aria-disabled={disabled || undefined}
 					onKeyDown={(event) => {
-						if (disabled) {
-							return;
-						}
 						if (event.key === "Enter" || event.key === " ") {
 							event.preventDefault();
 							setOpen(!open);
 						}
 					}}
-					className={cn(
-						"border-input data-[placeholder]:text-muted-foreground [&_svg:not([class*='text-'])]:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 dark:bg-input/30 dark:hover:bg-input/50 flex min-h-9 w-full cursor-pointer flex-wrap items-center gap-1 rounded-md border bg-transparent px-3 py-1.5 text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
-						className,
-					)}
+					className="border-input data-[placeholder]:text-muted-foreground [&_svg:not([class*='text-'])]:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 dark:bg-input/30 dark:hover:bg-input/50 flex min-h-9 w-full cursor-pointer flex-wrap items-center gap-1 rounded-md border bg-transparent px-3 py-1.5 text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px]"
 					data-testid={testId}
 				>
 					{selectedInstructors.length === 0 ? (
 						<span className="text-muted-foreground truncate">
-							{placeholder}
+							Обрати викладача…
 						</span>
 					) : (
 						selectedInstructors.map((instr) => (
@@ -224,7 +189,7 @@ function InstructorMultiSelect({
 					<CommandInput
 						value={searchTerm}
 						onValueChange={setSearchTerm}
-						placeholder={searchPlaceholder}
+						placeholder="Пошук викладача…"
 					/>
 					<CommandList
 						id={listId}
@@ -232,14 +197,11 @@ function InstructorMultiSelect({
 						data-testid={testId ? `${testId}-list` : undefined}
 					>
 						{!isLoading && allInstructors.length === 0 ? (
-							<CommandEmpty>{emptyText}</CommandEmpty>
+							<CommandEmpty>Викладачів не знайдено.</CommandEmpty>
 						) : null}
 						<CommandGroup>
 							{allInstructors.map((instr) => {
-								if (!instr.id) {
-									return null;
-								}
-								const id = instr.id;
+								const { id } = instr;
 								const isSelected = selectedSet.has(id);
 								return (
 									<CommandItem
@@ -276,4 +238,3 @@ function InstructorMultiSelect({
 }
 
 export { InstructorMultiSelect };
-export type { InstructorMultiSelectProps };
