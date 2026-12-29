@@ -188,6 +188,27 @@ export const crawlRun = Effect.fn("Crawl.crawlRun")(function* <E>(
 	);
 });
 
+/** Ends the source's runs still open as failed, each with its report. */
+const failOpenRuns = Effect.fn("Crawl.failOpenRuns")(function* (
+	source: string,
+) {
+	const store = yield* CrawlStore;
+
+	for (const run of yield* store.openRuns(source)) {
+		const report = yield* store.report(run.id);
+
+		yield* store.finishRun(run.id, "failed", report);
+
+		yield* Effect.logInfo("Run finished", report).pipe(
+			Effect.annotateLogs({
+				run_id: String(run.id),
+				source_part: run.sourcePart,
+				status: "failed",
+			}),
+		);
+	}
+});
+
 /** How many of the latest academic years every crawl covers: the current one
  *  and the one before it, or the next once САЗ lists it. Older years change
  *  rarely. */
@@ -275,7 +296,11 @@ export const crawlYears = Effect.fn("Crawl.crawlYears")(function* () {
 		resumed: resumed.length > 0,
 	});
 
-	const results = yield* Effect.forEach(runs, (run) => crawlRun(run, source));
+	// A failed sign-in ends the runs still waiting too: left open, they would
+	// resume an hour later and send the password again.
+	const results = yield* Effect.forEach(runs, (run) =>
+		crawlRun(run, source),
+	).pipe(Effect.tapErrorTag("SazSignInFailed", () => failOpenRuns(SAZ_SOURCE)));
 
 	yield* Effect.logInfo(
 		"Crawl finished",

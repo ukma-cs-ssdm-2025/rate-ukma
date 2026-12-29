@@ -383,7 +383,7 @@ describe("crawlYears", () => {
 		}).pipe(Effect.provide([store.layer, saz.layer]));
 	});
 
-	it.effect("fails the run and stops when the sign-in fails", () => {
+	it.effect("fails every run and stops when the sign-in fails", () => {
 		const store = makeMemoryStore();
 
 		const saz = makeFakeSaz({
@@ -395,9 +395,12 @@ describe("crawlYears", () => {
 		return Effect.gen(function* () {
 			const exit = yield* Effect.exit(crawlYears());
 
+			// The run still waiting ends too: left open, it would resume an hour
+			// later and post the password again.
 			assert.isTrue(Exit.isFailure(exit));
 			assert.deepStrictEqual(store.finished, [
 				{ sourcePart: "saz-courses:2031-32", status: "failed" },
+				{ sourcePart: "saz-courses:2032-33", status: "failed" },
 			]);
 			assert.notInclude(saz.fetched, "/course/100001/students");
 		}).pipe(Effect.provide([store.layer, saz.layer]));
