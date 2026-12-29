@@ -270,12 +270,34 @@ export const crawlYears = Effect.fn("Crawl.crawlYears")(function* () {
 
 	const runs = resumed.length > 0 ? resumed : yield* startRuns;
 
+	const failOpenRuns = store
+		.openRuns(SAZ_SOURCE)
+		.pipe(
+			Effect.flatMap(
+				Effect.forEach(({ id }) =>
+					store
+						.report(id)
+						.pipe(
+							Effect.flatMap((report) => store.finishRun(id, "failed", report)),
+						),
+				),
+			),
+		);
+
 	yield* Effect.logInfo("Crawl started", {
 		runs: runs.length,
 		resumed: resumed.length > 0,
 	});
 
-	const results = yield* Effect.forEach(runs, (run) => crawlRun(run, source));
+	const results = yield* Effect.forEach(runs, (run) =>
+		crawlRun(run, source),
+	).pipe(
+		// The worker goes on after a passing sign-in failure. A run left open
+		// would resume, and post the password, `RESUME_AFTER` this try.
+		Effect.tapErrorTag("SazSignInFailed", ({ passing }) =>
+			passing === true ? failOpenRuns : Effect.void,
+		),
+	);
 
 	yield* Effect.logInfo(
 		"Crawl finished",

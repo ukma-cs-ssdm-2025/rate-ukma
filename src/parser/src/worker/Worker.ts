@@ -38,11 +38,13 @@ export const WorkerLive = Layer.effectDiscard(
 
 		// A crash, such as a lost database, leaves the runs open, so a later try
 		// resumes them. `false` after a failed sign-in, which is not tried again,
-		// as each try would send the password.
+		// as each try would send the password, unless the failure is passing.
 		const crawl = crawlYears().pipe(
 			Effect.as(true),
 			Effect.catchTag("SazSignInFailed", (error) =>
-				Effect.logError("Crawl failed", error).pipe(Effect.as(false)),
+				Effect.logError("Crawl failed", error).pipe(
+					Effect.as(error.passing === true),
+				),
 			),
 			Effect.sandbox,
 			Effect.tapError((cause) =>
@@ -120,7 +122,7 @@ export const WorkerLive = Layer.effectDiscard(
 			Effect.as(true),
 			Effect.catchTag("SmartSignInFailed", (error) =>
 				Effect.logError("smart.ukma crawl failed", error).pipe(
-					Effect.as(false),
+					Effect.as(error.passing === true),
 				),
 			),
 			Effect.catchCause((cause) =>

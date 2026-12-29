@@ -61,7 +61,7 @@ Database:
 - A migration must work with the image that is still running. Add tables and columns first; drop or rename them in a later PR, after no deployed code reads them (expand, then contract).
 - Advisory-lock keys go in `src/db/locks.ts` as named constants. A migration or test that needs a key interpolates the constant, never repeats the number. Prefer `pg_advisory_xact_lock`, which commit releases, as `ChangeLog.withTurn` does. A lock that spans transactions, such as the crawl's, is a session lock: take and release it on one reserved connection, since a pooled query may run on another session.
 - A worker step is safe to run twice: queue inserts use `ON CONFLICT`, snapshots dedupe by hash, a crashed run resumes instead of restarting, and `reparse` rebuilds from snapshots. A crash between two statements must not need a manual fix.
-- Every request to another system has a timeout and a capped, spaced retry, as `SazClient` and `SmartClient` have (`SAZ_REQUEST_TIMEOUT`, `SAZ_REQUEST_GAP`, `SMART_REQUEST_TIMEOUT`, `SMART_REQUEST_GAP`). Retry each request step, not a multi-step sign-in around it, and never retry a failed sign-in: each try sends the password again.
+- Every request to another system has a timeout and a capped, spaced retry, as `SazClient` and `SmartClient` have (`SAZ_REQUEST_TIMEOUT`, `SAZ_REQUEST_GAP`, `SMART_REQUEST_TIMEOUT`, `SMART_REQUEST_GAP`). Retry each request step, not a multi-step sign-in around it, and never retry a failed sign-in: each try sends the password again. A failed sign-in stops that source until the worker restarts, except a 5xx from the app itself after Microsoft accepted the account (`passing`): the next regular crawl signs in again, and no run stays open, since an open one resumes after an hour.
 
 Tests:
 

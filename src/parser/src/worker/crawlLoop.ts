@@ -1,7 +1,8 @@
 import { Clock, DateTime, Duration, Effect } from "effect";
 
 /** The steps the crawl loop runs. `nextWait` takes the time of this worker's
- *  last try, if any; `crawl` succeeds with `false` after a failed sign-in. */
+ *  last try, if any; `crawl` succeeds with `false` after a failed sign-in that
+ *  must not be tried again. */
 export interface CrawlSteps<RWait, RCrawl, RParse> {
 	/** The system crawled, for the logs: `САЗ` or `smart.ukma`. */
 	readonly source: string;
