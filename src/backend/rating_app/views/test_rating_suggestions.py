@@ -1,3 +1,5 @@
+from django.urls import reverse
+
 import pytest
 from freezegun import freeze_time
 
@@ -35,7 +37,7 @@ def test_suggestions_only_include_eligible_enrolled_unrated_offerings(
     rating_factory(student=student, course_offering=rated)
     enrolled("Another student's course", current, owner=student_factory())
 
-    response = token_client.get("/api/v1/students/me/rating-suggestions/")
+    response = token_client.get(reverse("student-rating-suggestions"))
     assert response.status_code == 200
     data = response.json()
     assert [item["course_id"] for item in data] == [str(rare.id), str(popular.id), str(older.id)]
@@ -44,7 +46,7 @@ def test_suggestions_only_include_eligible_enrolled_unrated_offerings(
     assert data[0]["ratings_count"] == 1
 
     excluded = token_client.get(
-        "/api/v1/students/me/rating-suggestions/", {"exclude_course": str(rare.id)}
+        reverse("student-rating-suggestions"), {"exclude_course": str(rare.id)}
     )
     assert excluded.status_code == 200
     assert [item["course_id"] for item in excluded.json()] == [str(popular.id), str(older.id)]
@@ -53,7 +55,7 @@ def test_suggestions_only_include_eligible_enrolled_unrated_offerings(
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_suggestions_require_student_record(token_client):
-    response = token_client.get("/api/v1/students/me/rating-suggestions/")
+    response = token_client.get(reverse("student-rating-suggestions"))
     assert response.status_code == 403
 
 
@@ -62,6 +64,6 @@ def test_suggestions_require_student_record(token_client):
 def test_suggestions_reject_malformed_excluded_course(token_client, student_factory):
     student_factory(user=token_client.user)
     response = token_client.get(
-        "/api/v1/students/me/rating-suggestions/", {"exclude_course": "invalid"}
+        reverse("student-rating-suggestions"), {"exclude_course": "invalid"}
     )
     assert response.status_code == 400

@@ -21,7 +21,7 @@ def test_get_courses_stats_requires_student_record(token_client):
     # Arrange - user without student record
 
     # Act
-    response = token_client.get("/api/v1/students/me/courses/")
+    response = token_client.get(reverse("student-courses-stats"))
 
     # Assert
     assert response.status_code == 403
@@ -62,7 +62,7 @@ def test_get_courses_stats_returns_multiple_offerings_same_course(
     )
 
     # Act
-    response = token_client.get("/api/v1/students/me/courses/")
+    response = token_client.get(reverse("student-courses-stats"))
 
     # Assert
     assert response.status_code == 200
@@ -114,7 +114,7 @@ def test_get_courses_stats_excludes_other_students_courses(
     enrollment_factory(student=other_student, offering=offering2)
 
     # Act
-    response = token_client.get("/api/v1/students/me/courses/")
+    response = token_client.get(reverse("student-courses-stats"))
 
     # Assert
     assert response.status_code == 200
@@ -146,7 +146,7 @@ def test_get_courses_stats_serializes_response_correctly(
     )
 
     # Act
-    response = token_client.get("/api/v1/students/me/courses/")
+    response = token_client.get(reverse("student-courses-stats"))
 
     # Assert
     assert response.status_code == 200
@@ -201,7 +201,7 @@ def test_get_courses_stats_cannot_rate_before_midpoint(token_client, create_stud
     create_student_course_setup()
 
     # Act
-    response = token_client.get("/api/v1/students/me/courses/")
+    response = token_client.get(reverse("student-courses-stats"))
 
     # Assert
     assert response.status_code == 200
@@ -222,7 +222,7 @@ def test_get_courses_stats_cannot_rate_just_before_midpoint(
     create_student_course_setup()
 
     # Act
-    response = token_client.get("/api/v1/students/me/courses/")
+    response = token_client.get(reverse("student-courses-stats"))
 
     # Assert
     assert response.status_code == 200
@@ -240,7 +240,7 @@ def test_get_courses_stats_can_rate_at_midpoint(token_client, create_student_cou
     create_student_course_setup()
 
     # Act
-    response = token_client.get("/api/v1/students/me/courses/")
+    response = token_client.get(reverse("student-courses-stats"))
 
     # Assert
     assert response.status_code == 200
@@ -266,7 +266,7 @@ def test_get_courses_stats_can_rate_past_semester(
     _current_semester = semester_factory(term=DEFAULT_TERM, year=DEFAULT_YEAR)
 
     # Act
-    response = token_client.get("/api/v1/students/me/courses/")
+    response = token_client.get(reverse("student-courses-stats"))
 
     # Assert
     assert response.status_code == 200
@@ -307,7 +307,7 @@ def test_get_courses_stats_multiple_offerings_different_can_rate(
     enrollment_factory(student=student, offering=future_offering)
 
     # Act
-    response = token_client.get("/api/v1/students/me/courses/")
+    response = token_client.get(reverse("student-courses-stats"))
 
     # Assert
     assert response.status_code == 200
@@ -349,7 +349,7 @@ def test_get_courses_stats_rated_course_still_shows_can_rate(
     )
 
     # Act
-    response = token_client.get("/api/v1/students/me/courses/")
+    response = token_client.get(reverse("student-courses-stats"))
 
     # Assert
     assert response.status_code == 200
@@ -387,14 +387,14 @@ def test_student_courses_response_is_cached_between_calls(
 
     course_id = str(course.id)
 
-    response1 = token_client.get("/api/v1/students/me/courses/")
+    response1 = token_client.get(reverse("student-courses-stats"))
     assert response1.status_code == 200
     assert response1.json()[0]["id"] == course_id
 
     # Remove the course from the DB to prove the second response is cached
     course.delete()
 
-    response2 = token_client.get("/api/v1/students/me/courses/")
+    response2 = token_client.get(reverse("student-courses-stats"))
     assert response2.status_code == 200
     assert response2.json()[0]["id"] == course_id  # stale data — still cached
 
@@ -425,7 +425,7 @@ def test_student_courses_cache_is_busted_after_version_bump(
     enrollment_factory(student=student, offering=offering)
 
     # Warm the cache: offering not yet rated
-    response1 = token_client.get("/api/v1/students/me/courses/")
+    response1 = token_client.get(reverse("student-courses-stats"))
     assert response1.status_code == 200
     assert response1.json()[0]["offerings"][0]["rated"] is None
 
@@ -439,14 +439,14 @@ def test_student_courses_cache_is_busted_after_version_bump(
     )
 
     # Without cache bust the stale cached response would still show rated=None
-    stale = token_client.get("/api/v1/students/me/courses/")
+    stale = token_client.get(reverse("student-courses-stats"))
     assert stale.json()[0]["offerings"][0]["rated"] is None
 
     # Bump the namespace — this is what RatingCacheInvalidator does on rating events
     mock_cache_manager.bump_version(student_ratings_namespace(str(student.id)))
 
     # Now the endpoint must return fresh data
-    fresh = token_client.get("/api/v1/students/me/courses/")
+    fresh = token_client.get(reverse("student-courses-stats"))
     assert fresh.status_code == 200
     offering_data = fresh.json()[0]["offerings"][0]
     assert offering_data["rated"] is not None
@@ -479,7 +479,7 @@ def test_get_courses_stats_returns_m2m_instructors_on_rated(
     )
     rating.instructors.set([instructor])
 
-    response = token_client.get("/api/v1/students/me/courses/")
+    response = token_client.get(reverse("student-courses-stats"))
 
     assert response.status_code == 200
     rated = response.json()[0]["offerings"][0]["rated"]

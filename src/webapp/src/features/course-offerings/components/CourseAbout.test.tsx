@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { render, screen } from "@/test-utils/render";
 import { CourseAbout, offeringExamType, offeringLoad } from "./CourseAbout";
@@ -11,9 +11,17 @@ import {
 } from "@/test-utils/factories";
 import userEvent from "@testing-library/user-event";
 
-vi.mock("@/lib/hooks/useMediaQuery", () => ({
-	useMediaQuery: () => true,
-}));
+beforeEach(() => {
+	vi.mocked(globalThis.matchMedia).mockImplementation(
+		(query: string) =>
+			({
+				matches: true,
+				media: query,
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+			}) as unknown as MediaQueryList,
+	);
+});
 
 function offering(over: Partial<CourseOffering> = {}): CourseOffering {
 	return createMockOffering({

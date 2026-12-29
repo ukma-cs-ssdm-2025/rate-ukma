@@ -111,6 +111,18 @@ indent-style = "space"
 skip-magic-trailing-comma = false
 line-ending = "auto"
 
+[tool.ruff.lint.flake8-pytest-style]
+# Broad exceptions need `match=`: anything can raise them, so the type alone proves little.
+raises-extend-require-match-for = [
+    "RuntimeError",
+    "LookupError",
+    "KeyError",
+    "TypeError",
+    "FileNotFoundError",
+    "django.db.IntegrityError",
+    "django.core.management.base.CommandError",
+]
+
 [tool.ruff.lint.isort]
 known-first-party = ["rateukma", "rating_app", "scraper"]
 section-order = [

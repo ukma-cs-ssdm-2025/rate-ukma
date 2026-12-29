@@ -19,7 +19,7 @@ def test_course_grouper_handles_file_not_found():
         output_path = Path(temp_dir) / "output.jsonl"
 
         # Act & Assert
-        with pytest.raises(FileNotFoundError):
+        with pytest.raises(FileNotFoundError, match="Input file not found"):
             grouper.group_courses(non_existent_file, output_path)
 
 

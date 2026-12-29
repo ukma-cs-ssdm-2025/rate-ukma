@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { StudentRatingsDetailed } from "@/lib/api/generated";
-import { sendProductEvent } from "@/lib/events/sendProductEvent";
+import { eventsCreate } from "@/lib/api/generated";
 import { testIds } from "@/lib/test-ids";
 import { renderWithProviders } from "@/test-utils/render";
 import { CANNOT_RATE_TOOLTIP_TEXT } from "../definitions/ratingDefinitions";
@@ -12,6 +12,11 @@ import {
 	createMockInlineRatingDetailed,
 	createMockStudentRating,
 } from "@/test-utils/factories";
+
+vi.mock("@/lib/api/generated", async () => ({
+	...(await vi.importActual("@/lib/api/generated")),
+	eventsCreate: vi.fn().mockResolvedValue(undefined),
+}));
 
 vi.mock("@tanstack/react-router", async () => {
 	const actual = await vi.importActual("@tanstack/react-router");
@@ -22,10 +27,6 @@ vi.mock("@tanstack/react-router", async () => {
 		),
 	};
 });
-
-vi.mock("@/lib/events/sendProductEvent", () => ({
-	sendProductEvent: vi.fn(),
-}));
 
 function makeCourse(
 	overrides?: Partial<StudentRatingsDetailed>,
@@ -134,7 +135,7 @@ describe("MyRatingCard", () => {
 		"reports the form opened from %s",
 		async (_label, course, button, name) => {
 			// Arrange
-			vi.mocked(sendProductEvent).mockClear();
+			vi.mocked(eventsCreate).mockClear();
 			renderWithProviders(
 				<MyRatingCard course={course} onRatingChanged={vi.fn()} />,
 			);
@@ -143,8 +144,8 @@ describe("MyRatingCard", () => {
 			await userEvent.click(screen.getByRole("button", { name: button }));
 
 			// Assert
-			expect(sendProductEvent).toHaveBeenCalledOnce();
-			expect(sendProductEvent).toHaveBeenCalledWith({
+			expect(eventsCreate).toHaveBeenCalledOnce();
+			expect(eventsCreate).toHaveBeenCalledWith({
 				name,
 				page: "/my-ratings",
 				course: "course-1",

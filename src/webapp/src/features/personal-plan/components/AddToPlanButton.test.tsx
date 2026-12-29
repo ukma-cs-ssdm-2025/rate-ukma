@@ -1,19 +1,20 @@
-import { render, screen } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getStudentsMePlanRetrieveQueryKey } from "@/lib/api/generated";
 import type { PlanYear } from "@/lib/api/generated";
 import { testIds } from "@/lib/test-ids";
+import { fakeApi, never } from "@/test-utils/api";
+import { renderWithProviders, screen } from "@/test-utils/render";
 import { AddToPlanButton } from "./AddToPlanButton";
 import type { PlanCandidate } from "./AddToPlanButton";
 
-const state = vi.hoisted(() => ({
-	flag: { enabled: true, isReady: true },
-	isStudent: true,
-	years: [] as PlanYear[],
-	isLoading: false,
-	add: vi.fn(),
-	remove: vi.fn(),
+const { fetcherMock } = vi.hoisted(() => ({ fetcherMock: vi.fn() }));
+
+vi.mock("@/lib/api/apiClient", async () => ({
+	...(await vi.importActual("@/lib/api/apiClient")),
+	authorizedFetcher: fetcherMock,
 }));
 
 vi.mock("@tanstack/react-router", async () => {
@@ -36,21 +37,6 @@ vi.mock("@tanstack/react-router", async () => {
 		),
 	};
 });
-vi.mock("@/lib/feature-flags/useFeatureFlag", () => ({
-	useFeatureFlagState: () => state.flag,
-}));
-vi.mock("@/lib/auth/useAuth", () => ({
-	useAuth: () => ({ isStudent: state.isStudent }),
-}));
-vi.mock("../hooks/usePersonalPlan", () => ({
-	usePersonalPlan: () => ({
-		years: state.years,
-		isLoading: state.isLoading,
-		actions: { add: state.add, remove: state.remove, isSaving: false },
-	}),
-}));
-vi.mock("./AddToPlanDialog", () => ({ AddToPlanDialog: () => null }));
-
 const COURSE: PlanCandidate = {
 	courseId: "game-theory",
 	title: "Теорія ігор",
@@ -87,103 +73,156 @@ function yearWith(
 	};
 }
 
+const PLAN_URL = "/api/v1/students/me/plan/";
+const COURSE_URL = "/api/v1/students/me/plan/courses/game-theory/";
+
+function servePlan(years: PlanYear[]) {
+	let current = years;
+	const plan = () => ({ plan_years: current, current_year_start: 2026 });
+	fetcherMock.mockImplementation(
+		fakeApi({
+			[`GET ${PLAN_URL}`]: plan,
+			[`PUT ${COURSE_URL}`]: () => {
+				current = [yearWith("main")];
+				return plan();
+			},
+			[`DELETE ${COURSE_URL}`]: () => {
+				current = [yearWith("none")];
+				return undefined;
+			},
+		}),
+	);
+}
+
+function render(
+	options: {
+		isStudent?: boolean;
+		flagOn?: boolean;
+		queryClient?: QueryClient;
+	} = {},
+) {
+	return renderWithProviders(<AddToPlanButton course={COURSE} />, {
+		auth: { isStudent: options.isStudent ?? true },
+		flags: { fe_personal_plan: options.flagOn ?? true },
+		queryClient: options.queryClient,
+	});
+}
+
+function withLoadedPlan(): QueryClient {
+	const queryClient = new QueryClient();
+	queryClient.setQueryData(getStudentsMePlanRetrieveQueryKey(), {
+		plan_years: [yearWith("none")],
+		current_year_start: 2026,
+	});
+	return queryClient;
+}
+
 beforeEach(() => {
-	state.flag = { enabled: true, isReady: true };
-	state.isStudent = true;
-	state.years = [];
-	state.isLoading = false;
-	state.add = vi.fn();
-	state.remove = vi.fn();
+	fetcherMock.mockReset();
+	servePlan([]);
 });
 
 describe("AddToPlanButton (US-5.1)", () => {
 	it("adds the course to the first open semester in one click", async () => {
-		state.years = [yearWith("none")];
-		render(<AddToPlanButton course={COURSE} />);
+		servePlan([yearWith("none")]);
+		render();
 
-		const button = screen.getByTestId(testIds.personalPlan.addToPlanButton);
+		const button = await screen.findByTestId(
+			testIds.personalPlan.addToPlanButton,
+		);
 		expect(button.textContent).toBe("Додати в 3 курс, осінь");
 
 		await userEvent.click(button);
-		expect(state.add).toHaveBeenCalledWith(
-			{ study_year: 3, semester_term: "FALL" },
-			"game-theory",
-			"MAIN",
-			expect.any(Function),
+
+		expect(
+			(await screen.findByTestId(testIds.personalPlan.inPlanButton))
+				.textContent,
+		).toBe("У ІНП: 3 курс, осінь");
+		expect(fetcherMock).toHaveBeenCalledWith(
+			expect.objectContaining({
+				url: COURSE_URL,
+				method: "PUT",
+				data: { study_year: 3, semester_term: "FALL", slot: "MAIN" },
+			}),
 		);
 	});
 
-	it("says the course is in the plan, with its year and semester, instead of offering to add it again", () => {
-		state.years = [yearWith("main")];
+	it("says the course is in the plan, with its year and semester, instead of offering to add it again", async () => {
+		servePlan([yearWith("main")]);
 
-		render(<AddToPlanButton course={COURSE} />);
+		render();
 
 		expect(
-			screen.getByTestId(testIds.personalPlan.inPlanButton).textContent,
+			(await screen.findByTestId(testIds.personalPlan.inPlanButton))
+				.textContent,
 		).toBe("У ІНП: 3 курс, осінь");
 		expect(
 			screen.queryByTestId(testIds.personalPlan.addToPlanButton),
 		).toBeNull();
 	});
 
-	it("labels a backup pick as backup", () => {
-		state.years = [yearWith("backup")];
+	it("labels a backup pick as backup", async () => {
+		servePlan([yearWith("backup")]);
 
-		render(<AddToPlanButton course={COURSE} />);
+		render();
 
 		expect(
-			screen.getByTestId(testIds.personalPlan.inPlanButton).textContent,
+			(await screen.findByTestId(testIds.personalPlan.inPlanButton))
+				.textContent,
 		).toBe("У ІНП: 3 курс, осінь, запасна");
 	});
 
 	it("removes the course from the plan through its menu", async () => {
-		state.years = [yearWith("main")];
-		render(<AddToPlanButton course={COURSE} />);
+		servePlan([yearWith("main")]);
+		render();
 
 		await userEvent.click(
-			screen.getByTestId(testIds.personalPlan.planMenuTrigger),
+			await screen.findByTestId(testIds.personalPlan.planMenuTrigger),
 		);
 		await userEvent.click(
 			await screen.findByRole("menuitem", { name: "Прибрати з ІНП" }),
 		);
 
-		expect(state.remove).toHaveBeenCalledWith(
-			"game-theory",
-			expect.any(Function),
-		);
+		expect(
+			await screen.findByTestId(testIds.personalPlan.addToPlanButton),
+		).toBeInTheDocument();
 	});
 
-	it("does not let the student change a mandatory course", () => {
-		state.years = [yearWith("main", true)];
+	it("does not let the student change a mandatory course", async () => {
+		servePlan([yearWith("main", true)]);
 
-		render(<AddToPlanButton course={COURSE} />);
+		render();
 
-		expect(screen.getByTestId(testIds.personalPlan.inPlanButton)).toBeTruthy();
+		expect(
+			await screen.findByTestId(testIds.personalPlan.inPlanButton),
+		).toBeTruthy();
 		expect(
 			screen.queryByTestId(testIds.personalPlan.planMenuTrigger),
 		).toBeNull();
 	});
 
 	it("shows nothing for a user who is not a student", () => {
-		state.isStudent = false;
-
-		const { container } = render(<AddToPlanButton course={COURSE} />);
+		const { container } = render({
+			isStudent: false,
+			queryClient: withLoadedPlan(),
+		});
 
 		expect(container.innerHTML).toBe("");
 	});
 
 	it("shows nothing while the feature flag is off", () => {
-		state.flag = { enabled: false, isReady: true };
-
-		const { container } = render(<AddToPlanButton course={COURSE} />);
+		const { container } = render({
+			flagOn: false,
+			queryClient: withLoadedPlan(),
+		});
 
 		expect(container.innerHTML).toBe("");
 	});
 
 	it("waits for the plan so a planned course never offers to add itself", () => {
-		state.isLoading = true;
+		fetcherMock.mockImplementation(fakeApi({ [`GET ${PLAN_URL}`]: never }));
 
-		const { container } = render(<AddToPlanButton course={COURSE} />);
+		const { container } = render();
 
 		expect(container.innerHTML).toBe("");
 	});

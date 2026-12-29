@@ -38,7 +38,7 @@ def test_ratings_list_counts_comments_and_votes_without_join_multiplication(
     rating_vote_factory(rating=rating, student=student_factory(), type=RatingVoteType.UPVOTE)
     rating_vote_factory(rating=rating, student=student_factory(), type=RatingVoteType.DOWNVOTE)
 
-    response = token_client.get(f"/api/v1/courses/{course.id}/ratings/")
+    response = token_client.get(reverse("course-ratings", kwargs={"course_id": course.id}))
 
     assert response.status_code == 200
 
@@ -79,7 +79,7 @@ def test_ratings_list_includes_last_three_comment_author_avatars(
             created_at=created_at + timedelta(seconds=index)
         )
 
-    response = token_client.get(f"/api/v1/courses/{course.id}/ratings/")
+    response = token_client.get(reverse("course-ratings", kwargs={"course_id": course.id}))
 
     assert response.status_code == 200
 
@@ -111,7 +111,7 @@ def test_ratings_list_pagination(
 
     total_ratings = 15
     rating_factory.create_batch(total_ratings, course_offering=offering)
-    url = f"/api/v1/courses/{course.id}/ratings/?page=2&page_size=5"
+    url = reverse("course-ratings", kwargs={"course_id": course.id}) + "?page=2&page_size=5"
 
     # Act
     response = token_client.get(url)
@@ -143,7 +143,7 @@ def test_create_rating(
     student = student_factory(user=token_client.user)
     enrollment_factory(offering=offering, student=student)  # must be enrolled
 
-    url = f"/api/v1/courses/{course.id}/ratings/"
+    url = reverse("course-ratings", kwargs={"course_id": course.id})
     payload = {
         "course_offering": str(offering.id),
         "difficulty": 4,
@@ -179,7 +179,7 @@ def test_create_rating_before_midterm_forbidden(
     student = student_factory(user=token_client.user)
     enrollment_factory(offering=offering, student=student)
 
-    url = f"/api/v1/courses/{course.id}/ratings/"
+    url = reverse("course-ratings", kwargs={"course_id": course.id})
     payload = {
         "course_offering": str(offering.id),
         "difficulty": 4,
@@ -210,7 +210,7 @@ def test_delete_rating(
     enrollment_factory(offering=offering, student=student)
     rating = rating_factory(course_offering=offering, student=student, difficulty=3, usefulness=4)
 
-    url = f"/api/v1/courses/{course.id}/ratings/{rating.id}/"
+    url = reverse("course-rating-detail", kwargs={"course_id": course.id, "rating_id": rating.id})
     response = token_client.delete(url)
     assert response.status_code == 204
 
@@ -230,7 +230,7 @@ def test_create_rating_not_enrolled(
     offering = course_offering_factory(course=course, semester=semester)
     student_factory(user=token_client.user)  # not-enrolled student
 
-    url = f"/api/v1/courses/{course.id}/ratings/"
+    url = reverse("course-ratings", kwargs={"course_id": course.id})
     payload = {
         "course_offering": str(offering.id),
         "difficulty": 4,
@@ -261,7 +261,9 @@ def test_update_rating_not_enrolled(
 
     foreign_rating = rating_factory(course_offering=offering, difficulty=3, usefulness=4)
 
-    url = f"/api/v1/courses/{course.id}/ratings/{foreign_rating.id}/"
+    url = reverse(
+        "course-rating-detail", kwargs={"course_id": course.id, "rating_id": foreign_rating.id}
+    )
     payload = {
         "course_offering": str(offering.id),
         "difficulty": 4,
@@ -293,7 +295,7 @@ def test_patch_rating_not_enrolled(
 
     rating = rating_factory(course_offering=offering, difficulty=3, usefulness=4)
 
-    url = f"/api/v1/courses/{course.id}/ratings/{rating.id}/"
+    url = reverse("course-rating-detail", kwargs={"course_id": course.id, "rating_id": rating.id})
     payload = {"comment": "Different comm!"}
 
     response = token_client.patch(url, data=payload, format="json")
@@ -317,7 +319,7 @@ def test_delete_rating_not_enrolled(
 
     rating = rating_factory(course_offering=offering, difficulty=3, usefulness=4)
 
-    url = f"/api/v1/courses/{course.id}/ratings/{rating.id}/"
+    url = reverse("course-rating-detail", kwargs={"course_id": course.id, "rating_id": rating.id})
     response = token_client.delete(url)
 
     assert response.status_code == 403
@@ -468,7 +470,9 @@ def test_retrieve_nonexistent_rating(
     course = course_factory()
     fake_rating_id = uuid4()
 
-    url = f"/api/v1/courses/{course.id}/ratings/{fake_rating_id}/"
+    url = reverse(
+        "course-rating-detail", kwargs={"course_id": course.id, "rating_id": fake_rating_id}
+    )
     response = token_client.get(url)
 
     assert response.status_code == 404
@@ -482,7 +486,9 @@ def test_retrieve_rating_invalid_uuid(
 ):
     course = course_factory()
 
-    url = f"/api/v1/courses/{course.id}/ratings/invalid-uuid/"
+    url = reverse(
+        "course-rating-detail", kwargs={"course_id": course.id, "rating_id": "invalid-uuid"}
+    )
     response = token_client.get(url)
 
     assert response.status_code == 400
@@ -511,7 +517,7 @@ def test_create_duplicate_rating_same_offering(
     rating_factory(course_offering=offering, student=student, difficulty=3, usefulness=4)
 
     # Attempt to create duplicate
-    url = f"/api/v1/courses/{course.id}/ratings/"
+    url = reverse("course-ratings", kwargs={"course_id": course.id})
     payload = {
         "course_offering": str(offering.id),
         "difficulty": 5,
@@ -544,7 +550,9 @@ def test_ratings_list_separate_current_user_true_flag(
 
     rating_factory.create_batch(3, course_offering=offering)
 
-    url_with_separate = f"/api/v1/courses/{course.id}/ratings/?separate_current_user=true"
+    url_with_separate = (
+        reverse("course-ratings", kwargs={"course_id": course.id}) + "?separate_current_user=true"
+    )
     response = token_client.get(url_with_separate)
     data = response.json()
     assert response.status_code == 200
@@ -583,7 +591,7 @@ def test_ratings_sort_by_time_order(
 
     ratings = (rating_1, rating_2, rating_3)
 
-    url = f"/api/v1/courses/{course.id}/ratings/?time_order={time_order}"
+    url = reverse("course-ratings", kwargs={"course_id": course.id}) + f"?time_order={time_order}"
     response = token_client.get(url)
     data = response.json()
 
@@ -658,7 +666,7 @@ def test_ratings_sort_with_mixed_votes(
         voter = student_factory()
         rating_vote_factory(rating=rating_2, student=voter, type=RatingVoteType.DOWNVOTE)
 
-    url = f"/api/v1/courses/{course.id}/ratings/?popularity_order=true"
+    url = reverse("course-ratings", kwargs={"course_id": course.id}) + "?popularity_order=true"
     response = token_client.get(url)
     data = response.json()
 
@@ -702,7 +710,7 @@ def test_ratings_default_sort_order(
 
     # rating_3 has no votes
 
-    url = f"/api/v1/courses/{course.id}/ratings/"
+    url = reverse("course-ratings", kwargs={"course_id": course.id})
     response = token_client.get(url)
     data = response.json()
 
@@ -736,7 +744,7 @@ def test_ratings_sort_same_popularity_by_comments_count(
     comment_factory.create_batch(2, rating=rating_with_two_comments)
     comment_factory(rating=rating_with_one_comment)
 
-    url = f"/api/v1/courses/{course.id}/ratings/?popularity_order=true"
+    url = reverse("course-ratings", kwargs={"course_id": course.id}) + "?popularity_order=true"
     response = token_client.get(url)
     data = response.json()
 
@@ -773,7 +781,7 @@ def test_ratings_sort_zero_votes_above_negative_score(
     voter1 = student_factory()
     rating_vote_factory(rating=rating_negative, student=voter1, type=RatingVoteType.DOWNVOTE)
 
-    url = f"/api/v1/courses/{course.id}/ratings/?popularity_order=true"
+    url = reverse("course-ratings", kwargs={"course_id": course.id}) + "?popularity_order=true"
     response = token_client.get(url)
     data = response.json()
 
@@ -818,7 +826,7 @@ def test_ratings_sort_popularity_wilson_orders_by_votes(
             voter = student_factory()
             rating_vote_factory(rating=rating, student=voter, type=RatingVoteType.DOWNVOTE)
 
-    url = f"/api/v1/courses/{course.id}/ratings/?popularity_order=true"
+    url = reverse("course-ratings", kwargs={"course_id": course.id}) + "?popularity_order=true"
     response = token_client.get(url)
     data = response.json()
 
@@ -845,7 +853,7 @@ def test_create_rating_with_instructor(
     student = student_factory(user=token_client.user)
     enrollment_factory(offering=offering, student=student)
 
-    url = f"/api/v1/courses/{course.id}/ratings/"
+    url = reverse("course-ratings", kwargs={"course_id": course.id})
     payload = {
         "course_offering": str(offering.id),
         "difficulty": 4,
@@ -880,7 +888,7 @@ def test_create_rating_with_instructor_ids(
     instr_a = instructor_factory(first_name="Anna", last_name="Petrenko")
     instr_b = instructor_factory(first_name="Bohdan", last_name="Kovalenko")
 
-    url = f"/api/v1/courses/{course.id}/ratings/"
+    url = reverse("course-ratings", kwargs={"course_id": course.id})
     payload = {
         "course_offering": str(offering.id),
         "difficulty": 4,
@@ -918,7 +926,7 @@ def test_patch_rating_instructor_ids_replaces_set(
     replacement = instructor_factory()
     rating.instructors.add(initial)
 
-    url = f"/api/v1/courses/{course.id}/ratings/{rating.id}/"
+    url = reverse("course-rating-detail", kwargs={"course_id": course.id, "rating_id": rating.id})
     payload = {"instructor_ids": [str(replacement.id)]}
 
     response = token_client.patch(url, data=payload, format="json")
@@ -945,7 +953,7 @@ def test_create_rating_with_unknown_instructor_id_returns_400(
     student = student_factory(user=token_client.user)
     enrollment_factory(offering=offering, student=student)
 
-    url = f"/api/v1/courses/{course.id}/ratings/"
+    url = reverse("course-ratings", kwargs={"course_id": course.id})
     payload = {
         "course_offering": str(offering.id),
         "difficulty": 4,
@@ -975,7 +983,7 @@ def test_patch_rating_with_unknown_instructor_id_returns_400(
     enrollment_factory(offering=offering, student=student)
     rating = rating_factory(course_offering=offering, student=student, difficulty=3, usefulness=4)
 
-    url = f"/api/v1/courses/{course.id}/ratings/{rating.id}/"
+    url = reverse("course-rating-detail", kwargs={"course_id": course.id, "rating_id": rating.id})
     payload = {"instructor_ids": [str(uuid4())]}
 
     response = token_client.patch(url, data=payload, format="json")
@@ -1000,7 +1008,7 @@ def test_put_rating_instructor_ids_empty_clears_set(
     rating = rating_factory(course_offering=offering, student=student, difficulty=3, usefulness=4)
     rating.instructors.add(instructor_factory())
 
-    url = f"/api/v1/courses/{course.id}/ratings/{rating.id}/"
+    url = reverse("course-rating-detail", kwargs={"course_id": course.id, "rating_id": rating.id})
     payload = {
         "course_offering": str(offering.id),
         "difficulty": 4,
@@ -1034,7 +1042,7 @@ def test_create_rating_instructor_too_long(
     student = student_factory(user=token_client.user)
     enrollment_factory(offering=offering, student=student)
 
-    url = f"/api/v1/courses/{course.id}/ratings/"
+    url = reverse("course-ratings", kwargs={"course_id": course.id})
     payload = {
         "course_offering": str(offering.id),
         "difficulty": 4,
