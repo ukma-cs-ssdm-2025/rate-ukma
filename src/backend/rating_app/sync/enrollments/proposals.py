@@ -70,9 +70,13 @@ def propose_enrollment_changes(
     identities: dict[str, ud.EnrollmentStudent] = {}
     first_seen: dict[str, ud.Enrollment] = {}
     read_offerings: set[str] = set()
+    withdrawn: set[tuple[str, str]] = set()  # (ud offering, ud student) САЗ marks «виписано»
     for row in sorted(in_scope, key=lambda r: r.change_no):
         read_offerings.add(row.offering_id)
-        if row.removed_at is not None or row.status != ud.EnrollmentStatus.enrolled:
+        if row.removed_at is not None:
+            continue
+        if row.status != ud.EnrollmentStatus.enrolled:
+            withdrawn.add((row.offering_id, row.student.id))
             continue
         status = EnrollmentStatus.FORCED if row.is_forced else EnrollmentStatus.ENROLLED
         student = row.student.id
@@ -140,7 +144,12 @@ def propose_enrollment_changes(
                         ukma_data_id=ud_offering_id,
                         target_id=row.id,
                         before={"status": row.status},
-                        after=after,
+                        after={
+                            **after,
+                            # Not by a link nobody approved yet.
+                            "auto": row.status == EnrollmentStatus.DROPPED.value
+                            and ud_student not in pending,
+                        },
                         display=display,
                     )
                 )
@@ -162,6 +171,7 @@ def propose_enrollment_changes(
                 and (student.email, student.first_name_key) in listed_identities
             ):
                 continue
+            ud_id = student.ukma_data_id if student and student.ukma_data_id else ""
             result.drafts.append(
                 ChangeDraft(
                     kind="dropped_enrollment",
@@ -171,8 +181,10 @@ def propose_enrollment_changes(
                     before={"status": row.status},
                     after={
                         "saz_code": offering.code,
-                        "student": student.ukma_data_id if student and student.ukma_data_id else "",
+                        "student": ud_id,
                         "status": EnrollmentStatus.DROPPED.value,
+                        # Not for a student who only vanished from the list.
+                        "auto": (ud_offering_id, ud_id) in withdrawn,
                     },
                     display=display,
                 )

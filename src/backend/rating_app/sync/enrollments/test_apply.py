@@ -17,6 +17,7 @@ from rating_app.models import (
     SyncChange,
     SyncChangeState,
     SyncChangeStateReason,
+    SyncPolicyMode,
     SyncSource,
 )
 from rating_app.models.choices import EnrollmentStatus
@@ -75,15 +76,35 @@ def _enrollment_after(offering, student: str, status: str) -> dict[str, Any]:
     }
 
 
-def test_only_additions_can_apply_without_a_person():
+def test_only_linking_a_student_always_needs_a_person():
     kinds = {name for name, kind in KIND_BY_NAME.items() if kind.source == SyncSource.ENROLLMENTS}
 
-    assert kinds - set(NEVER_AUTO_KINDS) == {"new_student", "new_enrollment"}
-    assert kinds & set(NEVER_AUTO_KINDS) == {
-        "link_student",
-        "change_enrollment",
+    assert kinds & set(NEVER_AUTO_KINDS) == {"link_student"}
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+def test_a_drop_proposed_before_the_auto_mark_waits_and_can_still_be_approved(
+    make_change, run, user, enrollment_factory, sync_policy_factory
+):
+    sync_policy_factory(kind="dropped_enrollment", mode=SyncPolicyMode.AUTO)
+    row = enrollment_factory(status=EnrollmentStatus.ENROLLED)
+    drop = make_change(
         "dropped_enrollment",
-    }
+        str(row.pk),
+        target_id=str(row.pk),
+        before={"status": "ENROLLED"},
+        after={"saz_code": "900001", "student": "u1", "status": "DROPPED"},
+    )
+
+    assert apply_by_policy(run, lock_held=True) is None
+    row.refresh_from_db()
+    assert row.status == "ENROLLED"
+
+    approve([drop.pk], user)
+
+    row.refresh_from_db()
+    assert row.status == "DROPPED"
 
 
 @pytest.mark.django_db

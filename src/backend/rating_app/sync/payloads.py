@@ -246,13 +246,15 @@ class EnrollmentPayload(Payload):
     """One student's status on one offering, as САЗ's list has it.
 
     ``student`` is UKMA Data's student id; the apply finds the Rate UKMA student
-    linked to it. ``status`` is ``ENROLLED``, ``FORCED`` or ``DROPPED``.
+    linked to it. ``status`` is ``ENROLLED``, ``FORCED`` or ``DROPPED``. ``auto``
+    says the policy may apply this drop or status change; without it a person does.
     """
 
     saz_code: str
     student: str
     status: str
     offering_id: str | None = None
+    auto: bool = False
 
 
 class RemovedCoursePayload(Payload):
