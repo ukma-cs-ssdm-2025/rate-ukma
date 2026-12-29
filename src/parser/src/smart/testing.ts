@@ -37,6 +37,8 @@ export interface FakeOptions {
 	readonly callbackDown?: boolean;
 	/** Whether the Spring callback never finishes its answer. */
 	readonly callbackStalls?: boolean;
+	/** The Spring callback's status, instead of the redirect to the tokens. */
+	readonly callbackStatus?: number;
 	/** A path whose first answer never finishes. */
 	readonly stallsOnce?: string;
 	/** The status of Microsoft's first answer to the sign-in, if not the form. */
@@ -90,6 +92,10 @@ export const makeFakeFetch = (options: FakeOptions = {}) => {
 			if (options.callbackDown) throw new TypeError("fetch failed");
 
 			if (options.callbackStalls) return stalled();
+
+			if (options.callbackStatus !== undefined) {
+				return new Response("error", { status: options.callbackStatus });
+			}
 
 			return redirect(`/get-user?${new URLSearchParams(issue())}`);
 		}

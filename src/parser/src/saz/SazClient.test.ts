@@ -207,6 +207,7 @@ describe("SazClient", () => {
 
 			assert.instanceOf(error, SazSignInFailed);
 			assert.strictEqual(error.reason, "Microsoft error 50126");
+			assert.notStrictEqual(error.siteFailed, true);
 		}).pipe(Effect.provide(clientWith("wrong-password", makeFakeFetch()))),
 	);
 
@@ -253,6 +254,7 @@ describe("SazClient", () => {
 
 			assert.instanceOf(error, SazSignInFailed);
 			assert.strictEqual(error.reason, "the sign-in ended with HTTP 500");
+			assert.isTrue(error.siteFailed);
 			assert.strictEqual(passwordPosts(fake), 1);
 		}).pipe(Effect.provide(clientWith("right-password", fake)));
 	});
