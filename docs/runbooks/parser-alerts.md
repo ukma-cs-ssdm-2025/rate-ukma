@@ -13,12 +13,13 @@ Setup and changes are in the [infrastructure README](../../infra/deploy/parser/R
 ⚪ means that the alert ended without a normal value: its series is gone, or its rule was changed, paused or deleted. Check it yourself.
 One message covers one alert: what broke, for which sources or pods, the first step, and links to the entry below and to the alert's rule in Grafana.
 The rule's page shows the graph of its query and every instance.
+When the parser's logs help, the message also has a `Logs` link, which opens them from an hour before the alert.
 Editing a "check" step here? Change the alert's `action` in `rules.tf` too.
 
 ## Where to look
 
 - **Dashboard:** "UKMA Data" in Grafana.
-- **Logs:** Explore → Loki, `{cluster="parser-live", namespace="parser", component="worker"}` (or `api`, `migrate`).
+- **Logs:** Explore → Loki, `{cluster="parser-live", namespace="parser", component="worker"}` (or `api`, `migrate`). The "UKMA Data logs" dashboard has ready queries.
 - **Node:** `ssh deploy@<ipv4>`, then `sudo k3s kubectl -n parser get cluster,pods`.
 - **Runs:** `sudo k3s kubectl -n parser exec -it <primary> -- psql parser`, then
 

@@ -6,6 +6,7 @@
 #   fixed:   the resolved text of an alert that ends because the problem is gone
 #   cleared: the resolved text of an alert that can end just because time passed. It says what is true and claims no fix
 # Each alert has either fixed or cleared.
+# logs is optional: the panel in logs.tf that the message links to.
 # Notifications carry names, ids and counts only: log queries count lines and never quote them.
 # service says whose alert it is: ukma-data, unless the alert sets rate-ukma.
 # cluster="parser-live" is the label Alloy adds (k8s/platform/monitoring/config.alloy).
@@ -20,6 +21,7 @@ locals {
     run-failed = {
       group     = "crawl"
       title     = "Crawl run failed"
+      logs      = "runs"
       severity  = "warning"
       expr      = <<-EOT
         time() - max by (source_part) (cnpg_parser_runs_last_finished{cluster="parser-live", status="failed"} > 0)
@@ -67,6 +69,7 @@ locals {
     crawl-stalled = {
       group     = "crawl"
       title     = "Crawl is stalled"
+      logs      = "runs"
       severity  = "warning"
       expr      = <<-EOT
         max(cnpg_parser_active_run_since_last_page{cluster="parser-live"})
@@ -84,6 +87,7 @@ locals {
     sign-in-failed = {
       group      = "logs"
       title      = "Source sign-in failed"
+      logs       = "runs"
       severity   = "critical"
       datasource = "loki"
       # 1 when a source's last sign-in failed, 0 when it worked.
@@ -112,6 +116,7 @@ locals {
     error-logged = {
       group      = "logs"
       title      = "Parser logged an error"
+      logs       = "errors"
       severity   = "warning"
       datasource = "loki"
       expr       = <<-EOT
@@ -130,6 +135,7 @@ locals {
     saz-rate-limit = {
       group      = "logs"
       title      = "SAZ is rate limiting"
+      logs       = "pages"
       severity   = "warning"
       datasource = "loki"
       expr       = <<-EOT
@@ -147,6 +153,7 @@ locals {
     saz-server-errors = {
       group      = "logs"
       title      = "SAZ server errors surged"
+      logs       = "pages"
       severity   = "warning"
       datasource = "loki"
       expr       = <<-EOT
