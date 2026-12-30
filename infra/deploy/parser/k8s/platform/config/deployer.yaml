@@ -1,5 +1,5 @@
 ---
-# The identity Deploy Parser uses. It can roll out the app in the parser namespace only:
+# The identity Deploy Parser and Restart Parser Worker use. It can roll out the app in the parser namespace only:
 # no Secrets API, no RBAC, nothing cluster-wide.
 # Not a Secret boundary: a pod it deploys can still mount any Secret in parser, such as parser-db-app.
 apiVersion: v1
@@ -15,7 +15,7 @@ metadata:
   name: parser-deployer
   namespace: parser
 rules:
-  # kubectl apply (get, create, patch) and rollout status (watch).
+  # kubectl apply (get, create, patch), rollout restart (get, patch) and rollout status (list, watch).
   - apiGroups: ["apps"]
     resources: ["deployments"]
     verbs: ["get", "list", "watch", "create", "patch"]
