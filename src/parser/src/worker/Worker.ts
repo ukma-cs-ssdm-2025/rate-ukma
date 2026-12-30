@@ -21,7 +21,7 @@ import { type CrawlOutcome, crawlLoop, outcomeOfSignIn } from "./crawlLoop.ts";
 // A crash, such as a lost database, leaves the runs open, so a later try
 // resumes them.
 const sazCrawl = crawlYears().pipe(
-	Effect.as<CrawlOutcome>("crawled"),
+	Effect.as<CrawlOutcome>("done"),
 	Effect.catchTag("SazSignInFailed", (error) =>
 		Effect.logError("Crawl failed", error).pipe(
 			Effect.as(outcomeOfSignIn(error)),
@@ -41,7 +41,7 @@ const sazCrawl = crawlYears().pipe(
 	}),
 	Effect.catch((cause) =>
 		Effect.logError("Crawl failed", cause).pipe(
-			Effect.as<CrawlOutcome>("crawled"),
+			Effect.as<CrawlOutcome>("done"),
 		),
 	),
 );
@@ -80,7 +80,7 @@ const smartWait = (
 	);
 
 const smartCrawl = crawlSmart().pipe(
-	Effect.as<CrawlOutcome>("crawled"),
+	Effect.as<CrawlOutcome>("done"),
 	Effect.catchTag("SmartSignInFailed", (error) =>
 		Effect.logError("smart.ukma crawl failed", error).pipe(
 			Effect.as(outcomeOfSignIn(error)),
@@ -88,7 +88,7 @@ const smartCrawl = crawlSmart().pipe(
 	),
 	Effect.catchCause((cause) =>
 		Effect.logError("smart.ukma crawl failed", cause).pipe(
-			Effect.as<CrawlOutcome>("crawled"),
+			Effect.as<CrawlOutcome>("done"),
 		),
 	),
 );

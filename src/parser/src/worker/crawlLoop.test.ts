@@ -4,7 +4,7 @@ import { TestClock } from "effect/testing";
 import { type CrawlOutcome, crawlLoop, outcomeOfSignIn } from "./crawlLoop.ts";
 
 /** The loop with fake steps: `waits` are what `nextWait` answers in turn,
- *  then a day; `outcomes` what the crawls end with in turn, then `crawled`;
+ *  then a day; `outcomes` what the crawls end with in turn, then `done`;
  *  `log` records each step and the `triedAt` it was asked with. */
 const makeSteps = (
 	waits: ReadonlyArray<Duration.Input>,
@@ -25,7 +25,7 @@ const makeSteps = (
 		crawl: Effect.sync(() => {
 			log.push("crawl");
 
-			return ends.shift() ?? "crawled";
+			return ends.shift() ?? "done";
 		}),
 		parse: Effect.sync(() => {
 			log.push("parse");

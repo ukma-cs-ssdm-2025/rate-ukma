@@ -1,10 +1,11 @@
 import { Clock, DateTime, Duration, Effect } from "effect";
 
-/** How a crawl ended, as far as the loop cares. `siteFailed`: Microsoft
+/** How a crawl ended, as far as the loop cares. `done`: no sign-in failed,
+ *  though the crawl may have failed or crashed otherwise. `siteFailed`: Microsoft
  *  accepted the account and the site failed after it, so the next regular
  *  crawl tries again. `signInFailed`: any other failed sign-in, which is not
  *  tried again, as each try sends the password. */
-export type CrawlOutcome = "crawled" | "siteFailed" | "signInFailed";
+export type CrawlOutcome = "done" | "siteFailed" | "signInFailed";
 
 /** The outcome of a crawl a failed sign-in ended. */
 export const outcomeOfSignIn = (error: {
