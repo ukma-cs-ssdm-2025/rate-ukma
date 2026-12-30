@@ -19,6 +19,7 @@ import {
 	type OpenRun,
 	type PageCounts,
 	type QueuedPage,
+	type RunReport,
 } from "./CrawlStore.ts";
 import { type Snapshot, snapshotOf } from "./snapshot.ts";
 
@@ -119,6 +120,28 @@ const orLeaveOpen = <E, R>(end: Effect.Effect<unknown, E, R>) =>
 		),
 	);
 
+/** Ends the run with its report and the status `statusOf` reads from it. */
+const finishRun = Effect.fn("Crawl.finishRun")(function* (
+	run: OpenRun,
+	statusOf: (report: RunReport) => "succeeded" | "failed",
+) {
+	const store = yield* CrawlStore;
+	const report = yield* store.report(run.id);
+	const status = statusOf(report);
+
+	yield* store.finishRun(run.id, status, report);
+
+	yield* Effect.logInfo("Run finished", report).pipe(
+		Effect.annotateLogs({
+			run_id: String(run.id),
+			source_part: run.sourcePart,
+			status,
+		}),
+	);
+
+	return { sourcePart: run.sourcePart, status, report };
+});
+
 /** Works through one run's queue. A page that fails is marked failed and the
  *  run goes on; an error of the source, such as a failed sign-in or a long
  *  rate limit, or a page `source.failsRun` names fails the run. A crash, such
@@ -161,25 +184,6 @@ export const crawlRun = Effect.fn("Crawl.crawlRun")(function* <E>(
 		Effect.andThen((requeued) => (requeued > 0 ? drain : Effect.void)),
 	);
 
-	const finishRun = Effect.fn("Crawl.finishRun")(function* (crashed: boolean) {
-		const report = yield* store.report(run.id);
-
-		const status =
-			crashed || report.pages.some(source.failsRun) ? "failed" : "succeeded";
-
-		yield* store.finishRun(run.id, status, report);
-
-		yield* Effect.logInfo("Run finished", report).pipe(
-			Effect.annotateLogs({
-				run_id: String(run.id),
-				source_part: run.sourcePart,
-				status,
-			}),
-		);
-
-		return { sourcePart: run.sourcePart, status, report };
-	});
-
 	yield* Effect.logInfo("Run started").pipe(
 		Effect.annotateLogs({
 			run_id: String(run.id),
@@ -192,9 +196,15 @@ export const crawlRun = Effect.fn("Crawl.crawlRun")(function* <E>(
 	// so the next start resumes it.
 	return yield* crawl.pipe(
 		Effect.tapCause((cause) =>
-			Cause.hasFails(cause) ? orLeaveOpen(finishRun(true)) : Effect.void,
+			Cause.hasFails(cause)
+				? orLeaveOpen(finishRun(run, () => "failed"))
+				: Effect.void,
 		),
-		Effect.andThen(finishRun(false)),
+		Effect.andThen(
+			finishRun(run, ({ pages }) =>
+				pages.some(source.failsRun) ? "failed" : "succeeded",
+			),
+		),
 	);
 });
 
@@ -205,17 +215,7 @@ const failOpenRuns = Effect.fn("Crawl.failOpenRuns")(function* (
 	const store = yield* CrawlStore;
 
 	for (const run of yield* store.openRuns(source)) {
-		const report = yield* store.report(run.id);
-
-		yield* store.finishRun(run.id, "failed", report);
-
-		yield* Effect.logInfo("Run finished", report).pipe(
-			Effect.annotateLogs({
-				run_id: String(run.id),
-				source_part: run.sourcePart,
-				status: "failed",
-			}),
-		);
+		yield* finishRun(run, () => "failed");
 	}
 });
 
