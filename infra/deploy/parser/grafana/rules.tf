@@ -28,7 +28,7 @@ locals {
       threshold = var.thresholds.failed_run_hours * 3600
       summary   = "A crawl run failed in the last ${var.thresholds.failed_run_hours} h"
       item      = local.source_name
-      action    = "check the sign-in first: if it failed, the crawls stay stopped until the worker restarts. If it worked, read the run's report and the worker's \"Page failed\" log lines. The next crawl then tries again by itself."
+      action    = "check the sign-in first: if it failed, the crawls need a restart only when the worker's log says \"Crawling stopped until the worker restarts\". If it worked, read the run's report and the worker's \"Page failed\" log lines. In every other case the next crawl tries again by itself."
       cleared   = "No failed crawl run in the last ${var.thresholds.failed_run_hours} h"
     }
 
