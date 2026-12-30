@@ -18,6 +18,86 @@ import { OfferingTeacherStore } from "../smart/OfferingTeacherStore.ts";
 import { SmartStore } from "../smart/SmartStore.ts";
 import { type CrawlOutcome, crawlLoop, outcomeOfSignIn } from "./crawlLoop.ts";
 
+// A crash, such as a lost database, leaves the runs open, so a later try
+// resumes them.
+const sazCrawl = crawlYears().pipe(
+	Effect.as<CrawlOutcome>("crawled"),
+	Effect.catchTag("SazSignInFailed", (error) =>
+		Effect.logError("Crawl failed", error).pipe(
+			Effect.as(outcomeOfSignIn(error)),
+		),
+	),
+	Effect.sandbox,
+	Effect.tapError((cause) =>
+		Cause.hasDies(cause)
+			? Effect.logError("Crawl crashed, resuming later", cause)
+			: Effect.void,
+	),
+	Effect.retry({
+		while: Cause.hasDies,
+		schedule: Schedule.exponential("1 minute").pipe(
+			Schedule.upTo({ times: 5 }),
+		),
+	}),
+	Effect.catch((cause) =>
+		Effect.logError("Crawl failed", cause).pipe(
+			Effect.as<CrawlOutcome>("crawled"),
+		),
+	),
+);
+
+/** The САЗ steps of the crawl loop, without the parse. */
+export const sazSteps = (interval: Duration.Duration) => {
+	// A lost database must not end the loop, so a failed read is tried
+	// again a minute later.
+	const nextWait = (
+		triedAt: number | undefined,
+	): Effect.Effect<Duration.Duration, never, CrawlStore> =>
+		untilNextCrawl(interval, triedAt).pipe(
+			Effect.catchCause((cause) =>
+				Effect.logError("Reading the crawl schedule failed", cause).pipe(
+					Effect.andThen(Effect.sleep("1 minute")),
+					Effect.andThen(Effect.suspend(() => nextWait(triedAt))),
+				),
+			),
+		);
+
+	return { source: "САЗ", nextWait, crawl: sazCrawl };
+};
+
+const smartWait = (
+	triedAt: number | undefined,
+): Effect.Effect<Duration.Duration, never, CrawlStore> =>
+	untilNextSmartCrawl(triedAt).pipe(
+		Effect.catchCause((cause) =>
+			Effect.logError("Reading the smart.ukma schedule failed", cause).pipe(
+				Effect.andThen(Effect.sleep("1 minute")),
+				Effect.andThen(Effect.suspend(() => smartWait(triedAt))),
+			),
+		),
+	);
+
+const smartCrawl = crawlSmart().pipe(
+	Effect.as<CrawlOutcome>("crawled"),
+	Effect.catchTag("SmartSignInFailed", (error) =>
+		Effect.logError("smart.ukma crawl failed", error).pipe(
+			Effect.as(outcomeOfSignIn(error)),
+		),
+	),
+	Effect.catchCause((cause) =>
+		Effect.logError("smart.ukma crawl failed", cause).pipe(
+			Effect.as<CrawlOutcome>("crawled"),
+		),
+	),
+);
+
+/** The smart.ukma steps of the crawl loop, without the parse. */
+export const smartSteps = {
+	source: "smart.ukma",
+	nextWait: smartWait,
+	crawl: smartCrawl,
+};
+
 export const WorkerLive = Layer.effectDiscard(
 	Effect.gen(function* () {
 		const sql = yield* SqlClient.SqlClient;
@@ -35,34 +115,6 @@ export const WorkerLive = Layer.effectDiscard(
 		);
 
 		const interval = yield* CrawlInterval;
-
-		// A crash, such as a lost database, leaves the runs open, so a later try
-		// resumes them.
-		const crawl = crawlYears().pipe(
-			Effect.as<CrawlOutcome>("crawled"),
-			Effect.catchTag("SazSignInFailed", (error) =>
-				Effect.logError("Crawl failed", error).pipe(
-					Effect.as(outcomeOfSignIn(error)),
-				),
-			),
-			Effect.sandbox,
-			Effect.tapError((cause) =>
-				Cause.hasDies(cause)
-					? Effect.logError("Crawl crashed, resuming later", cause)
-					: Effect.void,
-			),
-			Effect.retry({
-				while: Cause.hasDies,
-				schedule: Schedule.exponential("1 minute").pipe(
-					Schedule.upTo({ times: 5 }),
-				),
-			}),
-			Effect.catch((cause) =>
-				Effect.logError("Crawl failed", cause).pipe(
-					Effect.as<CrawlOutcome>("crawled"),
-				),
-			),
-		);
 
 		const parse = parseOfferings("crawl").pipe(
 			Effect.catchCause((cause) =>
@@ -88,51 +140,9 @@ export const WorkerLive = Layer.effectDiscard(
 			Effect.asVoid,
 		);
 
-		// A lost database must not end the loop, so a failed read is tried
-		// again a minute later.
-		const nextWait = (
-			triedAt: number | undefined,
-		): Effect.Effect<Duration.Duration, never, CrawlStore> =>
-			untilNextCrawl(interval, triedAt).pipe(
-				Effect.catchCause((cause) =>
-					Effect.logError("Reading the crawl schedule failed", cause).pipe(
-						Effect.andThen(Effect.sleep("1 minute")),
-						Effect.andThen(Effect.suspend(() => nextWait(triedAt))),
-					),
-				),
-			);
-
-		yield* crawlLoop({ source: "САЗ", nextWait, crawl, parse }).pipe(
-			Effect.forkScoped,
-		);
+		yield* crawlLoop({ ...sazSteps(interval), parse }).pipe(Effect.forkScoped);
 
 		// smart.ukma runs beside САЗ with its own lock, sign-in and schedule.
-		const smartWait = (
-			triedAt: number | undefined,
-		): Effect.Effect<Duration.Duration, never, CrawlStore> =>
-			untilNextSmartCrawl(triedAt).pipe(
-				Effect.catchCause((cause) =>
-					Effect.logError("Reading the smart.ukma schedule failed", cause).pipe(
-						Effect.andThen(Effect.sleep("1 minute")),
-						Effect.andThen(Effect.suspend(() => smartWait(triedAt))),
-					),
-				),
-			);
-
-		const smartCrawl = crawlSmart().pipe(
-			Effect.as<CrawlOutcome>("crawled"),
-			Effect.catchTag("SmartSignInFailed", (error) =>
-				Effect.logError("smart.ukma crawl failed", error).pipe(
-					Effect.as(outcomeOfSignIn(error)),
-				),
-			),
-			Effect.catchCause((cause) =>
-				Effect.logError("smart.ukma crawl failed", cause).pipe(
-					Effect.as<CrawlOutcome>("crawled"),
-				),
-			),
-		);
-
 		// A failed write's cause may quote a row, names and emails included, so
 		// only the list error's reason is logged.
 		const smartParse = parseSmart("crawl").pipe(
@@ -146,12 +156,9 @@ export const WorkerLive = Layer.effectDiscard(
 			),
 		);
 
-		yield* crawlLoop({
-			source: "smart.ukma",
-			nextWait: smartWait,
-			crawl: smartCrawl,
-			parse: smartParse,
-		}).pipe(Effect.forkScoped);
+		yield* crawlLoop({ ...smartSteps, parse: smartParse }).pipe(
+			Effect.forkScoped,
+		);
 	}),
 ).pipe(
 	Layer.provide([
