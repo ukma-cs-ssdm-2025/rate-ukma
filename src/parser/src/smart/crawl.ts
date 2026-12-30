@@ -105,8 +105,10 @@ export const untilNextSmartCrawl = Effect.fn("Smart.untilNextSmartCrawl")(
 			SMART_INTERVAL,
 			yield* store.lastCrawl(SMART_SOURCE),
 			sinceTry,
-			siteFailures?.inARow,
-			siteFailures && Duration.millis(now - siteFailures.firstAt),
+			siteFailures && {
+				inARow: siteFailures.inARow,
+				ago: Duration.millis(now - siteFailures.firstAt),
+			},
 		);
 	},
 );

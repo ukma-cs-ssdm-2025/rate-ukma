@@ -130,6 +130,10 @@ export const makeFakeFetch = (options: FakeOptions = {}) => {
 
 		if (url.pathname === "/api/department") return json(DEPARTMENTS);
 
+		if (/^\/api\/(?:teacher|discipline)/u.test(url.pathname)) {
+			return json({ items: [], total: 0 });
+		}
+
 		return new Response("<html>app</html>");
 	};
 

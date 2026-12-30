@@ -345,12 +345,12 @@ export const CrawlInterval = Config.schema(
  *  its retries did not outlast, waits before it resumes. */
 const RESUME_AFTER = Duration.hours(1);
 
-/** How long after a site failure the next try comes. */
-const SITE_RETRY_AFTER = Duration.hours(1);
+/** The waits after the first site failures in a row. Later tries come only at
+ *  the source's usual time, once a day, as each try can send the password. */
+const SITE_RETRY_WAITS = [1, 2, 4, 8].map((hours) => Duration.hours(hours));
 
-/** After this many site failures in a row, a try comes once a day, as each one
- *  can send the password. */
-const HOURLY_TRIES = 24;
+/** The least wait for the usual time; a nearer one is skipped. */
+const LEAST_WAIT = Duration.toMillis(Duration.hours(1));
 
 const DAY = Duration.hours(24);
 
@@ -365,39 +365,42 @@ export interface SiteFailures {
 /** How long to wait before the next crawl: `interval` after the latest start,
  *  the one stored or this worker's own try, since a try that fails before it
  *  opens a run stores none. A crawl a restart left open resumes at once, and
- *  one this worker left open `RESUME_AFTER` its try. When the site failed, the
- *  next try is `SITE_RETRY_AFTER` from now, or a day after the last one from
- *  `HOURLY_TRIES` failures on. A crawl never waits past the source's usual time,
- *  so the hourly tries don't move the crawls after them. */
+ *  one this worker left open `RESUME_AFTER` its try. After a site failure the
+ *  `SITE_RETRY_WAITS` come first, then the source's usual time, which the
+ *  crawls also go back to when the site recovers. `site.ago` is how long ago
+ *  `SiteFailures.firstAt` was. */
 export const crawlDelay = (
 	interval: Duration.Duration,
 	last: LastCrawl | undefined,
 	sinceTry: Duration.Duration | undefined,
-	siteFailures = 0,
-	sinceFirstFailure?: Duration.Duration,
+	site?: { readonly inARow: number; readonly ago: Duration.Duration },
 ): Duration.Duration => {
-	if (siteFailures > 0 && siteFailures < HOURLY_TRIES) return SITE_RETRY_AFTER;
+	const failures = site?.inARow ?? 0;
+	const retryWait = SITE_RETRY_WAITS[failures - 1];
+
+	if (retryWait !== undefined) return retryWait;
+
+	const resumes = last?.open === true && failures === 0;
+
+	if (site !== undefined && !resumes) {
+		const period = Duration.toMillis(failures > 0 ? DAY : interval);
+		const untilUsual = period - (Duration.toMillis(site.ago) % period);
+
+		return Duration.millis(
+			untilUsual < LEAST_WAIT ? untilUsual + period : untilUsual,
+		);
+	}
 
 	const since = Duration.min(
 		last?.ago ?? Duration.infinity,
 		sinceTry ?? Duration.infinity,
 	);
 
-	const regular = siteFailures > 0 ? DAY : interval;
-	let gap = regular;
+	let gap = interval;
 
-	if (last?.open && siteFailures === 0) {
-		gap = sinceTry === undefined ? Duration.zero : RESUME_AFTER;
-	}
+	if (resumes) gap = sinceTry === undefined ? Duration.zero : RESUME_AFTER;
 
-	const wait = Duration.max(Duration.zero, Duration.subtract(gap, since));
-
-	if (sinceFirstFailure === undefined) return wait;
-
-	const period = Duration.toMillis(regular);
-	const sinceUsual = Duration.toMillis(sinceFirstFailure) % period;
-
-	return Duration.min(wait, Duration.millis(period - sinceUsual));
+	return Duration.max(Duration.zero, Duration.subtract(gap, since));
 };
 
 /** The wait before the next САЗ crawl, from the runs stored and `triedAt`,
@@ -417,7 +420,9 @@ export const untilNextCrawl = Effect.fn("Crawl.untilNextCrawl")(function* (
 		interval,
 		yield* store.lastCrawl(SAZ_SOURCE),
 		sinceTry,
-		siteFailures?.inARow,
-		siteFailures && Duration.millis(now - siteFailures.firstAt),
+		siteFailures && {
+			inARow: siteFailures.inARow,
+			ago: Duration.millis(now - siteFailures.firstAt),
+		},
 	);
 });

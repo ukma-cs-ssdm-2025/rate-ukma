@@ -4,7 +4,7 @@ import type { SiteFailures } from "../crawl/crawl.ts";
 /** How a crawl ended, as far as the loop cares. `done`: no sign-in failed,
  *  though the crawl may have failed or crashed otherwise. `siteFailed`: the site
  *  itself answered with a 5xx, after Microsoft accepted the account or to the
- *  crawl's first request, so it is tried again an hour later. `signInFailed`:
+ *  crawl's first request, so it is tried again within hours. `signInFailed`:
  *  any other failed sign-in, which is not tried again, as each try sends the
  *  password. */
 export type CrawlOutcome = "done" | "siteFailed" | "signInFailed";

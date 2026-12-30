@@ -58,7 +58,7 @@ A run is `running`, and no page has finished for an hour, in any running run.
 The metric is one value for the whole crawl: progress on one run keeps the alert quiet for another run that is idle.
 Check the worker's logs and the database.
 A crawl left open by a database outage resumes an hour later by itself.
-If its sign-in failed too, it is tried again an hour later after a site failure, or waits for a worker restart after any other failure ([Sign in failed](#sign-in-failed)).
+If its sign-in failed too, it is tried again within hours after a site failure, or waits for a worker restart after any other failure ([Sign in failed](#sign-in-failed)).
 A run that stays `running` with nothing working on it keeps this alert firing.
 
 ## Logs
@@ -68,7 +68,7 @@ A run that stays `running` with nothing working on it keeps this alert firing.
 A sign-in to a source failed. The worker's log line says which kind:
 
 - `Crawling waits for the next crawl: the <source> site failed after the sign-in`: the site itself answered HTTP 5xx, after Microsoft accepted the account or to the crawl's first request.
-  The account is fine and nothing needs doing: the worker tries again every hour, and after 24 failed tries in a row once a day. Once the site recovers, the crawls go back to their usual time.
+  The account is fine and nothing needs doing: the worker tries again after 1, 2, 4 and 8 hours, then once a day at the usual time (a failure at 22:05: 23:05, 01:05, 05:05, 13:05, then 22:05 every day). Once the site recovers, the crawls go back to their usual time.
   A restart does not help: smart.ukma then waits a day from its last run, and САЗ can stay at the time of day of the restart.
   If it keeps failing day after day, check the site in a browser.
 - `Crawling stopped until the worker restarts: the <source> sign-in failed`: the account was refused (`Microsoft error …`), the sign-in stopped on another host such as an MFA page, or the worker could not tell what happened.
