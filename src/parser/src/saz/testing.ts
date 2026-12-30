@@ -1,6 +1,6 @@
 import { ConfigProvider, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { SazClient } from "./SazClient.ts";
+import { SAZ_URL, SazClient } from "./SazClient.ts";
 
 const MICROSOFT = "https://login.microsoftonline.com";
 
@@ -71,6 +71,9 @@ export const makeFakeFetch = (options: FakeOptions = {}) => {
 					)
 				: new Response(microsoftPage({ sErrorCode: "50126" }));
 		}
+
+		// Another host ends the sign-in, and its 5xx must not pass for САЗ's own.
+		if (url.origin !== SAZ_URL) return new Response("error", { status: 503 });
 
 		if (url.pathname === "/auth/o365") {
 			if (url.searchParams.get("code") !== "code-1") {
