@@ -88,31 +88,12 @@ BASE_COURSE_2_DICT = {
 @pytest.fixture
 def sample_course_data_dict():
     return {
-        "url": COURSE_URL,
-        "title": COURSE_TITLE,
-        "id": "550001",
-        "credits": 4.0,
-        "hours": 120,
-        "year": 3,
-        "format": "2015",
-        "status": COURSE_STATUS,
-        "faculty": FACULTY_NAME,
-        "department": DEPARTMENT_NAME,
-        "education_level": EDUCATION_LEVEL,
-        "academic_year": ACADEMIC_YEAR,
-        "semesters": [SEMESTER],
+        **BASE_COURSE_DICT,
         "teachers": "Петренко І.П., д.т.н., Ковальчук С.М., к.ф.-м.н.",
-        "annotation": COURSE_ANNOTATION,
         "specialties": [
             {"specialty": SPECIALTY_NAME, "type": EDUCATION_LEVEL},
             {"specialty": "Інформатика", "type": "Магістр"},
         ],
-        "limits": {
-            "max_students": 30,
-            "max_groups": 3,
-            "group_size_min": 8,
-            "group_size_max": 15,
-        },
         "students": [
             {"index": "1", "name": STUDENT_NAME_1, "status": "записано"},
             {"index": "2", "name": STUDENT_NAME_2, "status": "не навчається"},
@@ -124,28 +105,8 @@ def sample_course_data_dict():
 @pytest.fixture
 def sample_course():
     data = {
-        "url": COURSE_URL,
+        **BASE_COURSE_DICT,
         "title": "Test Course",
-        "id": "550001",
-        "credits": 4.0,
-        "hours": 120,
-        "year": 3,
-        "format": "2015",
-        "status": COURSE_STATUS,
-        "faculty": FACULTY_NAME,
-        "department": DEPARTMENT_NAME,
-        "education_level": EDUCATION_LEVEL,
-        "academic_year": ACADEMIC_YEAR,
-        "semesters": [SEMESTER],
-        "teachers": TEACHER_NAME,
-        "annotation": COURSE_ANNOTATION,
-        "specialties": [{"specialty": SPECIALTY_NAME, "type": EDUCATION_LEVEL}],
-        "limits": {
-            "max_students": 30,
-            "max_groups": 3,
-            "group_size_min": 8,
-            "group_size_max": 15,
-        },
         "students": [
             {"index": "1", "name": STUDENT_NAME_1, "status": "записано"},
             {"index": "2", "name": STUDENT_NAME_2, "status": "виписано"},
@@ -156,44 +117,19 @@ def sample_course():
 
 @pytest.fixture
 def duplicate_course_variants():
-    base_data = {
-        "url": COURSE_URL,
-        "title": COURSE_TITLE,
-        "id": "550001",
-        "credits": 4.0,
-        "hours": 120,
-        "year": 3,
-        "format": "2015",
-        "status": COURSE_STATUS,
-        "faculty": FACULTY_NAME,
-        "department": DEPARTMENT_NAME,
-        "education_level": EDUCATION_LEVEL,
-        "academic_year": ACADEMIC_YEAR,
-        "semesters": [SEMESTER],
-        "teachers": TEACHER_NAME,
-        "annotation": COURSE_ANNOTATION,
-        "specialties": [{"specialty": SPECIALTY_NAME, "type": SPECIALTY_TYPE}],
-        "limits": {
-            "max_students": 30,
-            "max_groups": 3,
-            "group_size_min": 8,
-            "group_size_max": 15,
-        },
-    }
-
-    course1 = base_data.copy()
+    course1 = BASE_COURSE_DICT.copy()
     course1["students"] = [
         {"index": "1", "name": STUDENT_NAME_1},
         {"index": "2", "name": STUDENT_NAME_2},
     ]
 
-    course2 = base_data.copy()
+    course2 = BASE_COURSE_DICT.copy()
     course2["students"] = [
         {"index": "3", "name": STUDENT_NAME_3},
         {"index": "4", "name": "Криворучка Максим Олександрович"},
     ]
 
-    course3 = base_data.copy()
+    course3 = BASE_COURSE_DICT.copy()
     course3["title"] = "Структури даних та алгоритми"
     course3["id"] = "550002"
     course3["students"] = [
