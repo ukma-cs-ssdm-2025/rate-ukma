@@ -31,6 +31,8 @@ export interface FakeOptions {
 	readonly apiStatus?: number;
 	/** The status for these access tokens only. */
 	readonly rejected?: ReadonlyMap<string, number>;
+	/** Whether Microsoft refuses the password. */
+	readonly refused?: boolean;
 	/** Where Microsoft sends the account after the password, if not back. */
 	readonly detour?: string;
 	/** Whether the Spring callback drops the connection. */
@@ -48,7 +50,8 @@ export interface FakeOptions {
 const stalled = () => new Response(new ReadableStream({ start: () => {} }));
 
 /** A fake smart.ukma: its Spring sign-in redirects through Microsoft and
- *  hands the web app a token pair; the API needs the access token. */
+ *  hands the web app a token pair; the API needs the access token. The options
+ *  are read on each request, so a test can change them between crawls. */
 export const makeFakeFetch = (options: FakeOptions = {}) => {
 	const visits: Array<string> = [];
 	let issued = 0;
@@ -82,6 +85,10 @@ export const makeFakeFetch = (options: FakeOptions = {}) => {
 		}
 
 		if (url.origin === MICROSOFT && url.pathname === "/common/login") {
+			if (options.refused) {
+				return new Response(microsoftPage({ sErrorCode: "50126" }));
+			}
+
 			return redirect(
 				options.detour ??
 					"https://smart.ukma.edu.ua/login/oauth2/code/azure?code=code-1",
