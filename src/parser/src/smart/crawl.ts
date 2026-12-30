@@ -85,7 +85,7 @@ const SMART_INTERVAL = Duration.hours(24);
 /** The wait before the next smart.ukma crawl, as `untilNextCrawl` counts it
  *  for САЗ. */
 export const untilNextSmartCrawl = Effect.fn("Smart.untilNextSmartCrawl")(
-	function* (triedAt: number | undefined) {
+	function* (triedAt: number | undefined, siteFailed: boolean) {
 		const store = yield* CrawlStore;
 		const now = yield* Clock.currentTimeMillis;
 
@@ -96,6 +96,7 @@ export const untilNextSmartCrawl = Effect.fn("Smart.untilNextSmartCrawl")(
 			SMART_INTERVAL,
 			yield* store.lastCrawl(SMART_SOURCE),
 			sinceTry,
+			siteFailed,
 		);
 	},
 );

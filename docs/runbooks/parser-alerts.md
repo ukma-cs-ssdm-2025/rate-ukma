@@ -36,8 +36,9 @@ To mute an alert during planned work, add a silence in Grafana (Alerting → Sil
 
 A run ended `failed` in the last 24 hours.
 A failed catalog page, a long rate limit or a failed sign-in fails a САЗ run, and any failed list fails a smart.ukma run.
-Check the sign-in first: if it failed, the crawls stay stopped until the worker restarts ([Sign in failed](#sign-in-failed)).
-If it worked, read the run's `report` and the worker's `Page failed` lines. The next crawl then tries again by itself.
+Check the sign-in first: if it failed, the crawls need a restart only when the worker's log says `Crawling stopped until the worker restarts` ([Sign in failed](#sign-in-failed)).
+If it worked, read the run's `report` and the worker's `Page failed` lines.
+In every other case the next crawl tries again by itself.
 
 ### Daily source stale
 
@@ -57,13 +58,21 @@ A run is `running`, and no page has finished for an hour, in any running run.
 The metric is one value for the whole crawl: progress on one run keeps the alert quiet for another run that is idle.
 Check the worker's logs and the database.
 A crawl left open by a database outage resumes an hour later by itself.
+If its sign-in failed too, it waits for the next regular crawl after a site failure, or for a worker restart after any other failure ([Sign in failed](#sign-in-failed)).
 A run that stays `running` with nothing working on it keeps this alert firing.
 
 ## Logs
 
 ### Sign in failed
 
-A source refused the sign-in, and its crawls stopped until the worker restarts.
+A sign-in to a source failed. The worker's log line says which kind:
+
+- `Crawling waits for the next crawl: the <source> site failed after the sign-in`: Microsoft accepted the account, and the site then answered HTTP 5xx.
+  The account is fine and nothing needs doing: the next regular crawl, about a day later, signs in again.
+  If it keeps failing day after day, check the site in a browser.
+- `Crawling stopped until the worker restarts: the <source> sign-in failed`: the account was refused (`Microsoft error …`), the sign-in stopped on another host such as an MFA page, or the worker could not tell what happened.
+  Its crawls stay stopped until the worker restarts; follow the steps below.
+
 The alert keeps firing until the worker signs in to that source again, however long that takes.
 After a restart that is at the source's next crawl, which can be a day away.
 Changing the rule's query or pausing the rule in the meantime ends the alert with ⚪ although nothing is fixed. [Daily source stale](#daily-source-stale) still fires after 36 hours.

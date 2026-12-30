@@ -1,13 +1,18 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Fiber } from "effect";
 import { TestClock } from "effect/testing";
-import { crawlLoop } from "./crawlLoop.ts";
+import { type CrawlOutcome, crawlLoop, outcomeOfSignIn } from "./crawlLoop.ts";
 
 /** The loop with fake steps: `waits` are what `nextWait` answers in turn,
- *  then a day; `log` records each step and the `triedAt` it was asked with. */
-const makeSteps = (waits: ReadonlyArray<Duration.Input>, signedIn = true) => {
+ *  then a day; `outcomes` what the crawls end with in turn, then `done`;
+ *  `log` records each step and the `triedAt` it was asked with. */
+const makeSteps = (
+	waits: ReadonlyArray<Duration.Input>,
+	outcomes: ReadonlyArray<CrawlOutcome> = [],
+) => {
 	const log: Array<string> = [];
 	const pending = waits.map(Duration.fromInputUnsafe);
+	const ends = [...outcomes];
 
 	const steps = {
 		source: "САЗ",
@@ -20,7 +25,7 @@ const makeSteps = (waits: ReadonlyArray<Duration.Input>, signedIn = true) => {
 		crawl: Effect.sync(() => {
 			log.push("crawl");
 
-			return signedIn;
+			return ends.shift() ?? "done";
 		}),
 		parse: Effect.sync(() => {
 			log.push("parse");
@@ -71,7 +76,7 @@ describe("crawlLoop", () => {
 	});
 
 	it.effect("parses and stops after a failed sign-in", () => {
-		const { log, steps } = makeSteps([0, 0, 0, 0], false);
+		const { log, steps } = makeSteps([0, 0, 0, 0], ["signInFailed"]);
 
 		return Effect.gen(function* () {
 			const fiber = yield* Effect.forkChild(crawlLoop(steps));
@@ -81,5 +86,29 @@ describe("crawlLoop", () => {
 
 			assert.deepStrictEqual(log, ["wait none", "wait none", "crawl", "parse"]);
 		});
+	});
+
+	it.effect("crawls again at the next wait after the site failed", () => {
+		const { log, steps } = makeSteps([0, 0, "1 day"], ["siteFailed"]);
+
+		return Effect.gen(function* () {
+			const fiber = yield* Effect.forkChild(crawlLoop(steps));
+
+			yield* TestClock.adjust(Duration.hours(23));
+			const beforeDue = log.filter((step) => step === "crawl").length;
+
+			yield* TestClock.adjust(Duration.hours(1));
+			yield* Fiber.interrupt(fiber);
+
+			assert.strictEqual(beforeDue, 1);
+			assert.strictEqual(log.filter((step) => step === "crawl").length, 2);
+		});
+	});
+});
+
+describe("outcomeOfSignIn", () => {
+	it("tries again only when the site failed after the account was accepted", () => {
+		assert.strictEqual(outcomeOfSignIn({ siteFailed: true }), "siteFailed");
+		assert.strictEqual(outcomeOfSignIn({ siteFailed: false }), "signInFailed");
 	});
 });

@@ -120,6 +120,38 @@ describe("SmartClient", () => {
 		}).pipe(Effect.provide(clientWith(fake)));
 	});
 
+	it.effect("marks a 5xx from the callback as the site's failure", () => {
+		const fake = makeFakeFetch({ callbackStatus: 500 });
+
+		return Effect.gen(function* () {
+			const smart = yield* SmartClient;
+
+			const error = yield* Effect.flip(smart.get(LIST));
+
+			assert.instanceOf(error, SmartSignInFailed);
+			assert.strictEqual(error.reason, "the sign-in ended with HTTP 500");
+			assert.isTrue(error.siteFailed);
+			assert.strictEqual(count(fake.visits, PASSWORD), 1);
+		}).pipe(Effect.provide(clientWith(fake)));
+	});
+
+	it.effect(
+		"does not mark a 4xx from the callback as the site's failure",
+		() => {
+			const fake = makeFakeFetch({ callbackStatus: 400 });
+
+			return Effect.gen(function* () {
+				const smart = yield* SmartClient;
+
+				const error = yield* Effect.flip(smart.get(LIST));
+
+				assert.instanceOf(error, SmartSignInFailed);
+				assert.isFalse(error.siteFailed);
+				assert.strictEqual(count(fake.visits, PASSWORD), 1);
+			}).pipe(Effect.provide(clientWith(fake)));
+		},
+	);
+
 	it.effect("does not post the password again after a stalled callback", () => {
 		const fake = makeFakeFetch({ callbackStalls: true });
 
@@ -176,6 +208,7 @@ describe("SmartClient", () => {
 
 			assert.instanceOf(error, SmartSignInFailed);
 			assert.strictEqual(error.reason, "stopped on mfa.example.com");
+			assert.isFalse(error.siteFailed);
 		}).pipe(
 			Effect.provide(
 				clientWith(makeFakeFetch({ detour: "https://mfa.example.com/setup" })),

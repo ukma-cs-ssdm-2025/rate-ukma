@@ -23,9 +23,10 @@ import {
  *  smart-services host rejects the same token with a 403. */
 export const SMART_URL = "https://smart.ukma.edu.ua";
 
+/** `siteFailed` as in `MicrosoftSignInFailed`. */
 export class SmartSignInFailed extends Schema.TaggedError<SmartSignInFailed>()(
 	"SmartSignInFailed",
-	{ reason: Schema.String },
+	{ reason: Schema.String, siteFailed: Schema.Boolean },
 ) {
 	override get message() {
 		return this.reason;
@@ -137,6 +138,7 @@ export class SmartClient extends Context.Service<
 				if (!isTokenHop(landing)) {
 					return yield* new MicrosoftSignInFailed({
 						reason: `the sign-in ended on ${landing.host}${landing.pathname}`,
+						siteFailed: false,
 					});
 				}
 
@@ -148,6 +150,7 @@ export class SmartClient extends Context.Service<
 						() =>
 							new MicrosoftSignInFailed({
 								reason: "the sign-in gave no tokens",
+								siteFailed: false,
 							}),
 					),
 				);
@@ -205,8 +208,8 @@ export class SmartClient extends Context.Service<
 					retryTransient(signIn),
 					retryTransient(fetchJson(path, true)),
 				).pipe(
-					Effect.catchTag("MicrosoftSignInFailed", ({ reason }) =>
-						Effect.fail(new SmartSignInFailed({ reason })),
+					Effect.catchTag("MicrosoftSignInFailed", ({ reason, siteFailed }) =>
+						Effect.fail(new SmartSignInFailed({ reason, siteFailed })),
 					),
 				);
 

@@ -24,9 +24,12 @@ const MICROSOFT_URL = "https://login.microsoftonline.com";
 
 const MAX_REDIRECTS = 10;
 
+/** `siteFailed`: Microsoft accepted the account and sent it back to the app,
+ *  whose own host then failed with a 5xx. The account is fine, so the next
+ *  regular crawl may sign in again; every other failure needs a person. */
 export class MicrosoftSignInFailed extends Schema.TaggedError<MicrosoftSignInFailed>()(
 	"MicrosoftSignInFailed",
-	{ reason: Schema.String },
+	{ reason: Schema.String, siteFailed: Schema.Boolean },
 ) {
 	override get message() {
 		return this.reason;
@@ -70,6 +73,7 @@ export const withSignIn = <A, E, B, E2>(
 					Effect.fail(
 						new MicrosoftSignInFailed({
 							reason: `still signed out of ${path} after a fresh sign-in`,
+							siteFailed: false,
 						}),
 					),
 				),
@@ -197,6 +201,7 @@ const open = Effect.fnUntraced(function* (
 				() =>
 					new MicrosoftSignInFailed({
 						reason: "the Microsoft form did not parse",
+						siteFailed: false,
 					}),
 			),
 		);
@@ -217,6 +222,7 @@ const open = Effect.fnUntraced(function* (
 			if (target.origin !== MICROSOFT_URL) {
 				return yield* new MicrosoftSignInFailed({
 					reason: `the sign-in form posts to ${target.host}`,
+					siteFailed: false,
 				});
 			}
 
@@ -240,6 +246,7 @@ const open = Effect.fnUntraced(function* (
 					Effect.fail(
 						new MicrosoftSignInFailed({
 							reason: "the connection broke after the password",
+							siteFailed: false,
 						}),
 					),
 				),
@@ -257,6 +264,7 @@ const open = Effect.fnUntraced(function* (
 						next.sErrorCode === undefined
 							? `stopped on the Microsoft page ${next.pgid ?? "unknown"}`
 							: `Microsoft error ${next.sErrorCode}`,
+					siteFailed: false,
 				});
 			}
 
@@ -265,12 +273,14 @@ const open = Effect.fnUntraced(function* (
 			if (end !== new URL(start).origin) {
 				return yield* new MicrosoftSignInFailed({
 					reason: `stopped on ${new URL(end).host}`,
+					siteFailed: false,
 				});
 			}
 
 			if (response.status !== 200) {
 				return yield* new MicrosoftSignInFailed({
 					reason: `the sign-in ended with HTTP ${response.status}`,
+					siteFailed: response.status >= 500,
 				});
 			}
 
