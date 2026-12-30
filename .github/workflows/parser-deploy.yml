@@ -67,10 +67,11 @@ jobs:
     # or change RBAC.
     environment: Parser Deploy
     # One deploy at a time; a newer one waits instead of cancelling a migration.
-    # Only the newest waiting deploy runs: the ones it replaces add nothing, since migrate applies every pending migration.
+    # parser-restart.yml shares the group, so every waiting job runs: by default the newest one would cancel the others.
     concurrency:
       group: parser-deploy
       cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
       packages: read

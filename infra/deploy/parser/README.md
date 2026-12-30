@@ -140,7 +140,7 @@ The environment is one Hetzner VM running single-node k3s:
 Cluster-wide add-ons, applied by [`.github/workflows/parser-platform.yml`](../../../.github/workflows/parser-platform.yml):
 
 - **`operators/`:** upstream cert-manager and CloudNativePG manifests, pinned to exact releases.
-- **`config/`:** the `parser` namespace, the `letsencrypt-staging` and `letsencrypt-prod` ClusterIssuers, and the `parser-deployer` ServiceAccount that Deploy Parser uses. It needs the operator CRDs, so it is applied second.
+- **`config/`:** the `parser` namespace, the `letsencrypt-staging` and `letsencrypt-prod` ClusterIssuers, and the `parser-deployer` ServiceAccount that Deploy Parser and Restart Parser Worker use. It needs the operator CRDs, so it is applied second.
 - **`plugins/`:** the CNPG barman-cloud plugin, pinned to an exact release. It needs cert-manager, so it comes after `config/`.
 - **`database/`:** the `parser-db` Postgres cluster and its backups. It needs the CNPG and barman-cloud CRDs and the `parser` namespace.
 - **Ingress:** the Traefik bundled with k3s, IngressClass `traefik`. It is not in this folder.
@@ -278,7 +278,13 @@ Deploys run from [`.github/workflows/parser-deploy.yml`](../../../.github/workfl
   6. curls `https://<host>/health`, which checks the certificate too, and waits for the worker's `Worker connected to Postgres` log line.
 - There is no reviewer: one deploy runs at a time, and a newer one waits for it.
 
-`parser-deployer` is a ServiceAccount in `parser` with a Role (`platform/config/deployer.yaml`) that allows only what the deploy does: apply the Deployments, Service, Ingress and Job, delete the Job, and read pods, logs and events.
+**Actions → Restart Parser Worker → Run workflow**, on `main`, restarts `parser-worker` with the image it already runs ([`.github/workflows/parser-restart.yml`](../../../.github/workflows/parser-restart.yml)).
+It doesn't touch `parser-api` or run migrations.
+It uses the same `Parser Deploy` environment and `parser-deployer` kubeconfig as a deploy, and waits its turn behind a running or waiting one.
+The run fails if the rollout doesn't finish in 5 minutes or the new worker doesn't log `Worker connected to Postgres`.
+Check the САЗ account before restarting after a failed sign-in: [Sign in failed](../../../docs/runbooks/parser-alerts.md#sign-in-failed).
+
+`parser-deployer` is a ServiceAccount in `parser` with a Role (`platform/config/deployer.yaml`) that allows only what the deploy and the restart do: apply the Deployments, Service, Ingress and Job, delete the Job, and read pods, logs and events.
 It can't read Secrets through the API, change RBAC or touch anything outside `parser`.
 It isn't a Secret boundary, though: a pod it deploys can mount any Secret in `parser`, as the app does with `parser-db-app`. Keep only the app's own Secrets in this namespace.
 
@@ -295,7 +301,7 @@ It isn't a Secret boundary, though: a pod it deploys can mount any Secret in `pa
      ```
 2. **САЗ account.** There is no service account yet, so the worker signs in with a team member's own account. **The first deploy starts a crawl with it.**
    - Add the account to `Parser` as `PARSER_CORPORATE_EMAIL` and `PARSER_CORPORATE_PASSWORD`. **Parser Platform** creates the `parser-saz` Secret from them on apply.
-   - To change the account, update both GitHub secrets and run Parser Platform `apply`, then `kubectl -n parser rollout restart deployment/parser-worker`, since a running worker keeps the old values. A failed sign-in stops the crawls until the worker restarts, unless the site itself failed after Microsoft accepted the account. Each try sends the password, so check the account before restarting.
+   - To change the account, update both GitHub secrets and run Parser Platform `apply`, then **Restart Parser Worker**, since a running worker keeps the old values. A failed sign-in stops the crawls until the worker restarts, unless the site itself failed after Microsoft accepted the account. Each try sends the password, so check the account before restarting.
 3. **DNS.** Add a Route 53 A record `data.rateukma.com` → the node's `ipv4`. cert-manager needs it to pass the HTTP-01 challenge.
 4. **Tunnel user.** A node created before the `tunnel` user existed doesn't have it, and Terraform won't add it (it ignores `user_data`). Create it over the admin login, with the `parser-tunnel` key pair from [Before the first `apply`](#before-the-first-apply):
 

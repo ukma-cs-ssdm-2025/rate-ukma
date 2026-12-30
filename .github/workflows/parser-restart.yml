@@ -1,0 +1,70 @@
+---
+name: Restart Parser Worker
+
+# Restarts the worker on live with the image it already runs, for example after a failed sign-in stopped its crawls.
+# ! The new worker may send the САЗ password again, so check the account first: docs/runbooks/parser-alerts.md, "Sign in failed".
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Must be within one minor of the cluster (k3s v1.36).
+  KUBECTL_VERSION: v1.36.5
+
+jobs:
+  restart:
+    # The Parser Deploy environment only allows main too.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: Parser Deploy
+    # Shared with parser-deploy.yml, so a restart never overlaps a deploy.
+    # queue: max makes it wait its turn, where the default would cancel a deploy that is already waiting.
+    concurrency:
+      group: parser-deploy
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: azure/setup-kubectl@v5
+        with:
+          version: ${{ env.KUBECTL_VERSION }}
+
+      - uses: ./.github/actions/k8s-tunnel
+        with:
+          host: ${{ secrets.PARSER_SSH_HOST }}
+          user: tunnel
+          ssh_key: ${{ secrets.PARSER_TUNNEL_SSH_KEY }}
+          known_hosts: ${{ secrets.PARSER_SSH_KNOWN_HOSTS }}
+          kubeconfig: ${{ secrets.PARSER_DEPLOY_KUBECONFIG }}
+
+      - name: Restart
+        run: |
+          kubectl -n parser rollout restart deployment/parser-worker
+          kubectl -n parser rollout status deployment/parser-worker --timeout=5m
+
+      - name: Check the worker started
+        run: |
+          # The worker has no readiness probe, so the rollout also succeeds for one that crashes right after starting.
+          for _ in $(seq 1 18); do
+            logs=$(kubectl -n parser logs deployment/parser-worker --since=2m)
+            grep -o "Worker connected to Postgres" <<< "$logs" && exit 0
+            sleep 5
+          done
+          # The log itself stays in Loki: this run is public.
+          echo "::error::the new worker hasn't connected to Postgres, read its log in Grafana"
+          exit 1
+
+      - name: Status
+        if: always()
+        run: |
+          {
+            echo "### Parser worker"
+            echo '```'
+            kubectl -n parser get pods -l app.kubernetes.io/component=worker || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

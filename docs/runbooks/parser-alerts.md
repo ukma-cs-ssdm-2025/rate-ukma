@@ -78,7 +78,15 @@ The alert keeps firing until the worker signs in to that source again, however l
 After a restart that is at the source's next crawl, which can be a day away.
 Changing the rule's query or pausing the rule in the meantime ends the alert with ⚪ although nothing is fixed. [Daily source stale](#daily-source-stale) still fires after 36 hours.
 Each try sends the password, so check the account first.
-To change it, see [Before the first deploy](../../infra/deploy/parser/README.md#before-the-first-deploy), then restart:
+To change it, see [Before the first deploy](../../infra/deploy/parser/README.md#before-the-first-deploy), then restart the worker:
+
+1. Open **Actions → Restart Parser Worker → Run workflow** and keep the branch on `main`.
+2. Wait for the run to finish. It fails if the new worker doesn't start.
+
+The new worker may send the password again, so don't restart to see if it helps.
+A restart waits for a running deploy, and doesn't change the version or touch the API.
+
+If GitHub Actions is unavailable, restart from the node:
 
 ```bash
 sudo k3s kubectl -n parser rollout restart deployment/parser-worker
