@@ -6,6 +6,7 @@ import {
 	PageFailed,
 	type PageSource,
 	pageFailedOf,
+	type SiteFailures,
 } from "../crawl/crawl.ts";
 import { CrawlStore, type QueuedPage } from "../crawl/CrawlStore.ts";
 import { snapshotOfJson } from "../crawl/snapshot.ts";
@@ -26,10 +27,12 @@ export const SMART_PAGES: ReadonlyArray<QueuedPage> = [
 const smartSourcePartOf = (day: DateTime.DateTime): string =>
 	`${SMART_SOURCE}:${DateTime.formatIsoDate(day)}`;
 
-/** A run ended `failed`, so a scheduled `crawl-smart` exits non-zero. */
+/** A run ended `failed`, so a scheduled `crawl-smart` exits non-zero.
+ *  `siteFailed`: its first list, the first request after the sign-in, got a
+ *  5xx. */
 export class SmartCrawlFailed extends Schema.TaggedError<SmartCrawlFailed>()(
 	"SmartCrawlFailed",
-	{ sourcePart: Schema.String },
+	{ sourcePart: Schema.String, siteFailed: Schema.Boolean },
 ) {}
 
 /** Fetches the smart.ukma lists into one run, or finishes the run a crash
@@ -72,7 +75,13 @@ export const crawlSmart = Effect.fn("Smart.crawlSmart")(function* () {
 	const failed = results.find(({ status }) => status === "failed");
 
 	if (failed !== undefined) {
-		return yield* new SmartCrawlFailed({ sourcePart: failed.sourcePart });
+		return yield* new SmartCrawlFailed({
+			sourcePart: failed.sourcePart,
+			siteFailed: failed.report.failures.some(
+				({ path, error }) =>
+					path === SMART_PAGES[0]?.path && error.startsWith("HTTP 5"),
+			),
+		});
 	}
 
 	return results;
@@ -85,7 +94,7 @@ const SMART_INTERVAL = Duration.hours(24);
 /** The wait before the next smart.ukma crawl, as `untilNextCrawl` counts it
  *  for САЗ. */
 export const untilNextSmartCrawl = Effect.fn("Smart.untilNextSmartCrawl")(
-	function* (triedAt: number | undefined, siteFailed: boolean) {
+	function* (triedAt: number | undefined, siteFailures?: SiteFailures) {
 		const store = yield* CrawlStore;
 		const now = yield* Clock.currentTimeMillis;
 
@@ -96,7 +105,8 @@ export const untilNextSmartCrawl = Effect.fn("Smart.untilNextSmartCrawl")(
 			SMART_INTERVAL,
 			yield* store.lastCrawl(SMART_SOURCE),
 			sinceTry,
-			siteFailed,
+			siteFailures?.inARow,
+			siteFailures && Duration.millis(now - siteFailures.firstAt),
 		);
 	},
 );

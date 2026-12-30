@@ -75,7 +75,9 @@ export const makeMemoryStore = (crashOn?: string, locked = true) => {
 	const report = (runId: bigint): RunReport => ({
 		seconds: 0,
 		pages: PageKind.literals.map((kind) => countsOf(runId, kind)),
-		failures: [],
+		failures: pages.flatMap(({ runId: of, path, status, error = "" }) =>
+			of === runId && status === "failed" ? [{ path, error }] : [],
+		),
 	});
 
 	const layer = Layer.succeed(CrawlStore, {

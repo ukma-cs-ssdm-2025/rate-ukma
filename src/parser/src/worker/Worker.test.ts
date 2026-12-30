@@ -20,11 +20,12 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 const sazWorker = (
 	options: Mutable<saz.FakeOptions> = {},
 	password = "right-password",
+	interval = Duration.hours(24),
 ) => {
 	const fake = saz.makeFakeFetch(options);
 
 	const loop = crawlLoop({
-		...sazSteps(Duration.hours(24)),
+		...sazSteps(interval),
 		parse: Effect.void,
 	}).pipe(Effect.provide(saz.clientWith(password, fake)));
 
@@ -84,8 +85,48 @@ const postsByDay = Effect.fnUntraced(function* <E>(
 	return { posts, stopped };
 });
 
-/** The store of a worker that cannot end runs in its first half hour, as in a
- *  database outage, so a run that fails then stays open. */
+/** Runs the loop until half past the last of `hours` and returns the hours, from
+ *  0, around which it asked the site for anything. `beforeHour` runs half an
+ *  hour before each. */
+const triedHours = Effect.fnUntraced(function* <E>(
+	worker: {
+		readonly loop: Effect.Effect<void, E, CrawlStore>;
+		readonly visits: ReadonlyArray<string>;
+	},
+	hours: number,
+	beforeHour: (hour: number) => void = () => {},
+) {
+	const tried: Array<number> = [];
+
+	const fiber = yield* Effect.forkChild(worker.loop);
+
+	for (let hour = 0; hour < hours; hour++) {
+		const before = hour === 0 ? 0 : worker.visits.length;
+
+		beforeHour(hour);
+		yield* settle;
+
+		// Short steps, as the clients wait a few seconds before they ask again
+		// for a page that answered 5xx.
+		yield* TestClock.adjust("20 seconds").pipe(
+			Effect.andThen(settle),
+			Effect.repeat({ times: (hour === 0 ? 30 : 60) * 3 - 1 }),
+		);
+
+		if (worker.visits.length > before) tried.push(hour);
+	}
+
+	yield* Fiber.interrupt(fiber);
+
+	return tried;
+});
+
+/** The hours from `first` up to `end`. */
+const hourly = (first: number, end: number) =>
+	Array.from({ length: end - first }, (_, index) => first + index);
+
+/** The store of a worker that cannot end runs in its first 25 hours, as in a
+ *  database outage, so the runs that fail then stay open. */
 const losesFirstFinishes = (store: Layer.Layer<CrawlStore>) =>
 	Layer.effect(
 		CrawlStore,
@@ -97,7 +138,7 @@ const losesFirstFinishes = (store: Layer.Layer<CrawlStore>) =>
 				finishRun: Effect.fnUntraced(function* (...args) {
 					const now = yield* Clock.currentTimeMillis;
 
-					if (now < Duration.toMillis("30 minutes")) {
+					if (now < Duration.toMillis("25 hours")) {
 						return yield* Effect.die(new Error("connection lost"));
 					}
 
@@ -141,6 +182,18 @@ const SOURCES = [
 				},
 			};
 		},
+		firstRequest: () => {
+			const options: Mutable<saz.FakeOptions> = {};
+
+			return {
+				worker: sazWorker(options),
+				answer: (status: number) => {
+					options.pages = {
+						"/course/catalog": () => new Response("error", { status }),
+					};
+				},
+			};
+		},
 	},
 	{
 		source: "smart.ukma",
@@ -161,10 +214,27 @@ const SOURCES = [
 				},
 			};
 		},
+		firstRequest: () => {
+			const options: Mutable<smart.FakeOptions> = {};
+
+			return {
+				worker: smartWorker(options),
+				answer: (status: number) => {
+					options.listStatus = { "/api/department": status };
+				},
+			};
+		},
 	},
 ];
 
-for (const { source, openRuns, refused, stops, siteDown } of SOURCES) {
+for (const {
+	source,
+	openRuns,
+	refused,
+	stops,
+	siteDown,
+	firstRequest,
+} of SOURCES) {
 	describe(`password posts of the ${source} loop`, () => {
 		for (const [ending, worker] of Object.entries({
 			"Microsoft refuses the password": refused,
@@ -190,40 +260,108 @@ for (const { source, openRuns, refused, stops, siteDown } of SOURCES) {
 			}).pipe(Effect.provide(losesFirstFinishes(makeMemoryStore().layer))),
 		);
 
-		it.effect("sends one a day while the site fails, until it recovers", () => {
-			const { worker, recover } = siteDown();
+		it.effect(
+			"sends one an hour for 24 tries while the site fails, then one a day until it recovers",
+			() => {
+				const { worker, recover } = siteDown();
 
-			return Effect.gen(function* () {
-				const { posts, stopped } = yield* postsByDay(worker, 5, (day) => {
-					if (day === 4) recover();
-				});
+				return Effect.gen(function* () {
+					const { posts, stopped } = yield* postsByDay(worker, 5, (day) => {
+						if (day === 4) recover();
+					});
 
-				// The fifth crawl still holds the session of the fourth.
-				assert.deepStrictEqual(posts, [1, 2, 3, 4, 4]);
-				assert.isFalse(stopped);
-			}).pipe(Effect.provide(makeMemoryStore().layer));
-		});
+					// The fifth day's crawl still holds the session of the fourth's.
+					assert.deepStrictEqual(posts, [24, 25, 26, 27, 27]);
+					assert.isFalse(stopped);
+				}).pipe(Effect.provide(makeMemoryStore().layer));
+			},
+		);
 
-		it.effect("sends one a day when the site fails on resumed runs", () => {
+		it.effect("sends as many when the site fails on resumed runs", () => {
 			const { worker } = siteDown();
 
 			return Effect.gen(function* () {
 				yield* leaveOpen(openRuns);
 				const { posts } = yield* postsByDay(worker, 3);
 
-				assert.deepStrictEqual(posts, [1, 2, 3]);
+				assert.deepStrictEqual(posts, [24, 25, 26]);
 			}).pipe(Effect.provide(makeMemoryStore().layer));
 		});
 
-		it.effect("sends one a day when the failed run is left open", () => {
+		it.effect("sends as many when the failed run is left open", () => {
 			const { worker } = siteDown();
 
 			return Effect.gen(function* () {
 				yield* leaveOpen(openRuns);
 				const { posts } = yield* postsByDay(worker, 3);
 
-				assert.deepStrictEqual(posts, [1, 2, 3]);
+				assert.deepStrictEqual(posts, [24, 25, 26]);
 			}).pipe(Effect.provide(losesFirstFinishes(makeMemoryStore().layer)));
 		});
 	});
+
+	describe(`tries of the ${source} loop`, () => {
+		it.effect(
+			"go by the hour after the site fails the sign-in, then back to the usual time",
+			() => {
+				const { worker, recover } = siteDown();
+
+				return Effect.gen(function* () {
+					const tried = yield* triedHours(worker, 49, (hour) => {
+						if (hour === 4) recover();
+					});
+
+					assert.deepStrictEqual(tried, [...hourly(0, 5), 24, 48]);
+				}).pipe(Effect.provide(makeMemoryStore().layer));
+			},
+		);
+
+		it.effect(
+			"go by the hour while the first request fails, and count each outage anew",
+			() => {
+				const { worker, answer } = firstRequest();
+
+				return Effect.gen(function* () {
+					const tried = yield* triedHours(worker, 73, (hour) => {
+						if (hour === 0 || hour === 24) answer(500);
+
+						if (hour === 4) answer(404);
+					});
+
+					assert.deepStrictEqual(tried, [
+						...hourly(0, 5),
+						...hourly(24, 49),
+						72,
+					]);
+				}).pipe(Effect.provide(makeMemoryStore().layer));
+			},
+		);
+	});
 }
+
+describe("tries of the САЗ loop with a crawl every hour", () => {
+	it.effect("still drop to one a day after 24 site failures", () =>
+		Effect.gen(function* () {
+			const worker = sazWorker(
+				{ callback: "error" },
+				"right-password",
+				Duration.hours(1),
+			);
+
+			assert.deepStrictEqual(yield* triedHours(worker, 49), [
+				...hourly(0, 25),
+				48,
+			]);
+		}).pipe(Effect.provide(makeMemoryStore().layer)),
+	);
+});
+
+describe("tries of the smart.ukma loop", () => {
+	it.effect("stay a day apart when only a later list fails", () =>
+		Effect.gen(function* () {
+			const worker = smartWorker({ listStatus: { "/api/teacher": 500 } });
+
+			assert.deepStrictEqual(yield* triedHours(worker, 25), [0, 24]);
+		}).pipe(Effect.provide(makeMemoryStore().layer)),
+	);
+});

@@ -1,10 +1,12 @@
 import { Clock, DateTime, Duration, Effect } from "effect";
+import type { SiteFailures } from "../crawl/crawl.ts";
 
 /** How a crawl ended, as far as the loop cares. `done`: no sign-in failed,
- *  though the crawl may have failed or crashed otherwise. `siteFailed`: Microsoft
- *  accepted the account and the site failed after it, so the next regular
- *  crawl tries again. `signInFailed`: any other failed sign-in, which is not
- *  tried again, as each try sends the password. */
+ *  though the crawl may have failed or crashed otherwise. `siteFailed`: the site
+ *  itself answered with a 5xx, after Microsoft accepted the account or to the
+ *  crawl's first request, so it is tried again an hour later. `signInFailed`:
+ *  any other failed sign-in, which is not tried again, as each try sends the
+ *  password. */
 export type CrawlOutcome = "done" | "siteFailed" | "signInFailed";
 
 /** The outcome of a crawl a failed sign-in ended. */
@@ -13,13 +15,13 @@ export const outcomeOfSignIn = (error: {
 }): CrawlOutcome => (error.siteFailed ? "siteFailed" : "signInFailed");
 
 /** The steps the crawl loop runs. `nextWait` takes the time of this worker's
- *  last try, if any, and whether the site failed its sign-in. */
+ *  last try, if any, and the site failures it has seen. */
 export interface CrawlSteps<RWait, RCrawl, RParse> {
 	/** The system crawled, for the logs: `САЗ` or `smart.ukma`. */
 	readonly source: string;
 	readonly nextWait: (
 		triedAt: number | undefined,
-		siteFailed: boolean,
+		siteFailures: SiteFailures | undefined,
 	) => Effect.Effect<Duration.Duration, never, RWait>;
 	readonly crawl: Effect.Effect<CrawlOutcome, never, RCrawl>;
 	readonly parse: Effect.Effect<void, never, RParse>;
@@ -37,13 +39,13 @@ export const crawlLoop = Effect.fnUntraced(function* <RWait, RCrawl, RParse>({
 }: CrawlSteps<RWait, RCrawl, RParse>) {
 	// A restart between a crawl and its parse would leave the stored pages
 	// unapplied until the next crawl.
-	if (!Duration.isZero(yield* nextWait(undefined, false))) yield* parse;
+	if (!Duration.isZero(yield* nextWait(undefined, undefined))) yield* parse;
 
 	let triedAt: number | undefined;
-	let siteFailed = false;
+	let siteFailures: SiteFailures | undefined;
 
 	while (true) {
-		const wait = yield* nextWait(triedAt, siteFailed);
+		const wait = yield* nextWait(triedAt, siteFailures);
 
 		if (!Duration.isZero(wait)) {
 			const at = DateTime.addDuration(yield* DateTime.now, wait);
@@ -68,12 +70,16 @@ export const crawlLoop = Effect.fnUntraced(function* <RWait, RCrawl, RParse>({
 			);
 		}
 
-		siteFailed = outcome === "siteFailed";
-
-		if (siteFailed) {
+		if (outcome === "siteFailed") {
+			siteFailures = {
+				inARow: (siteFailures?.inARow ?? 0) + 1,
+				firstAt: siteFailures?.firstAt ?? triedAt,
+			};
 			yield* Effect.logWarning(
 				`Crawling waits for the next crawl: the ${source} site failed after the sign-in`,
 			);
+		} else if (siteFailures) {
+			siteFailures = { ...siteFailures, inARow: 0 };
 		}
 	}
 });

@@ -2,7 +2,12 @@ import { Cause, type Duration, Effect, Layer, Schedule } from "effect";
 import { SqlClient } from "effect/sql";
 import { ChangeLog } from "../changes/ChangeLog.ts";
 import { CourseStore } from "../courses/CourseStore.ts";
-import { CrawlInterval, crawlYears, untilNextCrawl } from "../crawl/crawl.ts";
+import {
+	CrawlInterval,
+	crawlYears,
+	type SiteFailures,
+	untilNextCrawl,
+} from "../crawl/crawl.ts";
 import { CrawlStore } from "../crawl/CrawlStore.ts";
 import { parseOfferings, storeFailureOf } from "../offerings/offerings.ts";
 import { OfferingStore } from "../offerings/OfferingStore.ts";
@@ -22,11 +27,17 @@ import { type CrawlOutcome, crawlLoop, outcomeOfSignIn } from "./crawlLoop.ts";
 // resumes them.
 const sazCrawl = crawlYears().pipe(
 	Effect.as<CrawlOutcome>("done"),
-	Effect.catchTag("SazSignInFailed", (error) =>
-		Effect.logError("Crawl failed", error).pipe(
-			Effect.as(outcomeOfSignIn(error)),
-		),
-	),
+	Effect.catchTags({
+		SazSignInFailed: (error) =>
+			Effect.logError("Crawl failed", error).pipe(
+				Effect.as(outcomeOfSignIn(error)),
+			),
+		// Only the crawl's first request, for the list of years, ends it so.
+		SazRequestFailed: (error) =>
+			Effect.logError("Crawl failed", error).pipe(
+				Effect.as<CrawlOutcome>(error.status >= 500 ? "siteFailed" : "done"),
+			),
+	}),
 	Effect.sandbox,
 	Effect.tapError((cause) =>
 		Cause.hasDies(cause)
@@ -52,13 +63,13 @@ export const sazSteps = (interval: Duration.Duration) => {
 	// again a minute later.
 	const nextWait = (
 		triedAt: number | undefined,
-		siteFailed: boolean,
+		siteFailures: SiteFailures | undefined,
 	): Effect.Effect<Duration.Duration, never, CrawlStore> =>
-		untilNextCrawl(interval, triedAt, siteFailed).pipe(
+		untilNextCrawl(interval, triedAt, siteFailures).pipe(
 			Effect.catchCause((cause) =>
 				Effect.logError("Reading the crawl schedule failed", cause).pipe(
 					Effect.andThen(Effect.sleep("1 minute")),
-					Effect.andThen(Effect.suspend(() => nextWait(triedAt, siteFailed))),
+					Effect.andThen(Effect.suspend(() => nextWait(triedAt, siteFailures))),
 				),
 			),
 		);
@@ -68,24 +79,29 @@ export const sazSteps = (interval: Duration.Duration) => {
 
 const smartWait = (
 	triedAt: number | undefined,
-	siteFailed: boolean,
+	siteFailures: SiteFailures | undefined,
 ): Effect.Effect<Duration.Duration, never, CrawlStore> =>
-	untilNextSmartCrawl(triedAt, siteFailed).pipe(
+	untilNextSmartCrawl(triedAt, siteFailures).pipe(
 		Effect.catchCause((cause) =>
 			Effect.logError("Reading the smart.ukma schedule failed", cause).pipe(
 				Effect.andThen(Effect.sleep("1 minute")),
-				Effect.andThen(Effect.suspend(() => smartWait(triedAt, siteFailed))),
+				Effect.andThen(Effect.suspend(() => smartWait(triedAt, siteFailures))),
 			),
 		),
 	);
 
 const smartCrawl = crawlSmart().pipe(
 	Effect.as<CrawlOutcome>("done"),
-	Effect.catchTag("SmartSignInFailed", (error) =>
-		Effect.logError("smart.ukma crawl failed", error).pipe(
-			Effect.as(outcomeOfSignIn(error)),
-		),
-	),
+	Effect.catchTags({
+		SmartSignInFailed: (error) =>
+			Effect.logError("smart.ukma crawl failed", error).pipe(
+				Effect.as(outcomeOfSignIn(error)),
+			),
+		SmartCrawlFailed: (error) =>
+			Effect.logError("smart.ukma crawl failed", error).pipe(
+				Effect.as<CrawlOutcome>(error.siteFailed ? "siteFailed" : "done"),
+			),
+	}),
 	Effect.catchCause((cause) =>
 		Effect.logError("smart.ukma crawl failed", cause).pipe(
 			Effect.as<CrawlOutcome>("done"),

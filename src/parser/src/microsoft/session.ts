@@ -25,8 +25,8 @@ const MICROSOFT_URL = "https://login.microsoftonline.com";
 const MAX_REDIRECTS = 10;
 
 /** `siteFailed`: Microsoft accepted the account and sent it back to the app,
- *  whose own host then failed with a 5xx. The account is fine, so the next
- *  regular crawl may sign in again; every other failure needs a person. */
+ *  whose own host then failed with a 5xx. The account is fine, so a
+ *  later try may sign in again; every other failure needs a person. */
 export class MicrosoftSignInFailed extends Schema.TaggedError<MicrosoftSignInFailed>()(
 	"MicrosoftSignInFailed",
 	{ reason: Schema.String, siteFailed: Schema.Boolean },

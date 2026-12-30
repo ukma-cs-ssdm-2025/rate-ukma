@@ -29,6 +29,8 @@ export const DEPARTMENTS = {
 export interface FakeOptions {
 	/** The API's status for every access token, instead of the data. */
 	readonly apiStatus?: number;
+	/** The status for these lists only. */
+	readonly listStatus?: Record<string, number>;
 	/** The status for these access tokens only. */
 	readonly rejected?: ReadonlyMap<string, number>;
 	/** Whether Microsoft refuses the password. */
@@ -108,7 +110,11 @@ export const makeFakeFetch = (options: FakeOptions = {}) => {
 		}
 
 		const token = headers.get("authorization")?.replace("Bearer ", "") ?? "";
-		const status = options.rejected?.get(token) ?? options.apiStatus;
+
+		const status =
+			options.rejected?.get(token) ??
+			options.listStatus?.[url.pathname] ??
+			options.apiStatus;
 
 		if (!token.startsWith("access-"))
 			return new Response(null, { status: 401 });
