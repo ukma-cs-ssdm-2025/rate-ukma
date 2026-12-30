@@ -12,7 +12,6 @@ from rating_app.sync.drafts import ChangeDraft, DecisionView
 from rating_app.sync.payloads import PAYLOADS
 from rating_app.sync.snapshot import (
     RateUkmaSnapshot,
-    RuDepartment,
     UkmaDataSnapshot,
 )
 from rating_app.tests.sync_snapshots import (
@@ -20,24 +19,14 @@ from rating_app.tests.sync_snapshots import (
     by_kind,
     only,
     ru_course,
+    ru_department,
     ru_faculty,
     ru_offering,
     ru_snapshot,
+    ud_faculty,
 )
 
 MAPPING_KINDS = {"relink_course", "move_offering", "merge_courses"}
-
-
-def _ud_faculty(faculty_id: str = "ud-fac", *, name: str = "Факультет") -> ukma_data.Faculty:
-    return ukma_data.Faculty.model_validate(
-        {
-            "id": faculty_id,
-            "name": name,
-            "sazFilterId": None,
-            "changeNo": 1,
-            "removedAt": None,
-        }
-    )
 
 
 def _ud_department(
@@ -150,21 +139,6 @@ def _ud_snapshot(
     )
 
 
-def _ru_department(
-    department_id: str = "ru-dept",
-    *,
-    name: str = "Кафедра",
-    faculty_id: str = "ru-fac",
-    ukma_data_id: str | None = "ud-dept",
-) -> RuDepartment:
-    return RuDepartment(
-        id=department_id,
-        name=name,
-        faculty_id=faculty_id,
-        ukma_data_id=ukma_data_id,
-    )
-
-
 def _propose(
     ud: UkmaDataSnapshot,
     ru: RateUkmaSnapshot,
@@ -207,7 +181,7 @@ def _merge_scenario(
         ],
     )
     ru = ru_snapshot(
-        departments=[_ru_department()],
+        departments=[ru_department()],
         courses=[
             ru_course("ru-a", ukma_data_id="ud-a", ratings=2),
             ru_course("ru-b", ukma_data_id="ud-a", ratings=3),
@@ -319,7 +293,7 @@ def _move_scenario(
         offerings=ud_offerings,
     )
     ru = ru_snapshot(
-        departments=[_ru_department()],
+        departments=[ru_department()],
         courses=[
             ru_course("ru-a", ukma_data_id="ud-a"),
             ru_course(
@@ -396,7 +370,7 @@ def test_a_move_never_targets_a_course_the_same_run_asks_to_relink():
         ],
     )
     ru = ru_snapshot(
-        departments=[_ru_department()],
+        departments=[ru_department()],
         courses=[
             ru_course("ru-a", ukma_data_id="ud-a"),
             ru_course("ru-t", ukma_data_id="ud-b", status="FINISHED"),
@@ -431,7 +405,7 @@ def _relink_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
         ],
     )
     ru = ru_snapshot(
-        departments=[_ru_department()],
+        departments=[ru_department()],
         courses=[ru_course(ukma_data_id="ud-old", ratings=6, status="FINISHED")],
         offerings=[
             ru_offering("ru-1", code="100001", ukma_data_id="ud-1"),
@@ -461,7 +435,7 @@ def test_a_live_keep_decision_answers_the_relink_question():
 
 def _complete_mapping_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
     ud = _ud_snapshot(
-        faculties=[_ud_faculty()],
+        faculties=[ud_faculty()],
         departments=[_ud_department()],
         courses=[
             _ud_course("ud-a"),
@@ -479,7 +453,7 @@ def _complete_mapping_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
     )
     ru = ru_snapshot(
         faculties=[ru_faculty()],
-        departments=[_ru_department()],
+        departments=[ru_department()],
         courses=[
             ru_course("ru-a", ukma_data_id="ud-a", ratings=2),
             ru_course("ru-b", ukma_data_id="ud-a", ratings=3),
@@ -545,7 +519,7 @@ def test_the_builder_stays_linear_in_the_catalog_size():
         offerings=ud_offerings,
     )
     ru = ru_snapshot(
-        departments=[_ru_department()],
+        departments=[ru_department()],
         courses=ru_courses,
         offerings=ru_offerings,
     )
