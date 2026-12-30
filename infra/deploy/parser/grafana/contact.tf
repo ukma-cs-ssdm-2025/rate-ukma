@@ -28,6 +28,9 @@ resource "grafana_message_template" "telegram" {
     {{ with $first.Annotations.action }}
     What to do: {{ . }}
     {{- end }}
+    {{- with $first.PanelURL }}
+    Logs: {{ . }}
+    {{- end }}
     {{- with $first.Annotations.runbook_url }}
     Runbook: {{ . }}
     {{- end }}

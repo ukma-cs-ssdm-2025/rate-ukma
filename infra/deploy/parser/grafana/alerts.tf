@@ -28,6 +28,7 @@ locals {
       missing_evals = null
       fixed         = null
       cleared       = null
+      logs          = null
     }, alert)
   }
 
@@ -71,6 +72,11 @@ resource "grafana_rule_group" "alerts" {
           runbook_url = "${local.runbook}#${rule.key}"
         },
         rule.value.fixed != null ? { fixed = rule.value.fixed } : { cleared = rule.value.cleared },
+        # Grafana turns these two into the message's PanelURL, from an hour before the alert until the message is sent.
+        rule.value.logs != null ? {
+          __dashboardUid__ = local.logs_dashboard_uid
+          __panelId__      = tostring(local.log_panels[rule.value.logs].id)
+        } : {},
       )
 
       # A: the raw value.
