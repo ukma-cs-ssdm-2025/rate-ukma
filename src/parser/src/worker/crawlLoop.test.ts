@@ -106,9 +106,6 @@ describe("crawlLoop", () => {
 	});
 });
 
-// TODO(#1068): run the real session, client and loop against a fake Microsoft and a fake site for several days on a test clock.
-// Cover each ending of the sign-in: refused, another host, site 5xx, and unknown.
-// Count the password posts: at most one per regular crawl, also when a failed run is left open and after several bad days in a row.
 describe("outcomeOfSignIn", () => {
 	it("tries again only when the site failed after the account was accepted", () => {
 		assert.strictEqual(outcomeOfSignIn({ siteFailed: true }), "siteFailed");

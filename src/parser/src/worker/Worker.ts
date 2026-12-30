@@ -52,12 +52,13 @@ export const sazSteps = (interval: Duration.Duration) => {
 	// again a minute later.
 	const nextWait = (
 		triedAt: number | undefined,
+		siteFailed: boolean,
 	): Effect.Effect<Duration.Duration, never, CrawlStore> =>
-		untilNextCrawl(interval, triedAt).pipe(
+		untilNextCrawl(interval, triedAt, siteFailed).pipe(
 			Effect.catchCause((cause) =>
 				Effect.logError("Reading the crawl schedule failed", cause).pipe(
 					Effect.andThen(Effect.sleep("1 minute")),
-					Effect.andThen(Effect.suspend(() => nextWait(triedAt))),
+					Effect.andThen(Effect.suspend(() => nextWait(triedAt, siteFailed))),
 				),
 			),
 		);
@@ -67,12 +68,13 @@ export const sazSteps = (interval: Duration.Duration) => {
 
 const smartWait = (
 	triedAt: number | undefined,
+	siteFailed: boolean,
 ): Effect.Effect<Duration.Duration, never, CrawlStore> =>
-	untilNextSmartCrawl(triedAt).pipe(
+	untilNextSmartCrawl(triedAt, siteFailed).pipe(
 		Effect.catchCause((cause) =>
 			Effect.logError("Reading the smart.ukma schedule failed", cause).pipe(
 				Effect.andThen(Effect.sleep("1 minute")),
-				Effect.andThen(Effect.suspend(() => smartWait(triedAt))),
+				Effect.andThen(Effect.suspend(() => smartWait(triedAt, siteFailed))),
 			),
 		),
 	);

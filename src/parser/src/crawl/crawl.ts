@@ -109,6 +109,16 @@ const linkedPages = (
 	]);
 };
 
+/** Keeps a database lost while a failed run ends from hiding why it failed: a
+ *  hidden sign-in failure would be tried again and send the password again.
+ *  The run stays open for a later crawl. */
+const orLeaveOpen = <E, R>(end: Effect.Effect<unknown, E, R>) =>
+	end.pipe(
+		Effect.catchDefect((defect) =>
+			Effect.logError("Ending a failed run crashed, leaving it open", defect),
+		),
+	);
+
 /** Works through one run's queue. A page that fails is marked failed and the
  *  run goes on; an error of the source, such as a failed sign-in or a long
  *  rate limit, or a page `source.failsRun` names fails the run. A crash, such
@@ -182,7 +192,7 @@ export const crawlRun = Effect.fn("Crawl.crawlRun")(function* <E>(
 	// so the next start resumes it.
 	return yield* crawl.pipe(
 		Effect.tapCause((cause) =>
-			Cause.hasFails(cause) ? finishRun(true) : Effect.void,
+			Cause.hasFails(cause) ? orLeaveOpen(finishRun(true)) : Effect.void,
 		),
 		Effect.andThen(finishRun(false)),
 	);
@@ -297,10 +307,14 @@ export const crawlYears = Effect.fn("Crawl.crawlYears")(function* () {
 	});
 
 	// A failed sign-in ends the runs still waiting too: left open, they would
-	// resume an hour later and send the password again.
+	// resume at the worker's next restart and send the password again.
 	const results = yield* Effect.forEach(runs, (run) =>
 		crawlRun(run, source),
-	).pipe(Effect.tapErrorTag("SazSignInFailed", () => failOpenRuns(SAZ_SOURCE)));
+	).pipe(
+		Effect.tapErrorTag("SazSignInFailed", () =>
+			orLeaveOpen(failOpenRuns(SAZ_SOURCE)),
+		),
+	);
 
 	yield* Effect.logInfo(
 		"Crawl finished",
@@ -334,11 +348,13 @@ const RESUME_AFTER = Duration.hours(1);
 /** How long to wait before the next crawl: `interval` after the latest start,
  *  the one stored or this worker's own try, since a try that fails before it
  *  opens a run stores none. A crawl a restart left open resumes at once, and
- *  one this worker left open `RESUME_AFTER` its try. */
+ *  one this worker left open `RESUME_AFTER` its try, or `interval` after it
+ *  when `siteFailed`, as each try then sends the password. */
 export const crawlDelay = (
 	interval: Duration.Duration,
 	last: LastCrawl | undefined,
 	sinceTry: Duration.Duration | undefined,
+	siteFailed = false,
 ): Duration.Duration => {
 	const since = Duration.min(
 		last?.ago ?? Duration.infinity,
@@ -347,7 +363,7 @@ export const crawlDelay = (
 
 	let gap = interval;
 
-	if (last?.open) {
+	if (last?.open && !siteFailed) {
 		gap = sinceTry === undefined ? Duration.zero : RESUME_AFTER;
 	}
 
@@ -355,10 +371,11 @@ export const crawlDelay = (
 };
 
 /** The wait before the next САЗ crawl, from the runs stored and `triedAt`,
- *  when this worker last tried one. */
+ *  when this worker last tried one; `siteFailed` as in `crawlDelay`. */
 export const untilNextCrawl = Effect.fn("Crawl.untilNextCrawl")(function* (
 	interval: Duration.Duration,
 	triedAt: number | undefined,
+	siteFailed = false,
 ) {
 	const store = yield* CrawlStore;
 	const now = yield* Clock.currentTimeMillis;
@@ -366,5 +383,10 @@ export const untilNextCrawl = Effect.fn("Crawl.untilNextCrawl")(function* (
 	const sinceTry =
 		triedAt === undefined ? undefined : Duration.millis(now - triedAt);
 
-	return crawlDelay(interval, yield* store.lastCrawl(SAZ_SOURCE), sinceTry);
+	return crawlDelay(
+		interval,
+		yield* store.lastCrawl(SAZ_SOURCE),
+		sinceTry,
+		siteFailed,
+	);
 });

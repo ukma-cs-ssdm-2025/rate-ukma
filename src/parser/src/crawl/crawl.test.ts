@@ -234,8 +234,8 @@ describe("crawlYears", () => {
 		return Effect.gen(function* () {
 			const exit = yield* Effect.exit(crawlYears());
 
-			// The run still waiting ends too: left open, it would resume an hour
-			// later and post the password again.
+			// The run still waiting ends too: left open, it would resume at the
+			// worker's next restart and post the password again.
 			assert.isTrue(Exit.isFailure(exit));
 			assert.deepStrictEqual(store.finished, [
 				{ sourcePart: "saz-courses:2031-32", status: "failed" },
