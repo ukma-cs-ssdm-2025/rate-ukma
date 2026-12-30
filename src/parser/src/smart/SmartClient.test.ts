@@ -208,7 +208,7 @@ describe("SmartClient", () => {
 
 			assert.instanceOf(error, SmartSignInFailed);
 			assert.strictEqual(error.reason, "stopped on mfa.example.com");
-			assert.notStrictEqual(error.siteFailed, true);
+			assert.isFalse(error.siteFailed);
 		}).pipe(
 			Effect.provide(
 				clientWith(makeFakeFetch({ detour: "https://mfa.example.com/setup" })),

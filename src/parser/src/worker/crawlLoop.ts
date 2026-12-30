@@ -8,8 +8,8 @@ export type CrawlOutcome = "crawled" | "siteFailed" | "signInFailed";
 
 /** The outcome of a crawl a failed sign-in ended. */
 export const outcomeOfSignIn = (error: {
-	readonly siteFailed?: boolean | undefined;
-}): CrawlOutcome => (error.siteFailed === true ? "siteFailed" : "signInFailed");
+	readonly siteFailed: boolean;
+}): CrawlOutcome => (error.siteFailed ? "siteFailed" : "signInFailed");
 
 /** The steps the crawl loop runs. `nextWait` takes the time of this worker's
  *  last try, if any, and whether the site failed its sign-in. */

@@ -26,7 +26,7 @@ export const SMART_URL = "https://smart.ukma.edu.ua";
 /** `siteFailed` as in `MicrosoftSignInFailed`. */
 export class SmartSignInFailed extends Schema.TaggedError<SmartSignInFailed>()(
 	"SmartSignInFailed",
-	{ reason: Schema.String, siteFailed: Schema.optional(Schema.Boolean) },
+	{ reason: Schema.String, siteFailed: Schema.Boolean },
 ) {
 	override get message() {
 		return this.reason;
@@ -138,6 +138,7 @@ export class SmartClient extends Context.Service<
 				if (!isTokenHop(landing)) {
 					return yield* new MicrosoftSignInFailed({
 						reason: `the sign-in ended on ${landing.host}${landing.pathname}`,
+						siteFailed: false,
 					});
 				}
 
@@ -149,6 +150,7 @@ export class SmartClient extends Context.Service<
 						() =>
 							new MicrosoftSignInFailed({
 								reason: "the sign-in gave no tokens",
+								siteFailed: false,
 							}),
 					),
 				);

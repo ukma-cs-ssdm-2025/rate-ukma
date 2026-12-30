@@ -227,7 +227,10 @@ describe("crawlYears", () => {
 
 		const saz = makeFakeSaz({
 			"/course/100001": Effect.fail(
-				new SazSignInFailed({ reason: "Microsoft error 50053" }),
+				new SazSignInFailed({
+					reason: "Microsoft error 50053",
+					siteFailed: false,
+				}),
 			),
 		});
 

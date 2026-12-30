@@ -110,6 +110,5 @@ describe("outcomeOfSignIn", () => {
 	it("tries again only when the site failed after the account was accepted", () => {
 		assert.strictEqual(outcomeOfSignIn({ siteFailed: true }), "siteFailed");
 		assert.strictEqual(outcomeOfSignIn({ siteFailed: false }), "signInFailed");
-		assert.strictEqual(outcomeOfSignIn({}), "signInFailed");
 	});
 });
