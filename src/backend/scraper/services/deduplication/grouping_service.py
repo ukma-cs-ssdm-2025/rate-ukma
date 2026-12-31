@@ -5,7 +5,6 @@ import structlog
 from scraper.models.deduplicated import DeduplicatedCourse
 
 from ...browser import JSONLWriter
-from .base import ProcessingChain
 from .grouper import CourseGrouper
 from .loader import CourseLoader
 
@@ -13,18 +12,12 @@ logger = structlog.get_logger(__name__)
 
 
 class CourseGroupingService:
-    def __init__(self):
-        self.processing_chain = (
-            ProcessingChain[Path, Path]()
-            .add_step(CourseLoader(skip_invalid_courses=True))
-            .add_step(CourseGrouper())
-        )
-
     def group_courses(self, input_path: Path, output_path: Path) -> None:
         logger.info("grouping_started", input_path=str(input_path))
 
         try:
-            grouped_courses = self.processing_chain.execute(input_path)
+            courses = CourseLoader(skip_invalid_courses=True).process(input_path)
+            grouped_courses = CourseGrouper().group_course_offerings(courses)
             logger.info(
                 "grouping_completed_successfully",
                 output_count=len(grouped_courses),
@@ -36,6 +29,6 @@ class CourseGroupingService:
             raise
 
     def _save_grouped(self, courses: list[DeduplicatedCourse], output_path: Path) -> None:
-        with JSONLWriter(output_path) as writer:
-            for course in courses:
-                writer.write(course.model_dump_json_compat())
+        writer = JSONLWriter(output_path)
+        for course in courses:
+            writer.write(course.model_dump_json_compat())

@@ -28,7 +28,7 @@ def test_course_grouper_handles_invalid_json(
 ):
     # Arrange
     mock_writer = MagicMock()
-    mock_jsonl_writer.return_value.__enter__.return_value = mock_writer
+    mock_jsonl_writer.return_value = mock_writer
 
     with TemporaryDirectory() as temp_dir:
         output_path = Path(temp_dir) / "output.jsonl"
@@ -45,7 +45,7 @@ def test_course_grouper_skips_invalid_rows(
 ):
     # Arrange
     mock_writer = MagicMock()
-    mock_jsonl_writer.return_value.__enter__.return_value = mock_writer
+    mock_jsonl_writer.return_value = mock_writer
 
     with TemporaryDirectory() as temp_dir:
         output_path = Path(temp_dir) / "output.jsonl"
@@ -65,7 +65,7 @@ def test_course_grouper_mixed_valid_and_invalid(
 ):
     """Valid rows are written; rows failing structural validation are skipped."""
     mock_writer = MagicMock()
-    mock_jsonl_writer.return_value.__enter__.return_value = mock_writer
+    mock_jsonl_writer.return_value = mock_writer
 
     combined_file = tmp_path / "mixed.jsonl"
     valid_content = temp_input_file.read_text(encoding="utf-8")
@@ -88,7 +88,7 @@ def test_course_grouper_with_duplicates(
 ):
     # Arrange
     mock_writer = MagicMock()
-    mock_jsonl_writer.return_value.__enter__.return_value = mock_writer
+    mock_jsonl_writer.return_value = mock_writer
 
     with TemporaryDirectory() as temp_dir:
         output_path = Path(temp_dir) / "output.jsonl"

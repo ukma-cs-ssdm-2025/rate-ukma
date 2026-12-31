@@ -1,9 +1,9 @@
 import re
-from typing import Any, ClassVar
+from typing import ClassVar
 
 import structlog
 
-from ...models import ParsedCourseDetails
+from ...models import ParsedCourseDetails, StudentRow
 from ...models.deduplicated import (
     CourseStatus,
     CourseTypeKind,
@@ -150,29 +150,11 @@ class StudentExtractor(Extractor[ParsedCourseDetails, list[DeduplicatedEnrollmen
 
     def _parse_student(
         self,
-        student_row: Any,
+        student_row: StudentRow,
         course_data: ParsedCourseDetails,
     ) -> DeduplicatedStudent | None:
-        if not student_row:
-            return None
-
-        if hasattr(student_row, "name"):
-            name = student_row.name
-            index = getattr(student_row, "index", None)
-            email = getattr(student_row, "email", None)
-            specialty = getattr(student_row, "specialty", None)
-            group = getattr(student_row, "group", None)
-        elif isinstance(student_row, dict):
-            name = student_row.get("name", "")
-            index = student_row.get("index")
-            email = student_row.get("email")
-            specialty = student_row.get("specialty")
-            group = student_row.get("group")
-        else:
-            logger.warning("invalid_student_data_format", student_data=type(student_row))
-            return None
-
-        if not name or not name.strip():
+        name = student_row.name
+        if not name.strip():
             logger.debug("student_name_empty_or_missing", student_data=student_row)
             return None
 
@@ -190,14 +172,14 @@ class StudentExtractor(Extractor[ParsedCourseDetails, list[DeduplicatedEnrollmen
             first_name=first_name,
             last_name=last_name,
             patronymic=patronymic,
-            index=index or "",
-            email=email or "",
-            speciality=specialty or "",
+            index=student_row.index,
+            email=student_row.email,
+            speciality=student_row.specialty,
             education_level=self._extract_education_level(course_data.education_level),
             program_start_academic_year_start=self._extract_academic_year_start(
                 course_data.academic_year
             ),
-            group=group or "",
+            group=student_row.group,
         )
 
         return student
@@ -251,14 +233,8 @@ class SpecialtyExtractor(Extractor[ParsedCourseDetails, list[DeduplicatedSpecial
         seen_specialities = set()
 
         for spec in data.specialties:
-            if hasattr(spec, "specialty") and hasattr(spec, "type"):
-                name = spec.specialty
-                spec_type = spec.type
-            elif isinstance(spec, dict):
-                name = spec.get("specialty", "")
-                spec_type = spec.get("type", "")
-            else:
-                continue
+            name = spec.specialty
+            spec_type = spec.type
 
             if not name:
                 raise DataValidationError("Specialty missing required name field")

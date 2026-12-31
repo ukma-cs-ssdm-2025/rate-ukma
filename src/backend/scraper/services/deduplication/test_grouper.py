@@ -1,6 +1,7 @@
 import pytest
 
-from scraper.models import ParsedCourseDetails
+from scraper.models import ParsedCourseDetails, SpecialtyEntry
+from scraper.models.deduplicated import CourseTypeKind
 from scraper.services.deduplication.grouper import (
     _normalize_specialty_for_grouping,
     get_course_grouping_key,
@@ -10,8 +11,8 @@ from scraper.services.deduplication.grouper import (
 def test_normalize_specialty_for_grouping_missing_type():
     # Arrange
     specialties = [
-        {"specialty": "Програмна інженерія"},
-        {"specialty": "Інформатика", "type": "Обов'язкова"},
+        SpecialtyEntry(specialty="Програмна інженерія", type=""),
+        SpecialtyEntry(specialty="Інформатика", type="Обов'язкова"),
     ]
 
     # Act
@@ -190,7 +191,7 @@ def test_course_grouper_drops_non_positive_credits_or_hours(course_grouper, cred
 
 
 def test_course_grouper_propagates_specialities_to_offerings(course_grouper, sample_course):
-    # Arrange — sample_course has one specialty (SPECIALTY_NAME, education level type)
+    # Arrange — sample_course has one specialty (SPECIALTY_NAME, SPECIALTY_TYPE)
     courses = [sample_course]
 
     # Act
@@ -206,7 +207,7 @@ def test_course_grouper_propagates_specialities_to_offerings(course_grouper, sam
     assert len(offering.specialities) == len(grouped.specialities)
     for off_spec, course_spec in zip(offering.specialities, grouped.specialities, strict=False):
         assert off_spec.name == course_spec.name
-        assert off_spec.type_kind == course_spec.type_kind
+        assert off_spec.type_kind == course_spec.type_kind == CourseTypeKind.PROF_ORIENTED
 
 
 def test_course_grouper_keeps_bachelor_and_master_variants_separate(course_grouper):

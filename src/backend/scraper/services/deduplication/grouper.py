@@ -3,7 +3,7 @@ from typing import Any
 
 import structlog
 
-from ...models import ParsedCourseDetails
+from ...models import ParsedCourseDetails, SpecialtyEntry
 from ...models.deduplicated import (
     DeduplicatedCourse,
     DeduplicatedCourseOffering,
@@ -13,7 +13,7 @@ from ...models.deduplicated import (
     PracticeType,
     SemesterTerm,
 )
-from .base import DataValidationError, DeduplicationComponent, Extractor
+from .base import DataValidationError, Extractor
 from .extractors import (
     CourseLimitsExtractor,
     CreditsExtractor,
@@ -34,25 +34,16 @@ from .extractors import (
 logger = structlog.get_logger(__name__)
 
 
-def _normalize_specialty_for_grouping(specialties) -> str:
+def _normalize_specialty_for_grouping(specialties: list[SpecialtyEntry]) -> str:
     if not specialties:
         return ""
 
     specialty_parts = []
     for spec in specialties:
-        if hasattr(spec, "specialty") and hasattr(spec, "type"):
-            specialty_name = spec.specialty
-            specialty_type = spec.type
-        elif isinstance(spec, dict):
-            specialty_name = spec.get("specialty", "")
-            specialty_type = spec.get("type", "")
-        else:
-            continue
-
-        if specialty_name:
-            normalized_name = str(specialty_name).strip().lower()
-            if specialty_type:
-                normalized_type = str(specialty_type).strip().lower()
+        if spec.specialty:
+            normalized_name = spec.specialty.strip().lower()
+            if spec.type:
+                normalized_type = spec.type.strip().lower()
                 specialty_parts.append(f"{normalized_name} ({normalized_type})")
             else:
                 specialty_parts.append(normalized_name)
@@ -85,7 +76,7 @@ class TermDetail:
     details: OfferingTermDetails
 
 
-class CourseGrouper(DeduplicationComponent[list[ParsedCourseDetails], list[DeduplicatedCourse]]):
+class CourseGrouper:
     def __init__(self):
         self.extractors: dict[str, Extractor[ParsedCourseDetails, Any]] = {
             "title": RequiredFieldExtractor("title"),
@@ -104,9 +95,6 @@ class CourseGrouper(DeduplicationComponent[list[ParsedCourseDetails], list[Dedup
             "limits": CourseLimitsExtractor(),
             "weekly_hours": WeeklyHoursExtractor(),
         }
-
-    def process(self, data: list[ParsedCourseDetails]) -> list[DeduplicatedCourse]:
-        return self.group_course_offerings(data)
 
     def group_course_offerings(
         self, all_courses: list[ParsedCourseDetails]
