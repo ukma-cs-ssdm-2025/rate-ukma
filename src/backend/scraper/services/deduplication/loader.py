@@ -5,12 +5,12 @@ import structlog
 from pydantic import ValidationError
 
 from ...models import ParsedCourseDetails
-from .base import DataValidationError, DeduplicationComponent
+from .base import DataValidationError
 
 logger = structlog.get_logger(__name__)
 
 
-class CourseLoader(DeduplicationComponent[Path, list[ParsedCourseDetails]]):
+class CourseLoader:
     def __init__(self, *, skip_invalid_courses: bool = False):
         self.skip_invalid_courses = skip_invalid_courses
 
