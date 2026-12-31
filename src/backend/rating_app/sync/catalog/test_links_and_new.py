@@ -17,7 +17,7 @@ from rating_app.sync.constants import (
     UNKNOWN_PROGRAMME,
     ZERO_CREDITS,
 )
-from rating_app.sync.drafts import ChangeDraft, DecisionView
+from rating_app.sync.drafts import DecisionView
 from rating_app.sync.kinds import KIND_BY_NAME
 from rating_app.sync.payloads import PAYLOADS
 from rating_app.sync.snapshot import (
@@ -29,11 +29,14 @@ from rating_app.sync.snapshot import (
     UkmaDataSnapshot,
 )
 from rating_app.tests.sync_snapshots import (
+    by_kind,
+    only,
     ru_course,
     ru_department,
     ru_faculty,
     ru_offering,
     ru_snapshot,
+    ud_department,
     ud_faculty,
     ud_term,
 )
@@ -150,25 +153,6 @@ def _ud_course(
     )
 
 
-def _ud_department(
-    department_id: str = "ud-dept",
-    *,
-    name: str = "Кафедра даних",
-    faculty_id: str | None = "ud-fac",
-    removed_at: str | None = None,
-) -> ud.Department:
-    return ud.Department.model_validate(
-        {
-            "id": department_id,
-            "name": name,
-            "sazFilterId": None,
-            "facultyId": faculty_id,
-            "changeNo": 1,
-            "removedAt": removed_at,
-        }
-    )
-
-
 def _ud_snapshot(
     *,
     faculties: list[ud.Faculty] | None = None,
@@ -215,9 +199,9 @@ def _shared_course(
     snapshot = _ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
         departments=[
-            _ud_department("ud-dept-a", name="Кафедра А"),
-            _ud_department("ud-dept-b", name="Кафедра Б"),
-            _ud_department("ud-dept-c", name="Кафедра В"),
+            ud_department("ud-dept-a", name="Кафедра А"),
+            ud_department("ud-dept-b", name="Кафедра Б"),
+            ud_department("ud-dept-c", name="Кафедра В"),
         ],
         terms=terms,
         courses=[_ud_course(title="Спільний курс")],
@@ -260,16 +244,6 @@ def _shared_course(
     return snapshot, ru
 
 
-def _of_kind(drafts: list[ChangeDraft], kind: str) -> list[ChangeDraft]:
-    return [draft for draft in drafts if draft.kind == kind]
-
-
-def _one(drafts: list[ChangeDraft], kind: str) -> ChangeDraft:
-    matches = _of_kind(drafts, kind)
-    assert len(matches) == 1, matches
-    return matches[0]
-
-
 def _keep_apart(*, answer: str = "keep_apart", into_id: str | None = None) -> DecisionView:
     return DecisionView(
         kind="merge_courses",
@@ -293,7 +267,7 @@ def test_propose_links_and_new_links_matched_rows_when_they_are_unlinked():
     terms = [ud_term()]
     snapshot = _ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
-        departments=[_ud_department()],
+        departments=[ud_department(name="Кафедра даних")],
         terms=terms,
         courses=[_ud_course(title="Аналіз даних")],
         offerings=[
@@ -323,7 +297,7 @@ def test_propose_links_and_new_links_matched_rows_when_they_are_unlinked():
         "link_offering",
         "link_offering",
     ]
-    course = _one(drafts, "link_course")
+    course = only(drafts, "link_course")
     assert (course.key, course.target_id, course.ukma_data_id) == (
         "ru-course",
         "ru-course",
@@ -331,14 +305,14 @@ def test_propose_links_and_new_links_matched_rows_when_they_are_unlinked():
     )
     assert course.before == {"ukma_data_id": None}
     assert course.ratings == 2
-    offering = _one(drafts, "new_offering")
+    offering = only(drafts, "new_offering")
     assert offering.key == "ud-3"
     assert offering.after["course_id"] == "ru-course"
     assert offering.after.get("course_ukma_id") is None
     assert offering.requires == []
     assert offering.before == {}
     assert offering.ratings == 2
-    links = _of_kind(drafts, "link_offering")
+    links = by_kind(drafts, "link_offering")
     assert [link.key for link in links] == ["ru-1", "ru-2"]
     assert links[0].before == {"ukma_data_id": None}
     assert links[0].after == {"ukma_data_id": "ud-1"}
@@ -348,7 +322,7 @@ def test_propose_links_and_new_links_a_course_to_the_majority_ukma_data_course()
     terms = [ud_term()]
     snapshot = _ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
-        departments=[_ud_department()],
+        departments=[ud_department(name="Кафедра даних")],
         terms=terms,
         courses=[
             _ud_course("ud-a", title="Курс А", merge_source="rule"),
@@ -373,7 +347,7 @@ def test_propose_links_and_new_links_a_course_to_the_majority_ukma_data_course()
 
     drafts, _ = propose_links_and_new(snapshot, ru, [], academic_year=2025)
 
-    link = _one(drafts, "link_course")
+    link = only(drafts, "link_course")
     assert link.after == {"ukma_data_id": "ud-a", "majority_share": 2 / 3}
     assert link.display["course"]["title"] == "Курс"
     assert link.display["ukma_course"]["title"] == "Курс А"
@@ -384,7 +358,7 @@ def test_propose_links_and_new_links_a_course_to_the_majority_ukma_data_course()
 def test_propose_links_and_new_requires_parents_when_they_are_new_in_the_same_run():
     snapshot = _ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
-        departments=[_ud_department()],
+        departments=[ud_department(name="Кафедра даних")],
         terms=[ud_term()],
         courses=[_ud_course()],
         offerings=[_ud_offering()],
@@ -399,9 +373,9 @@ def test_propose_links_and_new_requires_parents_when_they_are_new_in_the_same_ru
         "new_course",
         "new_offering",
     ]
-    assert _one(drafts, "new_department").requires == [{"kind": "new_faculty", "key": "ud-fac"}]
-    assert _one(drafts, "new_course").requires == [{"kind": "new_department", "key": "ud-dept"}]
-    offering = _one(drafts, "new_offering")
+    assert only(drafts, "new_department").requires == [{"kind": "new_faculty", "key": "ud-fac"}]
+    assert only(drafts, "new_course").requires == [{"kind": "new_department", "key": "ud-dept"}]
+    offering = only(drafts, "new_offering")
     assert offering.requires == [{"kind": "new_course", "key": "ud-course"}]
     assert offering.after["course_ukma_id"] == "ud-course"
     assert offering.after.get("course_id") is None
@@ -410,7 +384,10 @@ def test_propose_links_and_new_requires_parents_when_they_are_new_in_the_same_ru
 def test_propose_links_and_new_requires_parents_when_they_are_only_linked_in_the_same_run():
     snapshot = _ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
-        departments=[_ud_department(), _ud_department("ud-dept-new", name="Нова кафедра")],
+        departments=[
+            ud_department(name="Кафедра даних"),
+            ud_department("ud-dept-new", name="Нова кафедра"),
+        ],
         terms=[ud_term()],
         courses=[_ud_course(title="Новий курс")],
         offerings=[_ud_offering()],
@@ -423,14 +400,14 @@ def test_propose_links_and_new_requires_parents_when_they_are_only_linked_in_the
     drafts, skipped = propose_links_and_new(snapshot, ru, [], academic_year=2025)
 
     assert skipped == {}
-    assert _one(drafts, "new_department").requires == [{"kind": "link_faculty", "key": "ru-fac"}]
-    assert _one(drafts, "new_course").requires == [{"kind": "link_department", "key": "ru-dept"}]
+    assert only(drafts, "new_department").requires == [{"kind": "link_faculty", "key": "ru-fac"}]
+    assert only(drafts, "new_course").requires == [{"kind": "link_department", "key": "ru-dept"}]
 
 
 def test_propose_links_and_new_skips_new_courses_that_would_share_one_identity():
     snapshot = _ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
-        departments=[_ud_department()],
+        departments=[ud_department(name="Кафедра даних")],
         terms=[ud_term()],
         courses=[_ud_course("ud-a", title="Курс"), _ud_course("ud-b", title="Курс")],
         offerings=[
@@ -441,15 +418,15 @@ def test_propose_links_and_new_skips_new_courses_that_would_share_one_identity()
 
     drafts, skipped = propose_links_and_new(snapshot, _linked_base(), [], academic_year=2025)
 
-    assert _of_kind(drafts, "new_course") == []
-    assert _of_kind(drafts, "new_offering") == []
+    assert by_kind(drafts, "new_course") == []
+    assert by_kind(drafts, "new_offering") == []
     assert skipped == {IDENTITY_COLLISION: ["ud-1", "ud-2", "ud-a", "ud-b"]}
 
 
 def test_propose_links_and_new_links_a_new_course_when_an_identity_exists():
     snapshot = _ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
-        departments=[_ud_department()],
+        departments=[ud_department(name="Кафедра даних")],
         terms=[ud_term()],
         courses=[_ud_course(title="Аналіз даних")],
         offerings=[_ud_offering()],
@@ -459,11 +436,11 @@ def test_propose_links_and_new_links_a_new_course_when_an_identity_exists():
     drafts, skipped = propose_links_and_new(snapshot, ru, [], academic_year=2025)
 
     assert skipped == {}
-    assert _of_kind(drafts, "new_course") == []
-    link = _one(drafts, "link_course")
+    assert by_kind(drafts, "new_course") == []
+    link = only(drafts, "link_course")
     assert link.after == {"ukma_data_id": "ud-course", "majority_share": 1.0}
     assert link.display["ukma_course"]["title"] == "Аналіз даних"
-    offering = _one(drafts, "new_offering")
+    offering = only(drafts, "new_offering")
     assert offering.after["course_id"] == "ru-course"
     assert offering.ratings == 3
 
@@ -471,7 +448,7 @@ def test_propose_links_and_new_links_a_new_course_when_an_identity_exists():
 def test_propose_links_and_new_skips_a_course_when_its_identity_belongs_to_another_course():
     snapshot = _ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
-        departments=[_ud_department()],
+        departments=[ud_department(name="Кафедра даних")],
         terms=[ud_term()],
         courses=[_ud_course(title="Аналіз даних")],
         offerings=[_ud_offering("ud-off")],
@@ -494,7 +471,7 @@ def test_propose_links_and_new_derives_status_and_description_when_creating_a_co
     terms = [ud_term(2023), ud_term(2025)]
     snapshot = _ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
-        departments=[_ud_department()],
+        departments=[ud_department(name="Кафедра даних")],
         terms=terms,
         courses=[_ud_course()],
         offerings=[
@@ -517,7 +494,7 @@ def test_propose_links_and_new_derives_status_and_description_when_creating_a_co
 
     drafts, _ = propose_links_and_new(snapshot, _linked_base(), [], academic_year=academic_year)
 
-    course = _one(drafts, "new_course")
+    course = only(drafts, "new_course")
     assert course.after["title"] == "Курс"
     assert course.after["level"] == "BACHELOR"
     assert course.after["department_ukma_id"] == "ud-dept"
@@ -529,7 +506,7 @@ def test_propose_links_and_new_skips_rows_when_rate_ukma_cannot_store_them():
     terms = [ud_term()]
     snapshot = _ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
-        departments=[_ud_department()],
+        departments=[ud_department(name="Кафедра даних")],
         programmes=[_ud_programme("ud-programme", name="Невідома програма")],
         terms=terms,
         courses=[_ud_course()],
@@ -562,7 +539,7 @@ def test_propose_links_and_new_skips_rows_when_rate_ukma_cannot_store_them():
 def test_propose_links_and_new_skips_names_when_they_exceed_the_model_limit():
     snapshot = _ud_snapshot(
         faculties=[ud_faculty(name=LONG_NAME)],
-        departments=[_ud_department(name=LONG_NAME)],
+        departments=[ud_department(name=LONG_NAME)],
         terms=[ud_term()],
         courses=[_ud_course()],
         offerings=[_ud_offering("ud-off")],
@@ -581,7 +558,7 @@ def test_propose_links_and_new_sorts_terms_when_mapping_an_offering():
     terms = [ud_term(2025, "FALL"), ud_term(2025, "SPRING")]
     snapshot = _ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
-        departments=[_ud_department()],
+        departments=[ud_department(name="Кафедра даних")],
         programmes=[
             _ud_programme("ud-p1", name="Медіа"),
             _ud_programme("ud-p2", name="Аналіз"),
@@ -612,7 +589,7 @@ def test_propose_links_and_new_sorts_terms_when_mapping_an_offering():
 
     drafts, _ = propose_links_and_new(snapshot, ru, [], academic_year=2025)
 
-    after = _one(drafts, "new_offering").after
+    after = only(drafts, "new_offering").after
     assert after["semester"] == {"year": 2026, "term": "SPRING"}
     assert [term["term"] for term in after["terms"]] == ["FALL", "SPRING"]
     assert [term["exam_type"] for term in after["terms"]] == ["CREDIT", "EXAM"]
@@ -632,8 +609,8 @@ def test_propose_links_and_new_asks_where_an_offering_goes_when_several_courses_
 
     drafts, _ = propose_links_and_new(snapshot, ru, [], academic_year=2025)
 
-    assert _of_kind(drafts, "link_course") == []
-    question = _one(drafts, "place_offering")
+    assert by_kind(drafts, "link_course") == []
+    question = only(drafts, "place_offering")
     assert question.key == "ud-new"
     assert question.ukma_data_id == "ud-course"
     assert question.after["candidates"] == ["ru-a", "ru-b"]
@@ -645,8 +622,8 @@ def test_propose_links_and_new_places_an_offering_on_the_department_course_when_
 
     drafts, _ = propose_links_and_new(snapshot, ru, [_keep_apart()], academic_year=2025)
 
-    assert _of_kind(drafts, "place_offering") == []
-    assert _one(drafts, "new_offering").after["course_id"] == "ru-a"
+    assert by_kind(drafts, "place_offering") == []
+    assert only(drafts, "new_offering").after["course_id"] == "ru-a"
 
 
 def test_propose_links_and_new_asks_where_an_offering_goes_when_kept_apart_is_ambiguous():
@@ -654,7 +631,7 @@ def test_propose_links_and_new_asks_where_an_offering_goes_when_kept_apart_is_am
 
     drafts, _ = propose_links_and_new(snapshot, ru, [_keep_apart()], academic_year=2025)
 
-    assert _one(drafts, "place_offering").after["candidates"] == ["ru-a", "ru-b"]
+    assert only(drafts, "place_offering").after["candidates"] == ["ru-a", "ru-b"]
 
 
 def test_propose_links_and_new_places_an_offering_on_the_merge_target_when_kept_apart():
@@ -664,7 +641,7 @@ def test_propose_links_and_new_places_an_offering_on_the_merge_target_when_kept_
         snapshot, ru, [_keep_apart(answer="merge", into_id="ru-b")], academic_year=2025
     )
 
-    assert _one(drafts, "new_offering").after["course_id"] == "ru-b"
+    assert only(drafts, "new_offering").after["course_id"] == "ru-b"
 
 
 def test_propose_links_and_new_links_every_kept_apart_course():
@@ -672,7 +649,7 @@ def test_propose_links_and_new_links_every_kept_apart_course():
 
     drafts, _ = propose_links_and_new(snapshot, ru, [_keep_apart()], academic_year=2025)
 
-    assert sorted(draft.target_id for draft in _of_kind(drafts, "link_course")) == ["ru-a", "ru-b"]
+    assert sorted(draft.target_id for draft in by_kind(drafts, "link_course")) == ["ru-a", "ru-b"]
 
 
 def test_propose_links_and_new_links_only_the_merge_target():
@@ -682,7 +659,7 @@ def test_propose_links_and_new_links_only_the_merge_target():
         snapshot, ru, [_keep_apart(answer="merge", into_id="ru-b")], academic_year=2025
     )
 
-    assert [draft.target_id for draft in _of_kind(drafts, "link_course")] == ["ru-b"]
+    assert [draft.target_id for draft in by_kind(drafts, "link_course")] == ["ru-b"]
 
 
 PLACE_PREMISE = {
@@ -714,8 +691,8 @@ def test_propose_links_and_new_answers_a_place_question_when_a_live_decision_mat
 
     drafts, _ = propose_links_and_new(snapshot, ru, [decision], academic_year=2025)
 
-    assert _of_kind(drafts, "place_offering") == []
-    assert _one(drafts, "new_offering").after["course_id"] == "ru-b"
+    assert by_kind(drafts, "place_offering") == []
+    assert only(drafts, "new_offering").after["course_id"] == "ru-b"
 
 
 @pytest.mark.parametrize(
@@ -745,8 +722,8 @@ def test_propose_links_and_new_asks_again_when_a_place_decision_does_not_match(d
 
     drafts, _ = propose_links_and_new(snapshot, ru, [decision], academic_year=2025)
 
-    assert _of_kind(drafts, "new_offering") == []
-    assert _one(drafts, "place_offering").after["candidates"] == ["ru-a", "ru-b"]
+    assert by_kind(drafts, "new_offering") == []
+    assert only(drafts, "place_offering").after["candidates"] == ["ru-a", "ru-b"]
 
 
 def test_propose_links_and_new_counts_the_candidate_ratings_when_asking_where_an_offering_goes():
@@ -754,13 +731,13 @@ def test_propose_links_and_new_counts_the_candidate_ratings_when_asking_where_an
 
     drafts, _ = propose_links_and_new(snapshot, ru, [], academic_year=2025)
 
-    assert _one(drafts, "place_offering").ratings == 5
+    assert only(drafts, "place_offering").ratings == 5
 
 
 def test_propose_links_and_new_ignores_removed_rows():
     snapshot = _ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних", removed_at="2026-01-01")],
-        departments=[_ud_department(removed_at="2026-01-01")],
+        departments=[ud_department(name="Кафедра даних", removed_at="2026-01-01")],
         terms=[ud_term()],
         courses=[_ud_course(removed_at="2026-01-01")],
         offerings=[_ud_offering("ud-removed", removed_at="2026-01-01")],
@@ -775,7 +752,7 @@ def test_propose_links_and_new_ignores_removed_rows():
 def test_propose_links_and_new_uses_the_surviving_course_when_ukma_data_merged_it():
     snapshot = _ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
-        departments=[_ud_department()],
+        departments=[ud_department(name="Кафедра даних")],
         terms=[ud_term()],
         courses=[
             _ud_course("ud-old", merged_into="ud-kept"),
@@ -786,8 +763,8 @@ def test_propose_links_and_new_uses_the_surviving_course_when_ukma_data_merged_i
 
     drafts, _ = propose_links_and_new(snapshot, _linked_base(), [], academic_year=2025)
 
-    assert _one(drafts, "new_course").key == "ud-kept"
-    assert _one(drafts, "new_offering").after["course_ukma_id"] == "ud-kept"
+    assert only(drafts, "new_course").key == "ud-kept"
+    assert only(drafts, "new_offering").after["course_ukma_id"] == "ud-kept"
 
 
 def test_propose_links_and_new_sorts_drafts_and_validates_payloads():
@@ -797,8 +774,8 @@ def test_propose_links_and_new_sorts_drafts_and_validates_payloads():
             ud_faculty("ud-b-fac", name="Новий факультет"),
         ],
         departments=[
-            _ud_department("ud-a-dept", name="Кафедра А", faculty_id="ud-a-fac"),
-            _ud_department("ud-b-dept", name="Нова кафедра", faculty_id="ud-b-fac"),
+            ud_department("ud-a-dept", name="Кафедра А", faculty_id="ud-a-fac"),
+            ud_department("ud-b-dept", name="Нова кафедра", faculty_id="ud-b-fac"),
         ],
         terms=[ud_term()],
         courses=[

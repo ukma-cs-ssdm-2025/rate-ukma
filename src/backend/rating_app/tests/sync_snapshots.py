@@ -129,6 +129,25 @@ def ud_faculty(
     )
 
 
+def ud_department(
+    department_id: str = "ud-dept",
+    *,
+    name: str = "Кафедра",
+    faculty_id: str | None = "ud-fac",
+    removed_at: str | None = None,
+) -> ud.Department:
+    return ud.Department.model_validate(
+        {
+            "id": department_id,
+            "name": name,
+            "sazFilterId": None,
+            "facultyId": faculty_id,
+            "changeNo": 1,
+            "removedAt": removed_at,
+        }
+    )
+
+
 def ud_term(academic_year: int = 2025, season: str = "FALL") -> ud.Term:
     return ud.Term.model_validate(
         {
