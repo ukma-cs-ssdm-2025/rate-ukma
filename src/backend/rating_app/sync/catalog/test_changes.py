@@ -25,6 +25,7 @@ from rating_app.tests.sync_snapshots import (
     ru_faculty,
     ru_offering,
     ru_snapshot,
+    ud_department,
     ud_faculty,
     ud_term,
 )
@@ -60,25 +61,6 @@ def _ud_offering_term(
             "seminarHours": seminar_hours,
             "practiceHours": practice_hours,
             "control": control,
-        }
-    )
-
-
-def _ud_department(
-    department_id: str = "ud-dept",
-    *,
-    name: str = "Кафедра",
-    faculty_id: str | None = "ud-fac",
-    removed_at: str | None = None,
-) -> ukma_data.Department:
-    return ukma_data.Department.model_validate(
-        {
-            "id": department_id,
-            "name": name,
-            "sazFilterId": None,
-            "facultyId": faculty_id,
-            "changeNo": 1,
-            "removedAt": removed_at,
         }
     )
 
@@ -228,7 +210,7 @@ def _propose(
 def test_faculty_and_department_renames_are_change_drafts():
     ud = _ud_snapshot(
         faculties=[ud_faculty(name="Новий факультет")],
-        departments=[_ud_department(name="Нова кафедра")],
+        departments=[ud_department(name="Нова кафедра")],
     )
     ru = ru_snapshot(
         faculties=[ru_faculty(name="Старий факультет")],
@@ -250,7 +232,7 @@ def test_faculty_and_department_renames_are_change_drafts():
 
 
 def test_a_course_change_proposes_only_the_fields_that_differ():
-    ud = _ud_snapshot(departments=[_ud_department()], courses=[_ud_course(title="Нова назва")])
+    ud = _ud_snapshot(departments=[ud_department()], courses=[_ud_course(title="Нова назва")])
     ru = ru_snapshot(
         departments=[ru_department()],
         courses=[ru_course(title="Стара назва", description="Старий опис", status="FINISHED")],
@@ -264,7 +246,7 @@ def test_a_course_change_proposes_only_the_fields_that_differ():
 
 
 def test_course_status_finishes_when_the_latest_offering_is_older_than_the_year():
-    ud = _ud_snapshot(departments=[_ud_department()], courses=[_ud_course()])
+    ud = _ud_snapshot(departments=[ud_department()], courses=[_ud_course()])
     ru = ru_snapshot(
         departments=[ru_department()],
         courses=[ru_course(status="ACTIVE")],
@@ -278,7 +260,7 @@ def test_course_status_finishes_when_the_latest_offering_is_older_than_the_year(
 
 def test_course_description_is_filled_only_when_empty():
     ud = _ud_snapshot(
-        departments=[_ud_department()],
+        departments=[ud_department()],
         courses=[_ud_course()],
         offerings=[_ud_offering(annotation="Новий опис")],
     )
@@ -300,8 +282,8 @@ def test_course_description_is_filled_only_when_empty():
 def test_course_moves_to_the_matched_department_of_its_ukma_data_course():
     ud = _ud_snapshot(
         departments=[
-            _ud_department(),
-            _ud_department("ud-other", name="Інша кафедра"),
+            ud_department(),
+            ud_department("ud-other", name="Інша кафедра"),
         ],
         courses=[_ud_course(department_id="ud-other")],
     )
@@ -323,7 +305,7 @@ def test_course_moves_to_the_matched_department_of_its_ukma_data_course():
 def test_course_moving_to_a_new_department_waits_on_it():
     ud = _ud_snapshot(
         faculties=[ud_faculty()],
-        departments=[_ud_department(), _ud_department("ud-new", name="Нова кафедра")],
+        departments=[ud_department(), ud_department("ud-new", name="Нова кафедра")],
         courses=[_ud_course(department_id="ud-new")],
     )
     ru = ru_snapshot(departments=[ru_department()], courses=[ru_course(status="FINISHED")])
@@ -339,8 +321,8 @@ def test_course_moving_to_a_new_department_waits_on_it():
 def test_a_course_does_not_move_to_a_department_no_run_creates():
     ud = _ud_snapshot(
         departments=[
-            _ud_department(),
-            _ud_department("ud-orphan", name="Кафедра без факультету", faculty_id=None),
+            ud_department(),
+            ud_department("ud-orphan", name="Кафедра без факультету", faculty_id=None),
         ],
         courses=[_ud_course(title="Нова назва", department_id="ud-orphan")],
     )
@@ -354,7 +336,7 @@ def test_a_course_does_not_move_to_a_department_no_run_creates():
 
 def test_a_course_title_over_the_limit_is_skipped():
     ud = _ud_snapshot(
-        departments=[_ud_department()],
+        departments=[ud_department()],
         courses=[_ud_course(title="Д" * 256)],
     )
     ru = ru_snapshot(departments=[ru_department()], courses=[ru_course(status="FINISHED")])
@@ -367,7 +349,7 @@ def test_a_course_title_over_the_limit_is_skipped():
 
 def test_a_colliding_course_identity_is_skipped_and_listed():
     ud = _ud_snapshot(
-        departments=[_ud_department()],
+        departments=[ud_department()],
         courses=[_ud_course("ud-a", title="Спільна назва")],
     )
     ru = ru_snapshot(
@@ -386,7 +368,7 @@ def test_a_colliding_course_identity_is_skipped_and_listed():
 
 def test_two_courses_changed_into_one_identity_are_both_skipped():
     ud = _ud_snapshot(
-        departments=[_ud_department()],
+        departments=[ud_department()],
         courses=[
             _ud_course("ud-a", title="Нова назва"),
             _ud_course("ud-b", title="Нова назва"),
@@ -415,7 +397,7 @@ def _offering_scenario(
     max_students: int | None = 30,
 ) -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
     ud = _ud_snapshot(
-        departments=[_ud_department()],
+        departments=[ud_department()],
         terms=[ud_term(), ud_term(academic_year=2025, season="SPRING")],
         courses=[_ud_course()],
         offerings=[
@@ -615,7 +597,7 @@ def test_a_card_with_no_programmes_in_ukma_data_keeps_its_specialities():
 
 
 def test_a_course_ukma_data_lacks_is_a_removed_course():
-    ud = _ud_snapshot(departments=[_ud_department()])
+    ud = _ud_snapshot(departments=[ud_department()])
     ru = ru_snapshot(
         departments=[ru_department()],
         courses=[ru_course(title="Зниклий курс", ukma_data_id="ud-gone", ratings=3)],
@@ -636,7 +618,7 @@ def test_a_course_ukma_data_lacks_is_a_removed_course():
 def test_a_removed_ukma_data_course_carries_its_removal_time():
     removed_at = "2026-01-01T00:00:00Z"
     ud = _ud_snapshot(
-        departments=[_ud_department()],
+        departments=[ud_department()],
         courses=[_ud_course(removed_at=removed_at)],
     )
     ru = ru_snapshot(departments=[ru_department()], courses=[ru_course()])
@@ -648,7 +630,7 @@ def test_a_removed_ukma_data_course_carries_its_removal_time():
 
 def test_a_merged_ukma_data_course_is_not_removed():
     ud = _ud_snapshot(
-        departments=[_ud_department()],
+        departments=[ud_department()],
         courses=[
             _ud_course("ud-old", merged_into="ud-new"),
             _ud_course("ud-new"),
@@ -666,7 +648,7 @@ def test_a_merged_ukma_data_course_is_not_removed():
 
 def test_offerings_ukma_data_dropped_or_lists_only_as_removed_are_removed_offerings():
     ud = _ud_snapshot(
-        departments=[_ud_department()],
+        departments=[ud_department()],
         courses=[_ud_course()],
         offerings=[
             _ud_offering("ud-live", saz_code="100001"),
@@ -696,7 +678,7 @@ def test_offerings_ukma_data_dropped_or_lists_only_as_removed_are_removed_offeri
 
 def test_an_attended_offering_saz_marks_not_held_this_year_or_later_is_cancelled():
     ud = _ud_snapshot(
-        departments=[_ud_department()],
+        departments=[ud_department()],
         courses=[_ud_course()],
         offerings=[
             _ud_offering("ud-cancelled", saz_code="100001", status="not_held"),
@@ -739,7 +721,7 @@ def test_an_attended_offering_saz_marks_not_held_this_year_or_later_is_cancelled
 
 def test_an_attended_offering_saz_removed_this_year_or_later_is_cancelled():
     ud = _ud_snapshot(
-        departments=[_ud_department()],
+        departments=[ud_department()],
         courses=[_ud_course()],
         offerings=[
             _ud_offering("ud-live", saz_code="100001"),
@@ -789,7 +771,7 @@ def test_an_attended_offering_saz_removed_this_year_or_later_is_cancelled():
 
 def test_an_unlinked_offering_whose_students_all_attend_a_linked_one_is_replaced():
     ud = _ud_snapshot(
-        departments=[_ud_department()],
+        departments=[ud_department()],
         courses=[_ud_course()],
         offerings=[
             _ud_offering("ud-new", saz_code="100001"),
@@ -834,8 +816,8 @@ def _complete_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
     ud = _ud_snapshot(
         faculties=[ud_faculty(name="Новий факультет")],
         departments=[
-            _ud_department(name="Нова кафедра"),
-            _ud_department("ud-other", name="Інша кафедра"),
+            ud_department(name="Нова кафедра"),
+            ud_department("ud-other", name="Інша кафедра"),
         ],
         terms=[ud_term()],
         courses=[
@@ -929,7 +911,7 @@ def test_the_builder_stays_linear_in_the_catalog_size():
             )
 
     ud = _ud_snapshot(
-        departments=[_ud_department()],
+        departments=[ud_department()],
         terms=[ud_term()],
         courses=ud_courses,
         offerings=ud_offerings,

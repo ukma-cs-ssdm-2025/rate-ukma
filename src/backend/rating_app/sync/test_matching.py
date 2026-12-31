@@ -13,7 +13,13 @@ from rating_app.sync.matching import (
 from rating_app.sync.snapshot import (
     UkmaDataSnapshot,
 )
-from rating_app.tests.sync_snapshots import ru_course, ru_department, ru_offering, ru_snapshot
+from rating_app.tests.sync_snapshots import (
+    ru_course,
+    ru_department,
+    ru_offering,
+    ru_snapshot,
+    ud_department,
+)
 
 
 def _offering_term(*, credits: float = 3.0, control: str | None = "exam") -> ud.OfferingTerm:
@@ -92,25 +98,6 @@ def _ud_offering(
     )
 
 
-def _ud_department(
-    department_id: str,
-    *,
-    name: str,
-    faculty_id: str | None = "ud-fac",
-    removed_at: str | None = None,
-) -> ud.Department:
-    return ud.Department.model_validate(
-        {
-            "id": department_id,
-            "name": name,
-            "sazFilterId": None,
-            "facultyId": faculty_id,
-            "changeNo": 1,
-            "removedAt": removed_at,
-        }
-    )
-
-
 def _ud_snapshot(
     *,
     faculties: list[ud.Faculty] | None = None,
@@ -168,7 +155,7 @@ def test_course_majority_keeps_a_stored_link_that_was_merged_away_on_a_tie():
 
 
 def test_match_departments_skips_a_name_two_rate_ukma_rows_share():
-    ud_snapshot = _ud_snapshot(departments=[_ud_department("ud-dept", name="Кафедра даних")])
+    ud_snapshot = _ud_snapshot(departments=[ud_department("ud-dept", name="Кафедра даних")])
     ru = ru_snapshot(
         departments=[
             ru_department("ru-1", name="Кафедра даних", ukma_data_id=None),
@@ -182,8 +169,8 @@ def test_match_departments_skips_a_name_two_rate_ukma_rows_share():
 def test_match_departments_skips_a_name_two_ukma_data_rows_share():
     ud_snapshot = _ud_snapshot(
         departments=[
-            _ud_department("ud-1", name="Кафедра даних"),
-            _ud_department("ud-2", name="Кафедра даних"),
+            ud_department("ud-1", name="Кафедра даних"),
+            ud_department("ud-2", name="Кафедра даних"),
         ]
     )
     ru = ru_snapshot(

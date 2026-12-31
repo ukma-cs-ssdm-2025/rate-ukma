@@ -23,25 +23,11 @@ from rating_app.tests.sync_snapshots import (
     ru_faculty,
     ru_offering,
     ru_snapshot,
+    ud_department,
     ud_faculty,
 )
 
 MAPPING_KINDS = {"relink_course", "move_offering", "merge_courses"}
-
-
-def _ud_department(
-    department_id: str = "ud-dept", *, name: str = "Кафедра"
-) -> ukma_data.Department:
-    return ukma_data.Department.model_validate(
-        {
-            "id": department_id,
-            "name": name,
-            "sazFilterId": None,
-            "facultyId": "ud-fac",
-            "changeNo": 1,
-            "removedAt": None,
-        }
-    )
 
 
 def _ud_course(
@@ -288,7 +274,7 @@ def _move_scenario(
             ru_offering("ru-3", code="100003", course_id="ru-b", ukma_data_id="ud-3")
         )
     ud = _ud_snapshot(
-        departments=[_ud_department()],
+        departments=[ud_department()],
         courses=[_ud_course("ud-a"), _ud_course("ud-b")],
         offerings=ud_offerings,
     )
@@ -436,7 +422,7 @@ def test_a_live_keep_decision_answers_the_relink_question():
 def _complete_mapping_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
     ud = _ud_snapshot(
         faculties=[ud_faculty()],
-        departments=[_ud_department()],
+        departments=[ud_department()],
         courses=[
             _ud_course("ud-a"),
             _ud_course("ud-b"),
@@ -514,7 +500,7 @@ def test_the_builder_stays_linear_in_the_catalog_size():
                 )
 
     ud = _ud_snapshot(
-        departments=[_ud_department()],
+        departments=[ud_department()],
         courses=ud_courses,
         offerings=ud_offerings,
     )
