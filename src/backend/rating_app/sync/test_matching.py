@@ -11,22 +11,9 @@ from rating_app.sync.matching import (
     resolve_course,
 )
 from rating_app.sync.snapshot import (
-    RuDepartment,
     UkmaDataSnapshot,
 )
-from rating_app.tests.sync_snapshots import ru_course, ru_offering, ru_snapshot
-
-
-def _term(*, academic_year: int = 2025, season: str = "FALL") -> ud.Term:
-    return ud.Term.model_validate(
-        {
-            "id": f"term-{academic_year}-{season}",
-            "code": f"{academic_year}-{season}",
-            "academicYear": academic_year,
-            "season": season,
-            "changeNo": 1,
-        }
-    )
+from rating_app.tests.sync_snapshots import ru_course, ru_department, ru_offering, ru_snapshot
 
 
 def _offering_term(*, credits: float = 3.0, control: str | None = "exam") -> ud.OfferingTerm:
@@ -124,32 +111,6 @@ def _ud_department(
     )
 
 
-def _ud_faculty(faculty_id: str, *, name: str) -> ud.Faculty:
-    return ud.Faculty.model_validate(
-        {
-            "id": faculty_id,
-            "name": name,
-            "sazFilterId": None,
-            "changeNo": 1,
-            "removedAt": None,
-        }
-    )
-
-
-def _ru_department(
-    department_id: str,
-    *,
-    name: str,
-    ukma_data_id: str | None = None,
-) -> RuDepartment:
-    return RuDepartment(
-        id=department_id,
-        name=name,
-        faculty_id="ru-fac",
-        ukma_data_id=ukma_data_id,
-    )
-
-
 def _ud_snapshot(
     *,
     faculties: list[ud.Faculty] | None = None,
@@ -210,8 +171,8 @@ def test_match_departments_skips_a_name_two_rate_ukma_rows_share():
     ud_snapshot = _ud_snapshot(departments=[_ud_department("ud-dept", name="Кафедра даних")])
     ru = ru_snapshot(
         departments=[
-            _ru_department("ru-1", name="Кафедра даних"),
-            _ru_department("ru-2", name="Кафедра даних"),
+            ru_department("ru-1", name="Кафедра даних", ukma_data_id=None),
+            ru_department("ru-2", name="Кафедра даних", ukma_data_id=None),
         ]
     )
 
@@ -225,7 +186,9 @@ def test_match_departments_skips_a_name_two_ukma_data_rows_share():
             _ud_department("ud-2", name="Кафедра даних"),
         ]
     )
-    ru = ru_snapshot(departments=[_ru_department("ru-dept", name="Кафедра даних")])
+    ru = ru_snapshot(
+        departments=[ru_department("ru-dept", name="Кафедра даних", ukma_data_id=None)]
+    )
 
     assert match_departments(ud_snapshot, ru) == {}
 

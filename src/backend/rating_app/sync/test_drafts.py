@@ -11,25 +11,10 @@ from rating_app.sync.drafts import (
     make_before,
 )
 from rating_app.sync.snapshot import (
-    RuDepartment,
     RuInstructorLink,
     RuOffering,
 )
 from rating_app.tests.sync_snapshots import ru_snapshot
-
-
-def _ru_department(
-    department_id: str,
-    *,
-    name: str,
-    ukma_data_id: str | None = None,
-) -> RuDepartment:
-    return RuDepartment(
-        id=department_id,
-        name=name,
-        faculty_id="ru-fac",
-        ukma_data_id=ukma_data_id,
-    )
 
 
 @pytest.mark.parametrize(

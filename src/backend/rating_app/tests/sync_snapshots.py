@@ -1,10 +1,11 @@
-"""Builders the catalog sync tests share: Rate UKMA's side of a diff, and draft lookups.
+"""Builders the catalog sync tests share: rows of both sides of a diff, and draft lookups.
 
 A new snapshot field gets its default here, once.
 """
 
 from collections.abc import Collection, Sequence
 
+from rating_app.application_schemas import ukma_data_api as ud
 from rating_app.sync.drafts import ChangeDraft
 from rating_app.sync.snapshot import (
     RateUkmaSnapshot,
@@ -20,6 +21,18 @@ def ru_faculty(
     faculty_id: str = "ru-fac", *, name: str = "Факультет", ukma_data_id: str | None = "ud-fac"
 ) -> RuFaculty:
     return RuFaculty(id=faculty_id, name=name, ukma_data_id=ukma_data_id)
+
+
+def ru_department(
+    department_id: str = "ru-dept",
+    *,
+    name: str = "Кафедра",
+    faculty_id: str = "ru-fac",
+    ukma_data_id: str | None = "ud-dept",
+) -> RuDepartment:
+    return RuDepartment(
+        id=department_id, name=name, faculty_id=faculty_id, ukma_data_id=ukma_data_id
+    )
 
 
 def ru_course(
@@ -99,6 +112,32 @@ def ru_snapshot(
         offerings={row.id: row for row in offerings},
         instructors={},
         speciality_names=frozenset(speciality_names),
+    )
+
+
+def ud_faculty(
+    faculty_id: str = "ud-fac", *, name: str = "Факультет", removed_at: str | None = None
+) -> ud.Faculty:
+    return ud.Faculty.model_validate(
+        {
+            "id": faculty_id,
+            "name": name,
+            "sazFilterId": None,
+            "changeNo": 1,
+            "removedAt": removed_at,
+        }
+    )
+
+
+def ud_term(academic_year: int = 2025, season: str = "FALL") -> ud.Term:
+    return ud.Term.model_validate(
+        {
+            "id": f"term-{academic_year}-{season}",
+            "code": f"{academic_year}-{season}",
+            "academicYear": academic_year,
+            "season": season,
+            "changeNo": 1,
+        }
     )
 
 

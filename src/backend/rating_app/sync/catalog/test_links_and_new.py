@@ -23,27 +23,22 @@ from rating_app.sync.payloads import PAYLOADS
 from rating_app.sync.snapshot import (
     RateUkmaSnapshot,
     RuCourse,
-    RuDepartment,
     RuInstructor,
     RuInstructorLink,
     RuOffering,
     UkmaDataSnapshot,
 )
-from rating_app.tests.sync_snapshots import ru_course, ru_faculty, ru_offering, ru_snapshot
+from rating_app.tests.sync_snapshots import (
+    ru_course,
+    ru_department,
+    ru_faculty,
+    ru_offering,
+    ru_snapshot,
+    ud_faculty,
+    ud_term,
+)
 
 LONG_NAME = "Я" * 256
-
-
-def _ud_term(year: int = 2025, season: str = "FALL") -> ud.Term:
-    return ud.Term.model_validate(
-        {
-            "id": f"term-{year}-{season}",
-            "code": f"{year}-{season}",
-            "academicYear": year,
-            "season": season,
-            "changeNo": 1,
-        }
-    )
 
 
 def _term(
@@ -174,20 +169,6 @@ def _ud_department(
     )
 
 
-def _ud_faculty(
-    faculty_id: str = "ud-fac", *, name: str = "Факультет даних", removed_at: str | None = None
-) -> ud.Faculty:
-    return ud.Faculty.model_validate(
-        {
-            "id": faculty_id,
-            "name": name,
-            "sazFilterId": None,
-            "changeNo": 1,
-            "removedAt": removed_at,
-        }
-    )
-
-
 def _ud_snapshot(
     *,
     faculties: list[ud.Faculty] | None = None,
@@ -208,18 +189,6 @@ def _ud_snapshot(
     )
 
 
-def _ru_department(
-    department_id: str = "ru-dept",
-    *,
-    name: str = "Кафедра даних",
-    faculty_id: str = "ru-fac",
-    ukma_data_id: str | None = None,
-) -> RuDepartment:
-    return RuDepartment(
-        id=department_id, name=name, faculty_id=faculty_id, ukma_data_id=ukma_data_id
-    )
-
-
 def _linked_base(
     *,
     courses: Sequence[RuCourse] = (),
@@ -228,7 +197,7 @@ def _linked_base(
 ) -> RateUkmaSnapshot:
     return ru_snapshot(
         faculties=[ru_faculty(name="Факультет даних", ukma_data_id="ud-fac")],
-        departments=[_ru_department(name="Кафедра даних", ukma_data_id="ud-dept")],
+        departments=[ru_department(name="Кафедра даних", ukma_data_id="ud-dept")],
         courses=courses,
         offerings=offerings,
         speciality_names=speciality_names,
@@ -242,9 +211,9 @@ def _shared_course(
     course_ratings: dict[str, int] | None = None,
 ) -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
     ratings = course_ratings or {}
-    terms = [_ud_term()]
+    terms = [ud_term()]
     snapshot = _ud_snapshot(
-        faculties=[_ud_faculty()],
+        faculties=[ud_faculty(name="Факультет даних")],
         departments=[
             _ud_department("ud-dept-a", name="Кафедра А"),
             _ud_department("ud-dept-b", name="Кафедра Б"),
@@ -263,9 +232,9 @@ def _shared_course(
     ru = ru_snapshot(
         faculties=[ru_faculty(name="Факультет даних", ukma_data_id="ud-fac")],
         departments=[
-            _ru_department("ru-dept-a", name="Кафедра А", ukma_data_id="ud-dept-a"),
-            _ru_department("ru-dept-b", name="Кафедра Б", ukma_data_id="ud-dept-b"),
-            _ru_department("ru-dept-c", name="Кафедра В", ukma_data_id="ud-dept-c"),
+            ru_department("ru-dept-a", name="Кафедра А", ukma_data_id="ud-dept-a"),
+            ru_department("ru-dept-b", name="Кафедра Б", ukma_data_id="ud-dept-b"),
+            ru_department("ru-dept-c", name="Кафедра В", ukma_data_id="ud-dept-c"),
         ],
         courses=[
             ru_course(
@@ -321,9 +290,9 @@ def _keep_apart(*, answer: str = "keep_apart", into_id: str | None = None) -> De
 
 
 def test_propose_links_and_new_links_matched_rows_when_they_are_unlinked():
-    terms = [_ud_term()]
+    terms = [ud_term()]
     snapshot = _ud_snapshot(
-        faculties=[_ud_faculty()],
+        faculties=[ud_faculty(name="Факультет даних")],
         departments=[_ud_department()],
         terms=terms,
         courses=[_ud_course(title="Аналіз даних")],
@@ -335,7 +304,7 @@ def test_propose_links_and_new_links_matched_rows_when_they_are_unlinked():
     )
     ru = ru_snapshot(
         faculties=[ru_faculty(name="Факультет даних", ukma_data_id=None)],
-        departments=[_ru_department()],
+        departments=[ru_department(name="Кафедра даних", ukma_data_id=None)],
         courses=[ru_course(title="Аналіз даних", ukma_data_id=None, ratings=2)],
         offerings=[
             ru_offering("ru-1", code="111111"),
@@ -376,9 +345,9 @@ def test_propose_links_and_new_links_matched_rows_when_they_are_unlinked():
 
 
 def test_propose_links_and_new_links_a_course_to_the_majority_ukma_data_course():
-    terms = [_ud_term()]
+    terms = [ud_term()]
     snapshot = _ud_snapshot(
-        faculties=[_ud_faculty()],
+        faculties=[ud_faculty(name="Факультет даних")],
         departments=[_ud_department()],
         terms=terms,
         courses=[
@@ -414,9 +383,9 @@ def test_propose_links_and_new_links_a_course_to_the_majority_ukma_data_course()
 
 def test_propose_links_and_new_requires_parents_when_they_are_new_in_the_same_run():
     snapshot = _ud_snapshot(
-        faculties=[_ud_faculty()],
+        faculties=[ud_faculty(name="Факультет даних")],
         departments=[_ud_department()],
-        terms=[_ud_term()],
+        terms=[ud_term()],
         courses=[_ud_course()],
         offerings=[_ud_offering()],
     )
@@ -440,15 +409,15 @@ def test_propose_links_and_new_requires_parents_when_they_are_new_in_the_same_ru
 
 def test_propose_links_and_new_requires_parents_when_they_are_only_linked_in_the_same_run():
     snapshot = _ud_snapshot(
-        faculties=[_ud_faculty()],
+        faculties=[ud_faculty(name="Факультет даних")],
         departments=[_ud_department(), _ud_department("ud-dept-new", name="Нова кафедра")],
-        terms=[_ud_term()],
+        terms=[ud_term()],
         courses=[_ud_course(title="Новий курс")],
         offerings=[_ud_offering()],
     )
     ru = ru_snapshot(
         faculties=[ru_faculty(name="Факультет даних", ukma_data_id=None)],
-        departments=[_ru_department()],
+        departments=[ru_department(name="Кафедра даних", ukma_data_id=None)],
     )
 
     drafts, skipped = propose_links_and_new(snapshot, ru, [], academic_year=2025)
@@ -460,9 +429,9 @@ def test_propose_links_and_new_requires_parents_when_they_are_only_linked_in_the
 
 def test_propose_links_and_new_skips_new_courses_that_would_share_one_identity():
     snapshot = _ud_snapshot(
-        faculties=[_ud_faculty()],
+        faculties=[ud_faculty(name="Факультет даних")],
         departments=[_ud_department()],
-        terms=[_ud_term()],
+        terms=[ud_term()],
         courses=[_ud_course("ud-a", title="Курс"), _ud_course("ud-b", title="Курс")],
         offerings=[
             _ud_offering("ud-1", course_id="ud-a", saz_code="111111"),
@@ -479,9 +448,9 @@ def test_propose_links_and_new_skips_new_courses_that_would_share_one_identity()
 
 def test_propose_links_and_new_links_a_new_course_when_an_identity_exists():
     snapshot = _ud_snapshot(
-        faculties=[_ud_faculty()],
+        faculties=[ud_faculty(name="Факультет даних")],
         departments=[_ud_department()],
-        terms=[_ud_term()],
+        terms=[ud_term()],
         courses=[_ud_course(title="Аналіз даних")],
         offerings=[_ud_offering()],
     )
@@ -501,9 +470,9 @@ def test_propose_links_and_new_links_a_new_course_when_an_identity_exists():
 
 def test_propose_links_and_new_skips_a_course_when_its_identity_belongs_to_another_course():
     snapshot = _ud_snapshot(
-        faculties=[_ud_faculty()],
+        faculties=[ud_faculty(name="Факультет даних")],
         departments=[_ud_department()],
-        terms=[_ud_term()],
+        terms=[ud_term()],
         courses=[_ud_course(title="Аналіз даних")],
         offerings=[_ud_offering("ud-off")],
     )
@@ -522,9 +491,9 @@ def test_propose_links_and_new_skips_a_course_when_its_identity_belongs_to_anoth
 def test_propose_links_and_new_derives_status_and_description_when_creating_a_course(
     academic_year, status
 ):
-    terms = [_ud_term(2023), _ud_term(2025)]
+    terms = [ud_term(2023), ud_term(2025)]
     snapshot = _ud_snapshot(
-        faculties=[_ud_faculty()],
+        faculties=[ud_faculty(name="Факультет даних")],
         departments=[_ud_department()],
         terms=terms,
         courses=[_ud_course()],
@@ -557,9 +526,9 @@ def test_propose_links_and_new_derives_status_and_description_when_creating_a_co
 
 
 def test_propose_links_and_new_skips_rows_when_rate_ukma_cannot_store_them():
-    terms = [_ud_term()]
+    terms = [ud_term()]
     snapshot = _ud_snapshot(
-        faculties=[_ud_faculty()],
+        faculties=[ud_faculty(name="Факультет даних")],
         departments=[_ud_department()],
         programmes=[_ud_programme("ud-programme", name="Невідома програма")],
         terms=terms,
@@ -592,9 +561,9 @@ def test_propose_links_and_new_skips_rows_when_rate_ukma_cannot_store_them():
 
 def test_propose_links_and_new_skips_names_when_they_exceed_the_model_limit():
     snapshot = _ud_snapshot(
-        faculties=[_ud_faculty(name=LONG_NAME)],
+        faculties=[ud_faculty(name=LONG_NAME)],
         departments=[_ud_department(name=LONG_NAME)],
-        terms=[_ud_term()],
+        terms=[ud_term()],
         courses=[_ud_course()],
         offerings=[_ud_offering("ud-off")],
     )
@@ -609,9 +578,9 @@ def test_propose_links_and_new_skips_names_when_they_exceed_the_model_limit():
 
 
 def test_propose_links_and_new_sorts_terms_when_mapping_an_offering():
-    terms = [_ud_term(2025, "FALL"), _ud_term(2025, "SPRING")]
+    terms = [ud_term(2025, "FALL"), ud_term(2025, "SPRING")]
     snapshot = _ud_snapshot(
-        faculties=[_ud_faculty()],
+        faculties=[ud_faculty(name="Факультет даних")],
         departments=[_ud_department()],
         programmes=[
             _ud_programme("ud-p1", name="Медіа"),
@@ -790,9 +759,9 @@ def test_propose_links_and_new_counts_the_candidate_ratings_when_asking_where_an
 
 def test_propose_links_and_new_ignores_removed_rows():
     snapshot = _ud_snapshot(
-        faculties=[_ud_faculty(removed_at="2026-01-01")],
+        faculties=[ud_faculty(name="Факультет даних", removed_at="2026-01-01")],
         departments=[_ud_department(removed_at="2026-01-01")],
-        terms=[_ud_term()],
+        terms=[ud_term()],
         courses=[_ud_course(removed_at="2026-01-01")],
         offerings=[_ud_offering("ud-removed", removed_at="2026-01-01")],
     )
@@ -805,9 +774,9 @@ def test_propose_links_and_new_ignores_removed_rows():
 
 def test_propose_links_and_new_uses_the_surviving_course_when_ukma_data_merged_it():
     snapshot = _ud_snapshot(
-        faculties=[_ud_faculty()],
+        faculties=[ud_faculty(name="Факультет даних")],
         departments=[_ud_department()],
-        terms=[_ud_term()],
+        terms=[ud_term()],
         courses=[
             _ud_course("ud-old", merged_into="ud-kept"),
             _ud_course("ud-kept", title="Живий курс"),
@@ -824,14 +793,14 @@ def test_propose_links_and_new_uses_the_surviving_course_when_ukma_data_merged_i
 def test_propose_links_and_new_sorts_drafts_and_validates_payloads():
     snapshot = _ud_snapshot(
         faculties=[
-            _ud_faculty("ud-a-fac", name="Факультет А"),
-            _ud_faculty("ud-b-fac", name="Новий факультет"),
+            ud_faculty("ud-a-fac", name="Факультет А"),
+            ud_faculty("ud-b-fac", name="Новий факультет"),
         ],
         departments=[
             _ud_department("ud-a-dept", name="Кафедра А", faculty_id="ud-a-fac"),
             _ud_department("ud-b-dept", name="Нова кафедра", faculty_id="ud-b-fac"),
         ],
-        terms=[_ud_term()],
+        terms=[ud_term()],
         courses=[
             _ud_course("ud-a-course", title="Курс А", department_id="ud-a-dept"),
             _ud_course("ud-b-course", title="Новий курс", department_id="ud-b-dept"),
@@ -847,7 +816,9 @@ def test_propose_links_and_new_sorts_drafts_and_validates_payloads():
     )
     ru = ru_snapshot(
         faculties=[ru_faculty("ru-a-fac", name="Факультет А", ukma_data_id=None)],
-        departments=[_ru_department("ru-a-dept", name="Кафедра А", faculty_id="ru-a-fac")],
+        departments=[
+            ru_department("ru-a-dept", name="Кафедра А", faculty_id="ru-a-fac", ukma_data_id=None)
+        ],
         courses=[
             ru_course("ru-a-course", title="Курс А", department_id="ru-a-dept", ukma_data_id=None),
             ru_course(
