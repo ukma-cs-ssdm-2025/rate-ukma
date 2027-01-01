@@ -7,34 +7,10 @@ import { testIds } from "@/lib/test-ids";
 import { renderWithProviders } from "@/test-utils/render";
 import { NotificationList } from "./NotificationList";
 
-vi.mock("@tanstack/react-router", async () => {
-	const actual = await vi.importActual("@tanstack/react-router");
-	return {
-		...actual,
-		Link: ({
-			to,
-			params,
-			children,
-			className,
-			onClick,
-		}: {
-			to: string;
-			params?: Record<string, string>;
-			children: React.ReactNode;
-			className?: string;
-			onClick?: () => void;
-		}) => (
-			<a
-				href={to}
-				data-params={JSON.stringify(params)}
-				className={className}
-				onClick={onClick}
-			>
-				{children}
-			</a>
-		),
-	};
-});
+vi.mock("@tanstack/react-router", async () => ({
+	...(await vi.importActual("@tanstack/react-router")),
+	Link: (await import("@/test-utils/router")).MockLink,
+}));
 
 function createNotification(
 	overrides?: Partial<NotificationGroup>,

@@ -8,15 +8,10 @@ import type { YearWarning } from "../hooks/useDismissedYearWarnings";
 import type { PlanActions } from "../hooks/usePlanActions";
 import { PlanYearSection } from "./PlanYearSection";
 
-vi.mock("@tanstack/react-router", async () => {
-	const actual = await vi.importActual("@tanstack/react-router");
-	return {
-		...actual,
-		Link: ({ children }: { children: React.ReactNode }) => (
-			<a href="/">{children}</a>
-		),
-	};
-});
+vi.mock("@tanstack/react-router", async () => ({
+	...(await vi.importActual("@tanstack/react-router")),
+	Link: (await import("@/test-utils/router")).MockLink,
+}));
 
 const actions: PlanActions = {
 	add: vi.fn(),

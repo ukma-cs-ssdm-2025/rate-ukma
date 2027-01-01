@@ -1,39 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import type { CourseFiltersParamsState } from "./courseFiltersParams";
-import {
-	CREDITS_RANGE,
-	DIFFICULTY_RANGE,
-	USEFULNESS_RANGE,
-} from "./courseFormatting";
+import { DEFAULT_COURSE_FILTERS_PARAMS } from "./courseFiltersParams";
+import { DIFFICULTY_RANGE } from "./courseFormatting";
 import { transformFiltersToApiParams } from "./filterTransformations";
-
-const DEFAULT_PARAMS: CourseFiltersParamsState = {
-	q: "",
-	diff: DIFFICULTY_RANGE,
-	use: USEFULNESS_RANGE,
-	faculty: "",
-	dept: "",
-	instructor: "",
-	term: [],
-	year: "",
-	credits: CREDITS_RANGE,
-	type: null,
-	spec: "",
-	eduLevel: null,
-	page: 1,
-	size: 10,
-	diffOrder: null,
-	useOrder: null,
-	reviewSort: null,
-};
 
 describe("filterTransformations", () => {
 	describe("transformFiltersToApiParams", () => {
 		it("should include department when provided", () => {
 			// Arrange
 			const filters = {
-				...DEFAULT_PARAMS,
+				...DEFAULT_COURSE_FILTERS_PARAMS,
 				dept: "dept-456",
 			};
 
@@ -49,7 +25,7 @@ describe("filterTransformations", () => {
 		it("should include course type when provided", () => {
 			// Arrange
 			const filters = {
-				...DEFAULT_PARAMS,
+				...DEFAULT_COURSE_FILTERS_PARAMS,
 				type: "COMPULSORY" as const,
 			};
 
@@ -65,7 +41,7 @@ describe("filterTransformations", () => {
 		it("should include credits range when both year and credits are provided", () => {
 			// Arrange
 			const filters = {
-				...DEFAULT_PARAMS,
+				...DEFAULT_COURSE_FILTERS_PARAMS,
 				year: "2024–2025",
 				credits: [3.5, 4.5] as [number, number],
 			};
@@ -84,7 +60,7 @@ describe("filterTransformations", () => {
 		it("should include difficulty range when only min is modified", () => {
 			// Arrange
 			const filters = {
-				...DEFAULT_PARAMS,
+				...DEFAULT_COURSE_FILTERS_PARAMS,
 				diff: [2.5, DIFFICULTY_RANGE[1]] as [number, number],
 			};
 
@@ -99,7 +75,7 @@ describe("filterTransformations", () => {
 		it("should include difficulty range when only max is modified", () => {
 			// Arrange
 			const filters = {
-				...DEFAULT_PARAMS,
+				...DEFAULT_COURSE_FILTERS_PARAMS,
 				diff: [DIFFICULTY_RANGE[0], 3.5] as [number, number],
 			};
 
@@ -114,7 +90,7 @@ describe("filterTransformations", () => {
 		it("should handle multiple filters at once", () => {
 			// Arrange
 			const filters = {
-				...DEFAULT_PARAMS,
+				...DEFAULT_COURSE_FILTERS_PARAMS,
 				q: "Database Systems",
 				faculty: "faculty-1",
 				dept: "dept-2",

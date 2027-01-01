@@ -4,31 +4,7 @@ import { createMockFilterOptions } from "@/test-utils/factories";
 import { renderHookWithProviders as renderHook } from "@/test-utils/render";
 import { useCourseFiltersData } from "./useCourseFiltersData";
 import type { CourseFiltersParamsState } from "../courseFiltersParams";
-import {
-	CREDITS_RANGE,
-	DIFFICULTY_RANGE,
-	USEFULNESS_RANGE,
-} from "../courseFormatting";
-
-const DEFAULT_PARAMS: CourseFiltersParamsState = {
-	q: "",
-	diff: DIFFICULTY_RANGE,
-	use: USEFULNESS_RANGE,
-	faculty: "",
-	dept: "",
-	instructor: "",
-	term: [],
-	year: "",
-	credits: CREDITS_RANGE,
-	type: null,
-	spec: "",
-	eduLevel: null,
-	page: 1,
-	size: 10,
-	diffOrder: null,
-	useOrder: null,
-	reviewSort: null,
-};
+import { DEFAULT_COURSE_FILTERS_PARAMS } from "../courseFiltersParams";
 
 const MOCK_FACULTIES = {
 	FI: {
@@ -73,7 +49,7 @@ function renderFiltersHook(
 	paramsOverrides: Partial<CourseFiltersParamsState> = {},
 	filterOptions?: ReturnType<typeof createMockFilterOptions>,
 ) {
-	const params = { ...DEFAULT_PARAMS, ...paramsOverrides };
+	const params = { ...DEFAULT_COURSE_FILTERS_PARAMS, ...paramsOverrides };
 
 	return renderHook(() =>
 		useCourseFiltersData({
@@ -86,7 +62,7 @@ function renderFiltersHook(
 function renderFiltersHookWithoutOptions(
 	paramsOverrides: Partial<CourseFiltersParamsState> = {},
 ) {
-	const params = { ...DEFAULT_PARAMS, ...paramsOverrides };
+	const params = { ...DEFAULT_COURSE_FILTERS_PARAMS, ...paramsOverrides };
 
 	return renderHook(() =>
 		useCourseFiltersData({
