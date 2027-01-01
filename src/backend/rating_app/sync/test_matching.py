@@ -18,6 +18,7 @@ from rating_app.tests.sync_snapshots import (
     ru_department,
     ru_offering,
     ru_snapshot,
+    ud_course,
     ud_department,
 )
 
@@ -33,26 +34,6 @@ def _offering_term(*, credits: float = 3.0, control: str | None = "exam") -> ud.
             "seminarHours": 1,
             "practiceHours": 1,
             "control": control,
-        }
-    )
-
-
-def _ud_course(
-    course_id: str,
-    *,
-    merged_into: str | None = None,
-    removed_at: str | None = None,
-) -> ud.Course:
-    return ud.Course.model_validate(
-        {
-            "id": course_id,
-            "title": f"Course {course_id}",
-            "departmentId": "ud-dept",
-            "level": "bachelor",
-            "mergedInto": merged_into,
-            "mergeSource": None,
-            "changeNo": 1,
-            "removedAt": removed_at,
         }
     )
 
@@ -117,7 +98,7 @@ def _ud_snapshot(
 
 
 def test_resolve_course_returns_none_for_a_missing_course():
-    ud_snapshot = _ud_snapshot(courses=[_ud_course("ud-kept")])
+    ud_snapshot = _ud_snapshot(courses=[ud_course("ud-kept", title="Course ud-kept")])
 
     assert resolve_course(ud_snapshot, "ud-missing") is None
 
@@ -125,8 +106,8 @@ def test_resolve_course_returns_none_for_a_missing_course():
 def test_resolve_course_returns_none_for_a_cycle():
     ud_snapshot = _ud_snapshot(
         courses=[
-            _ud_course("ud-a", merged_into="ud-b"),
-            _ud_course("ud-b", merged_into="ud-a"),
+            ud_course("ud-a", title="Course ud-a", merged_into="ud-b"),
+            ud_course("ud-b", title="Course ud-b", merged_into="ud-a"),
         ]
     )
 
@@ -135,7 +116,11 @@ def test_resolve_course_returns_none_for_a_cycle():
 
 def test_course_majority_keeps_a_stored_link_that_was_merged_away_on_a_tie():
     ud_snapshot = _ud_snapshot(
-        courses=[_ud_course("ud-old", merged_into="ud-z"), _ud_course("ud-z"), _ud_course("ud-a")],
+        courses=[
+            ud_course("ud-old", title="Course ud-old", merged_into="ud-z"),
+            ud_course("ud-z", title="Course ud-z"),
+            ud_course("ud-a", title="Course ud-a"),
+        ],
         offerings=[
             _ud_offering("ud-1", course_id="ud-z"),
             _ud_offering("ud-2", course_id="ud-a"),

@@ -160,6 +160,43 @@ def ud_term(academic_year: int = 2025, season: str = "FALL") -> ud.Term:
     )
 
 
+def ud_course(
+    course_id: str = "ud-course",
+    *,
+    title: str = "Курс",
+    department_id: str | None = "ud-dept",
+    level: str = "bachelor",
+    merge_source: str | None = None,
+    merged_into: str | None = None,
+    removed_at: str | None = None,
+) -> ud.Course:
+    return ud.Course.model_validate(
+        {
+            "id": course_id,
+            "title": title,
+            "departmentId": department_id,
+            "level": level,
+            "mergedInto": merged_into,
+            "mergeSource": merge_source,
+            "changeNo": 1,
+            "removedAt": removed_at,
+        }
+    )
+
+
+def ud_programme(programme_id: str, *, name: str, removed_at: str | None = None) -> ud.Programme:
+    return ud.Programme.model_validate(
+        {
+            "id": programme_id,
+            "name": name,
+            "level": "bachelor",
+            "sazFilterId": None,
+            "changeNo": 1,
+            "removedAt": removed_at,
+        }
+    )
+
+
 def by_kind(drafts: Sequence[ChangeDraft], kind: str) -> list[ChangeDraft]:
     return [draft for draft in drafts if draft.kind == kind]
 
