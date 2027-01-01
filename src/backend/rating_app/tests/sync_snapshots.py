@@ -14,6 +14,7 @@ from rating_app.sync.snapshot import (
     RuFaculty,
     RuOffering,
     RuTerm,
+    UkmaDataSnapshot,
 )
 
 
@@ -197,6 +198,28 @@ def ud_programme(programme_id: str, *, name: str, removed_at: str | None = None)
     )
 
 
+def ud_offering_term(
+    term_id: str = "term-2025-FALL",
+    *,
+    credits: float = 3.0,
+    seminar_hours: int | None = 10,
+    practice_hours: int | None = None,
+    control: str | None = "exam",
+) -> ud.OfferingTerm:
+    return ud.OfferingTerm.model_validate(
+        {
+            "termId": term_id,
+            "semesters": [1],
+            "credits": credits,
+            "hoursPerWeek": 2,
+            "lectureHours": 10,
+            "seminarHours": seminar_hours,
+            "practiceHours": practice_hours,
+            "control": control,
+        }
+    )
+
+
 def ud_offering(
     offering_id: str = "ud-offering",
     *,
@@ -212,16 +235,6 @@ def ud_offering(
     programmes: Sequence[ud.OfferingProgramme | dict[str, str]] | None = None,
     removed_at: str | None = None,
 ) -> ud.Offering:
-    default_term = {
-        "termId": "term-2025-FALL",
-        "semesters": [1],
-        "credits": 3.0,
-        "hoursPerWeek": 2,
-        "lectureHours": 10,
-        "seminarHours": 10,
-        "practiceHours": None,
-        "control": "exam",
-    }
     return ud.Offering.model_validate(
         {
             "id": offering_id,
@@ -245,11 +258,31 @@ def ud_offering(
             "groupSizeMin": 5,
             "groupSizeMax": 30,
             "enrolledActive": None,
-            "terms": [default_term] if terms is None else list(terms),
+            "terms": [ud_offering_term()] if terms is None else list(terms),
             "programmes": list(programmes or []),
             "changeNo": 1,
             "removedAt": removed_at,
         }
+    )
+
+
+def ud_snapshot(
+    *,
+    faculties: Sequence[ud.Faculty] = (),
+    departments: Sequence[ud.Department] = (),
+    programmes: Sequence[ud.Programme] = (),
+    terms: Sequence[ud.Term] = (),
+    courses: Sequence[ud.Course] = (),
+    offerings: Sequence[ud.Offering] = (),
+) -> UkmaDataSnapshot:
+    return UkmaDataSnapshot(
+        faculties={row.id: row for row in faculties},
+        departments={row.id: row for row in departments},
+        programmes={row.id: row for row in programmes},
+        terms={row.id: row for row in terms},
+        courses={row.id: row for row in courses},
+        offerings={row.id: row for row in offerings},
+        data_updated_at=None,
     )
 
 

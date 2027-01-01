@@ -10,9 +10,6 @@ from rating_app.sync.matching import (
     offering_skip_reason,
     resolve_course,
 )
-from rating_app.sync.snapshot import (
-    UkmaDataSnapshot,
-)
 from rating_app.tests.sync_snapshots import (
     ru_course,
     ru_department,
@@ -20,6 +17,7 @@ from rating_app.tests.sync_snapshots import (
     ru_snapshot,
     ud_course,
     ud_department,
+    ud_snapshot,
 )
 
 
@@ -79,43 +77,25 @@ def _ud_offering(
     )
 
 
-def _ud_snapshot(
-    *,
-    faculties: list[ud.Faculty] | None = None,
-    departments: list[ud.Department] | None = None,
-    courses: list[ud.Course] | None = None,
-    offerings: list[ud.Offering] | None = None,
-) -> UkmaDataSnapshot:
-    return UkmaDataSnapshot(
-        faculties={row.id: row for row in faculties or []},
-        departments={row.id: row for row in departments or []},
-        programmes={},
-        terms={},
-        courses={row.id: row for row in courses or []},
-        offerings={row.id: row for row in offerings or []},
-        data_updated_at=None,
-    )
-
-
 def test_resolve_course_returns_none_for_a_missing_course():
-    ud_snapshot = _ud_snapshot(courses=[ud_course("ud-kept", title="Course ud-kept")])
+    snapshot = ud_snapshot(courses=[ud_course("ud-kept", title="Course ud-kept")])
 
-    assert resolve_course(ud_snapshot, "ud-missing") is None
+    assert resolve_course(snapshot, "ud-missing") is None
 
 
 def test_resolve_course_returns_none_for_a_cycle():
-    ud_snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         courses=[
             ud_course("ud-a", title="Course ud-a", merged_into="ud-b"),
             ud_course("ud-b", title="Course ud-b", merged_into="ud-a"),
         ]
     )
 
-    assert resolve_course(ud_snapshot, "ud-a") is None
+    assert resolve_course(snapshot, "ud-a") is None
 
 
 def test_course_majority_keeps_a_stored_link_that_was_merged_away_on_a_tie():
-    ud_snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         courses=[
             ud_course("ud-old", title="Course ud-old", merged_into="ud-z"),
             ud_course("ud-z", title="Course ud-z"),
@@ -134,13 +114,11 @@ def test_course_majority_keeps_a_stored_link_that_was_merged_away_on_a_tie():
         ],
     )
 
-    assert course_majority(ud_snapshot, ru, {"ud-1": "ru-1", "ud-2": "ru-2"}) == {
-        "ru-course": "ud-z"
-    }
+    assert course_majority(snapshot, ru, {"ud-1": "ru-1", "ud-2": "ru-2"}) == {"ru-course": "ud-z"}
 
 
 def test_match_departments_skips_a_name_two_rate_ukma_rows_share():
-    ud_snapshot = _ud_snapshot(departments=[ud_department("ud-dept", name="Кафедра даних")])
+    snapshot = ud_snapshot(departments=[ud_department("ud-dept", name="Кафедра даних")])
     ru = ru_snapshot(
         departments=[
             ru_department("ru-1", name="Кафедра даних", ukma_data_id=None),
@@ -148,11 +126,11 @@ def test_match_departments_skips_a_name_two_rate_ukma_rows_share():
         ]
     )
 
-    assert match_departments(ud_snapshot, ru) == {}
+    assert match_departments(snapshot, ru) == {}
 
 
 def test_match_departments_skips_a_name_two_ukma_data_rows_share():
-    ud_snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         departments=[
             ud_department("ud-1", name="Кафедра даних"),
             ud_department("ud-2", name="Кафедра даних"),
@@ -162,7 +140,7 @@ def test_match_departments_skips_a_name_two_ukma_data_rows_share():
         departments=[ru_department("ru-dept", name="Кафедра даних", ukma_data_id=None)]
     )
 
-    assert match_departments(ud_snapshot, ru) == {}
+    assert match_departments(snapshot, ru) == {}
 
 
 @pytest.mark.parametrize(
