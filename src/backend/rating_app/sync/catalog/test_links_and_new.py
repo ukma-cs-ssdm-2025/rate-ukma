@@ -39,6 +39,7 @@ from rating_app.tests.sync_snapshots import (
     ud_course,
     ud_department,
     ud_faculty,
+    ud_offering,
     ud_programme,
     ud_term,
 )
@@ -72,50 +73,6 @@ def _term(
 
 def _programme_link(programme_id: str, kind: str = "compulsory") -> ud.OfferingProgramme:
     return ud.OfferingProgramme.model_validate({"programmeId": programme_id, "kind": kind})
-
-
-def _ud_offering(
-    offering_id: str = "ud-offering",
-    *,
-    course_id: str | None = "ud-course",
-    saz_code: str = "100001",
-    title: str = "Курс",
-    department_id: str | None = "ud-dept",
-    academic_year: int = 2025,
-    annotation: str | None = None,
-    terms: list[ud.OfferingTerm] | None = None,
-    programmes: list[ud.OfferingProgramme] | None = None,
-    removed_at: str | None = None,
-) -> ud.Offering:
-    return ud.Offering.model_validate(
-        {
-            "id": offering_id,
-            "sazCode": saz_code,
-            "academicYear": academic_year,
-            "title": title,
-            "facultyId": "ud-fac",
-            "departmentId": department_id,
-            "level": "bachelor",
-            "format": "full-time",
-            "credits": 3.0,
-            "hours": 90,
-            "studyYear": 1,
-            "status": "held",
-            "isPractical": False,
-            "annotation": annotation,
-            "maxStudents": 30,
-            "maxGroups": 1,
-            "computedMaxStudents": 30,
-            "groupSizeMin": 5,
-            "groupSizeMax": 30,
-            "enrolledActive": None,
-            "courseId": course_id,
-            "terms": [_term()] if terms is None else terms,
-            "programmes": programmes or [],
-            "changeNo": 1,
-            "removedAt": removed_at,
-        }
-    )
 
 
 def _ud_snapshot(
@@ -171,10 +128,14 @@ def _shared_course(
         terms=terms,
         courses=[ud_course(title="Спільний курс")],
         offerings=[
-            _ud_offering("ud-a", saz_code="100001", department_id="ud-dept-a"),
-            _ud_offering("ud-b", saz_code="100002", department_id="ud-dept-b"),
-            _ud_offering(
-                "ud-new", saz_code="100003", department_id=offering_department, title="Новий"
+            ud_offering("ud-a", saz_code="100001", department_id="ud-dept-a", terms=[_term()]),
+            ud_offering("ud-b", saz_code="100002", department_id="ud-dept-b", terms=[_term()]),
+            ud_offering(
+                "ud-new",
+                saz_code="100003",
+                department_id=offering_department,
+                title="Новий",
+                terms=[_term()],
             ),
         ],
     )
@@ -236,9 +197,9 @@ def test_propose_links_and_new_links_matched_rows_when_they_are_unlinked():
         terms=terms,
         courses=[ud_course(title="Аналіз даних")],
         offerings=[
-            _ud_offering("ud-1", saz_code="111111"),
-            _ud_offering("ud-2", saz_code="222222"),
-            _ud_offering("ud-3", saz_code="333333", title="Нове"),
+            ud_offering("ud-1", saz_code="111111", terms=[_term()]),
+            ud_offering("ud-2", saz_code="222222", terms=[_term()]),
+            ud_offering("ud-3", saz_code="333333", title="Нове", terms=[_term()]),
         ],
     )
     ru = ru_snapshot(
@@ -294,9 +255,9 @@ def test_propose_links_and_new_links_a_course_to_the_majority_ukma_data_course()
             ud_course("ud-b", title="Курс Б"),
         ],
         offerings=[
-            _ud_offering("ud-1", course_id="ud-a", saz_code="111111"),
-            _ud_offering("ud-2", course_id="ud-a", saz_code="222222"),
-            _ud_offering("ud-3", course_id="ud-b", saz_code="333333"),
+            ud_offering("ud-1", course_id="ud-a", saz_code="111111", terms=[_term()]),
+            ud_offering("ud-2", course_id="ud-a", saz_code="222222", terms=[_term()]),
+            ud_offering("ud-3", course_id="ud-b", saz_code="333333", terms=[_term()]),
         ],
     )
     lecturer = RuInstructorLink(id="l-1", instructor_id="i-1", role="LECTURE_INSTRUCTOR")
@@ -326,7 +287,7 @@ def test_propose_links_and_new_requires_parents_when_they_are_new_in_the_same_ru
         departments=[ud_department(name="Кафедра даних")],
         terms=[ud_term()],
         courses=[ud_course()],
-        offerings=[_ud_offering()],
+        offerings=[ud_offering(terms=[_term()])],
     )
 
     drafts, skipped = propose_links_and_new(snapshot, ru_snapshot(), [], academic_year=2025)
@@ -355,7 +316,7 @@ def test_propose_links_and_new_requires_parents_when_they_are_only_linked_in_the
         ],
         terms=[ud_term()],
         courses=[ud_course(title="Новий курс")],
-        offerings=[_ud_offering()],
+        offerings=[ud_offering(terms=[_term()])],
     )
     ru = ru_snapshot(
         faculties=[ru_faculty(name="Факультет даних", ukma_data_id=None)],
@@ -376,8 +337,8 @@ def test_propose_links_and_new_skips_new_courses_that_would_share_one_identity()
         terms=[ud_term()],
         courses=[ud_course("ud-a", title="Курс"), ud_course("ud-b", title="Курс")],
         offerings=[
-            _ud_offering("ud-1", course_id="ud-a", saz_code="111111"),
-            _ud_offering("ud-2", course_id="ud-b", saz_code="222222"),
+            ud_offering("ud-1", course_id="ud-a", saz_code="111111", terms=[_term()]),
+            ud_offering("ud-2", course_id="ud-b", saz_code="222222", terms=[_term()]),
         ],
     )
 
@@ -394,7 +355,7 @@ def test_propose_links_and_new_links_a_new_course_when_an_identity_exists():
         departments=[ud_department(name="Кафедра даних")],
         terms=[ud_term()],
         courses=[ud_course(title="Аналіз даних")],
-        offerings=[_ud_offering()],
+        offerings=[ud_offering(terms=[_term()])],
     )
     ru = _linked_base(courses=[ru_course(title="Аналіз даних", ukma_data_id=None, ratings=3)])
 
@@ -416,7 +377,7 @@ def test_propose_links_and_new_skips_a_course_when_its_identity_belongs_to_anoth
         departments=[ud_department(name="Кафедра даних")],
         terms=[ud_term()],
         courses=[ud_course(title="Аналіз даних")],
-        offerings=[_ud_offering("ud-off")],
+        offerings=[ud_offering("ud-off", terms=[_term()])],
     )
     ru = _linked_base(courses=[ru_course(title="Аналіз даних", ukma_data_id="ud-other")])
 
@@ -440,14 +401,14 @@ def test_propose_links_and_new_derives_status_and_description_when_creating_a_co
         terms=terms,
         courses=[ud_course()],
         offerings=[
-            _ud_offering(
+            ud_offering(
                 "ud-old",
                 saz_code="111111",
                 academic_year=2023,
                 annotation="Старий опис",
                 terms=[_term("term-2023-FALL")],
             ),
-            _ud_offering(
+            ud_offering(
                 "ud-new",
                 saz_code="222222",
                 academic_year=2025,
@@ -476,14 +437,16 @@ def test_propose_links_and_new_skips_rows_when_rate_ukma_cannot_store_them():
         terms=terms,
         courses=[ud_course()],
         offerings=[
-            _ud_offering("ud-no-term", terms=[]),
-            _ud_offering("ud-zero", terms=[_term(credits=0.0)]),
-            _ud_offering("ud-big", terms=[_term(credits=100.0)]),
-            _ud_offering("ud-decimals", terms=[_term(credits=3.25)]),
-            _ud_offering("ud-long-title", title=LONG_NAME),
-            _ud_offering("ud-bad-saz", saz_code="12345"),
-            _ud_offering("ud-no-department", department_id=None),
-            _ud_offering("ud-programme", programmes=[_programme_link("ud-programme")]),
+            ud_offering("ud-no-term", terms=[]),
+            ud_offering("ud-zero", terms=[_term(credits=0.0)]),
+            ud_offering("ud-big", terms=[_term(credits=100.0)]),
+            ud_offering("ud-decimals", terms=[_term(credits=3.25)]),
+            ud_offering("ud-long-title", title=LONG_NAME, terms=[_term()]),
+            ud_offering("ud-bad-saz", saz_code="12345", terms=[_term()]),
+            ud_offering("ud-no-department", department_id=None, terms=[_term()]),
+            ud_offering(
+                "ud-programme", programmes=[_programme_link("ud-programme")], terms=[_term()]
+            ),
         ],
     )
 
@@ -507,7 +470,7 @@ def test_propose_links_and_new_skips_names_when_they_exceed_the_model_limit():
         departments=[ud_department(name=LONG_NAME)],
         terms=[ud_term()],
         courses=[ud_course()],
-        offerings=[_ud_offering("ud-off")],
+        offerings=[ud_offering("ud-off", terms=[_term()])],
     )
 
     drafts, skipped = propose_links_and_new(snapshot, ru_snapshot(), [], academic_year=2025)
@@ -531,7 +494,7 @@ def test_propose_links_and_new_sorts_terms_when_mapping_an_offering():
         terms=terms,
         courses=[ud_course()],
         offerings=[
-            _ud_offering(
+            ud_offering(
                 "ud-off",
                 terms=[
                     _term("term-2025-FALL", control="pass_fail", hours_per_week=None),
@@ -705,7 +668,7 @@ def test_propose_links_and_new_ignores_removed_rows():
         departments=[ud_department(name="Кафедра даних", removed_at="2026-01-01")],
         terms=[ud_term()],
         courses=[ud_course(removed_at="2026-01-01")],
-        offerings=[_ud_offering("ud-removed", removed_at="2026-01-01")],
+        offerings=[ud_offering("ud-removed", removed_at="2026-01-01", terms=[_term()])],
     )
 
     drafts, skipped = propose_links_and_new(snapshot, ru_snapshot(), [], academic_year=2025)
@@ -735,7 +698,7 @@ def test_propose_links_and_new_uses_the_surviving_course_when_ukma_data_merged_i
             ud_course("ud-old", merged_into="ud-kept"),
             ud_course("ud-kept", title="Живий курс"),
         ],
-        offerings=[_ud_offering("ud-off", course_id="ud-old")],
+        offerings=[ud_offering("ud-off", course_id="ud-old", terms=[_term()])],
     )
 
     drafts, _ = propose_links_and_new(snapshot, _linked_base(), [], academic_year=2025)
@@ -761,11 +724,11 @@ def test_propose_links_and_new_sorts_drafts_and_validates_payloads():
             ud_course("ud-c-course", title="Спільний курс", department_id="ud-a-dept"),
         ],
         offerings=[
-            _ud_offering("ud-a-1", course_id="ud-a-course", saz_code="111111"),
-            _ud_offering("ud-a-2", course_id="ud-a-course", saz_code="222222"),
-            _ud_offering("ud-a-3", course_id="ud-a-course", saz_code="333333"),
-            _ud_offering("ud-b-1", course_id="ud-b-course", saz_code="444444"),
-            _ud_offering("ud-c-1", course_id="ud-c-course", saz_code="555555"),
+            ud_offering("ud-a-1", course_id="ud-a-course", saz_code="111111", terms=[_term()]),
+            ud_offering("ud-a-2", course_id="ud-a-course", saz_code="222222", terms=[_term()]),
+            ud_offering("ud-a-3", course_id="ud-a-course", saz_code="333333", terms=[_term()]),
+            ud_offering("ud-b-1", course_id="ud-b-course", saz_code="444444", terms=[_term()]),
+            ud_offering("ud-c-1", course_id="ud-c-course", saz_code="555555", terms=[_term()]),
         ],
     )
     ru = ru_snapshot(

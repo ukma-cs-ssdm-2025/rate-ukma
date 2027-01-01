@@ -197,6 +197,62 @@ def ud_programme(programme_id: str, *, name: str, removed_at: str | None = None)
     )
 
 
+def ud_offering(
+    offering_id: str = "ud-offering",
+    *,
+    course_id: str | None = "ud-course",
+    saz_code: str = "100001",
+    title: str = "Курс",
+    department_id: str | None = "ud-dept",
+    academic_year: int = 2025,
+    status: str = "held",
+    annotation: str | None = None,
+    max_students: int | None = 30,
+    terms: Sequence[ud.OfferingTerm] | None = None,
+    programmes: Sequence[ud.OfferingProgramme | dict[str, str]] | None = None,
+    removed_at: str | None = None,
+) -> ud.Offering:
+    default_term = {
+        "termId": "term-2025-FALL",
+        "semesters": [1],
+        "credits": 3.0,
+        "hoursPerWeek": 2,
+        "lectureHours": 10,
+        "seminarHours": 10,
+        "practiceHours": None,
+        "control": "exam",
+    }
+    return ud.Offering.model_validate(
+        {
+            "id": offering_id,
+            "courseId": course_id,
+            "sazCode": saz_code,
+            "academicYear": academic_year,
+            "title": title,
+            "facultyId": "ud-fac",
+            "departmentId": department_id,
+            "level": "bachelor",
+            "format": "full-time",
+            "credits": 3.0,
+            "hours": 90,
+            "studyYear": 1,
+            "status": status,
+            "isPractical": False,
+            "annotation": annotation,
+            "maxStudents": max_students,
+            "maxGroups": 1,
+            "computedMaxStudents": max_students,
+            "groupSizeMin": 5,
+            "groupSizeMax": 30,
+            "enrolledActive": None,
+            "terms": [default_term] if terms is None else list(terms),
+            "programmes": list(programmes or []),
+            "changeNo": 1,
+            "removedAt": removed_at,
+        }
+    )
+
+
 def by_kind(drafts: Sequence[ChangeDraft], kind: str) -> list[ChangeDraft]:
     return [draft for draft in drafts if draft.kind == kind]
 
