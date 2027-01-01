@@ -41,6 +41,7 @@ from rating_app.tests.sync_snapshots import (
     ud_faculty,
     ud_offering,
     ud_programme,
+    ud_snapshot,
     ud_term,
 )
 
@@ -75,26 +76,6 @@ def _programme_link(programme_id: str, kind: str = "compulsory") -> ud.OfferingP
     return ud.OfferingProgramme.model_validate({"programmeId": programme_id, "kind": kind})
 
 
-def _ud_snapshot(
-    *,
-    faculties: list[ud.Faculty] | None = None,
-    departments: list[ud.Department] | None = None,
-    programmes: list[ud.Programme] | None = None,
-    terms: list[ud.Term] | None = None,
-    courses: list[ud.Course] | None = None,
-    offerings: list[ud.Offering] | None = None,
-) -> UkmaDataSnapshot:
-    return UkmaDataSnapshot(
-        faculties={row.id: row for row in faculties or []},
-        departments={row.id: row for row in departments or []},
-        programmes={row.id: row for row in programmes or []},
-        terms={row.id: row for row in terms or []},
-        courses={row.id: row for row in courses or []},
-        offerings={row.id: row for row in offerings or []},
-        data_updated_at=None,
-    )
-
-
 def _linked_base(
     *,
     courses: Sequence[RuCourse] = (),
@@ -118,7 +99,7 @@ def _shared_course(
 ) -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
     ratings = course_ratings or {}
     terms = [ud_term()]
-    snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
         departments=[
             ud_department("ud-dept-a", name="Кафедра А"),
@@ -191,7 +172,7 @@ def _keep_apart(*, answer: str = "keep_apart", into_id: str | None = None) -> De
 
 def test_propose_links_and_new_links_matched_rows_when_they_are_unlinked():
     terms = [ud_term()]
-    snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
         departments=[ud_department(name="Кафедра даних")],
         terms=terms,
@@ -246,7 +227,7 @@ def test_propose_links_and_new_links_matched_rows_when_they_are_unlinked():
 
 def test_propose_links_and_new_links_a_course_to_the_majority_ukma_data_course():
     terms = [ud_term()]
-    snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
         departments=[ud_department(name="Кафедра даних")],
         terms=terms,
@@ -282,7 +263,7 @@ def test_propose_links_and_new_links_a_course_to_the_majority_ukma_data_course()
 
 
 def test_propose_links_and_new_requires_parents_when_they_are_new_in_the_same_run():
-    snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
         departments=[ud_department(name="Кафедра даних")],
         terms=[ud_term()],
@@ -308,7 +289,7 @@ def test_propose_links_and_new_requires_parents_when_they_are_new_in_the_same_ru
 
 
 def test_propose_links_and_new_requires_parents_when_they_are_only_linked_in_the_same_run():
-    snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
         departments=[
             ud_department(name="Кафедра даних"),
@@ -331,7 +312,7 @@ def test_propose_links_and_new_requires_parents_when_they_are_only_linked_in_the
 
 
 def test_propose_links_and_new_skips_new_courses_that_would_share_one_identity():
-    snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
         departments=[ud_department(name="Кафедра даних")],
         terms=[ud_term()],
@@ -350,7 +331,7 @@ def test_propose_links_and_new_skips_new_courses_that_would_share_one_identity()
 
 
 def test_propose_links_and_new_links_a_new_course_when_an_identity_exists():
-    snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
         departments=[ud_department(name="Кафедра даних")],
         terms=[ud_term()],
@@ -372,7 +353,7 @@ def test_propose_links_and_new_links_a_new_course_when_an_identity_exists():
 
 
 def test_propose_links_and_new_skips_a_course_when_its_identity_belongs_to_another_course():
-    snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
         departments=[ud_department(name="Кафедра даних")],
         terms=[ud_term()],
@@ -395,7 +376,7 @@ def test_propose_links_and_new_derives_status_and_description_when_creating_a_co
     academic_year, status
 ):
     terms = [ud_term(2023), ud_term(2025)]
-    snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
         departments=[ud_department(name="Кафедра даних")],
         terms=terms,
@@ -430,7 +411,7 @@ def test_propose_links_and_new_derives_status_and_description_when_creating_a_co
 
 def test_propose_links_and_new_skips_rows_when_rate_ukma_cannot_store_them():
     terms = [ud_term()]
-    snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
         departments=[ud_department(name="Кафедра даних")],
         programmes=[ud_programme("ud-programme", name="Невідома програма")],
@@ -465,7 +446,7 @@ def test_propose_links_and_new_skips_rows_when_rate_ukma_cannot_store_them():
 
 
 def test_propose_links_and_new_skips_names_when_they_exceed_the_model_limit():
-    snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         faculties=[ud_faculty(name=LONG_NAME)],
         departments=[ud_department(name=LONG_NAME)],
         terms=[ud_term()],
@@ -484,7 +465,7 @@ def test_propose_links_and_new_skips_names_when_they_exceed_the_model_limit():
 
 def test_propose_links_and_new_sorts_terms_when_mapping_an_offering():
     terms = [ud_term(2025, "FALL"), ud_term(2025, "SPRING")]
-    snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
         departments=[ud_department(name="Кафедра даних")],
         programmes=[
@@ -663,7 +644,7 @@ def test_propose_links_and_new_counts_the_candidate_ratings_when_asking_where_an
 
 
 def test_propose_links_and_new_ignores_removed_rows():
-    snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних", removed_at="2026-01-01")],
         departments=[ud_department(name="Кафедра даних", removed_at="2026-01-01")],
         terms=[ud_term()],
@@ -678,7 +659,7 @@ def test_propose_links_and_new_ignores_removed_rows():
 
 
 def test_propose_links_and_new_ignores_a_removed_department_when_its_faculty_is_live():
-    snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
         departments=[ud_department(name="Кафедра без пари", removed_at="2026-01-01")],
     )
@@ -690,7 +671,7 @@ def test_propose_links_and_new_ignores_a_removed_department_when_its_faculty_is_
 
 
 def test_propose_links_and_new_uses_the_surviving_course_when_ukma_data_merged_it():
-    snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         faculties=[ud_faculty(name="Факультет даних")],
         departments=[ud_department(name="Кафедра даних")],
         terms=[ud_term()],
@@ -708,7 +689,7 @@ def test_propose_links_and_new_uses_the_surviving_course_when_ukma_data_merged_i
 
 
 def test_propose_links_and_new_sorts_drafts_and_validates_payloads():
-    snapshot = _ud_snapshot(
+    snapshot = ud_snapshot(
         faculties=[
             ud_faculty("ud-a-fac", name="Факультет А"),
             ud_faculty("ud-b-fac", name="Новий факультет"),

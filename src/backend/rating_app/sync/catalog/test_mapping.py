@@ -6,7 +6,6 @@ from dataclasses import replace
 
 import pytest
 
-from rating_app.application_schemas import ukma_data_api as ukma_data
 from rating_app.sync.catalog.mapping import propose_mapping_questions
 from rating_app.sync.drafts import ChangeDraft, DecisionView
 from rating_app.sync.payloads import PAYLOADS
@@ -27,27 +26,10 @@ from rating_app.tests.sync_snapshots import (
     ud_department,
     ud_faculty,
     ud_offering,
+    ud_snapshot,
 )
 
 MAPPING_KINDS = {"relink_course", "move_offering", "merge_courses"}
-
-
-def _ud_snapshot(
-    *,
-    faculties: Sequence[ukma_data.Faculty] = (),
-    departments: Sequence[ukma_data.Department] = (),
-    courses: Sequence[ukma_data.Course] = (),
-    offerings: Sequence[ukma_data.Offering] = (),
-) -> UkmaDataSnapshot:
-    return UkmaDataSnapshot(
-        faculties={row.id: row for row in faculties},
-        departments={row.id: row for row in departments},
-        programmes={},
-        terms={},
-        courses={row.id: row for row in courses},
-        offerings={row.id: row for row in offerings},
-        data_updated_at=None,
-    )
 
 
 def _propose(
@@ -84,7 +66,7 @@ def _decision(
 def _merge_scenario(
     *, merge_source: str | None = None
 ) -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
-    ud = _ud_snapshot(
+    ud = ud_snapshot(
         courses=[ud_course("ud-a", merge_source=merge_source)],
         offerings=[
             ud_offering("ud-1", course_id="ud-a", saz_code="100001"),
@@ -198,7 +180,7 @@ def _move_scenario(
         ru_offerings.append(
             ru_offering("ru-3", code="100003", course_id="ru-b", ukma_data_id="ud-3")
         )
-    ud = _ud_snapshot(
+    ud = ud_snapshot(
         departments=[ud_department()],
         courses=[ud_course("ud-a"), ud_course("ud-b")],
         offerings=ud_offerings,
@@ -272,7 +254,7 @@ def test_a_live_keep_decision_answers_the_move_question():
 
 
 def test_a_move_never_targets_a_course_the_same_run_asks_to_relink():
-    ud = _ud_snapshot(
+    ud = ud_snapshot(
         courses=[ud_course("ud-a"), ud_course("ud-b"), ud_course("ud-w")],
         offerings=[
             ud_offering("ud-1", course_id="ud-a", saz_code="100001"),
@@ -308,7 +290,7 @@ RELINK_PREMISE = {
 
 
 def _relink_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
-    ud = _ud_snapshot(
+    ud = ud_snapshot(
         courses=[ud_course("ud-old"), ud_course("ud-new")],
         offerings=[
             ud_offering("ud-1", course_id="ud-new", saz_code="100001"),
@@ -345,7 +327,7 @@ def test_a_live_keep_decision_answers_the_relink_question():
 
 
 def _complete_mapping_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
-    ud = _ud_snapshot(
+    ud = ud_snapshot(
         faculties=[ud_faculty()],
         departments=[ud_department()],
         courses=[
@@ -424,7 +406,7 @@ def test_the_builder_stays_linear_in_the_catalog_size():
                     )
                 )
 
-    ud = _ud_snapshot(
+    ud = ud_snapshot(
         departments=[ud_department()],
         courses=ud_courses,
         offerings=ud_offerings,
