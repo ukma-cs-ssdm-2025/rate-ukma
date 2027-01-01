@@ -26,62 +26,10 @@ from rating_app.tests.sync_snapshots import (
     ud_course,
     ud_department,
     ud_faculty,
+    ud_offering,
 )
 
 MAPPING_KINDS = {"relink_course", "move_offering", "merge_courses"}
-
-
-def _ud_offering(
-    offering_id: str = "ud-offering",
-    *,
-    course_id: str | None = "ud-course",
-    saz_code: str = "100001",
-    title: str = "Курс",
-    department_id: str | None = "ud-dept",
-    removed_at: str | None = None,
-) -> ukma_data.Offering:
-    return ukma_data.Offering.model_validate(
-        {
-            "id": offering_id,
-            "courseId": course_id,
-            "sazCode": saz_code,
-            "academicYear": 2025,
-            "title": title,
-            "facultyId": "ud-fac",
-            "departmentId": department_id,
-            "level": "bachelor",
-            "format": "full-time",
-            "credits": 3.0,
-            "hours": 90,
-            "studyYear": 1,
-            "status": "held",
-            "isPractical": False,
-            "annotation": None,
-            "maxStudents": 30,
-            "maxGroups": 1,
-            "computedMaxStudents": 30,
-            "groupSizeMin": 5,
-            "groupSizeMax": 30,
-            "enrolledActive": None,
-            "terms": [
-                ukma_data.OfferingTerm.model_validate(
-                    {
-                        "termId": "term-2025-FALL",
-                        "semesters": [1],
-                        "credits": 3.0,
-                        "hoursPerWeek": 2,
-                        "lectureHours": 10,
-                        "seminarHours": 10,
-                        "practiceHours": None,
-                        "control": "exam",
-                    }
-                )
-            ],
-            "programmes": [],
-            "changeNo": 1,
-            "removedAt": removed_at,
-        }
-    )
 
 
 def _ud_snapshot(
@@ -139,8 +87,8 @@ def _merge_scenario(
     ud = _ud_snapshot(
         courses=[ud_course("ud-a", merge_source=merge_source)],
         offerings=[
-            _ud_offering("ud-1", course_id="ud-a", saz_code="100001"),
-            _ud_offering("ud-2", course_id="ud-a", saz_code="100002"),
+            ud_offering("ud-1", course_id="ud-a", saz_code="100001"),
+            ud_offering("ud-2", course_id="ud-a", saz_code="100002"),
         ],
     )
     ru = ru_snapshot(
@@ -238,15 +186,15 @@ def _move_scenario(
     target_has_offering: bool = False,
 ) -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
     ud_offerings = [
-        _ud_offering("ud-1", course_id="ud-a", saz_code="100001"),
-        _ud_offering("ud-2", course_id="ud-b", saz_code="100002"),
+        ud_offering("ud-1", course_id="ud-a", saz_code="100001"),
+        ud_offering("ud-2", course_id="ud-b", saz_code="100002"),
     ]
     ru_offerings = [
         ru_offering("ru-1", code="100001", course_id="ru-a", ukma_data_id="ud-1"),
         ru_offering("ru-2", code="100002", course_id="ru-a", ukma_data_id="ud-2", ratings=4),
     ]
     if target_has_offering:
-        ud_offerings.append(_ud_offering("ud-3", course_id="ud-b", saz_code="100003"))
+        ud_offerings.append(ud_offering("ud-3", course_id="ud-b", saz_code="100003"))
         ru_offerings.append(
             ru_offering("ru-3", code="100003", course_id="ru-b", ukma_data_id="ud-3")
         )
@@ -327,9 +275,9 @@ def test_a_move_never_targets_a_course_the_same_run_asks_to_relink():
     ud = _ud_snapshot(
         courses=[ud_course("ud-a"), ud_course("ud-b"), ud_course("ud-w")],
         offerings=[
-            _ud_offering("ud-1", course_id="ud-a", saz_code="100001"),
-            _ud_offering("ud-2", course_id="ud-b", saz_code="100002"),
-            _ud_offering("ud-3", course_id="ud-w", saz_code="100003"),
+            ud_offering("ud-1", course_id="ud-a", saz_code="100001"),
+            ud_offering("ud-2", course_id="ud-b", saz_code="100002"),
+            ud_offering("ud-3", course_id="ud-w", saz_code="100003"),
         ],
     )
     ru = ru_snapshot(
@@ -363,8 +311,8 @@ def _relink_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
     ud = _ud_snapshot(
         courses=[ud_course("ud-old"), ud_course("ud-new")],
         offerings=[
-            _ud_offering("ud-1", course_id="ud-new", saz_code="100001"),
-            _ud_offering("ud-2", course_id="ud-new", saz_code="100002"),
+            ud_offering("ud-1", course_id="ud-new", saz_code="100001"),
+            ud_offering("ud-2", course_id="ud-new", saz_code="100002"),
         ],
     )
     ru = ru_snapshot(
@@ -407,11 +355,11 @@ def _complete_mapping_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
             ud_course("ud-new"),
         ],
         offerings=[
-            _ud_offering("m1", course_id="ud-a", saz_code="200001"),
-            _ud_offering("m2", course_id="ud-a", saz_code="200002"),
-            _ud_offering("mv", course_id="ud-b", saz_code="200003"),
-            _ud_offering("r1", course_id="ud-new", saz_code="200004"),
-            _ud_offering("r2", course_id="ud-new", saz_code="200005"),
+            ud_offering("m1", course_id="ud-a", saz_code="200001"),
+            ud_offering("m2", course_id="ud-a", saz_code="200002"),
+            ud_offering("mv", course_id="ud-b", saz_code="200003"),
+            ud_offering("r1", course_id="ud-new", saz_code="200004"),
+            ud_offering("r2", course_id="ud-new", saz_code="200005"),
         ],
     )
     ru = ru_snapshot(
@@ -465,7 +413,7 @@ def test_the_builder_stays_linear_in_the_catalog_size():
                 saz_code = f"{number:06d}"
                 ud_offering_id = f"ud-offering-{group}-{index}-{offering_index}"
                 ud_offerings.append(
-                    _ud_offering(ud_offering_id, course_id=ud_course_id, saz_code=saz_code)
+                    ud_offering(ud_offering_id, course_id=ud_course_id, saz_code=saz_code)
                 )
                 ru_offerings.append(
                     ru_offering(

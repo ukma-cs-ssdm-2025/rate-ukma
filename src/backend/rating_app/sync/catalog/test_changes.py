@@ -28,6 +28,7 @@ from rating_app.tests.sync_snapshots import (
     ud_course,
     ud_department,
     ud_faculty,
+    ud_offering,
     ud_programme,
     ud_term,
 )
@@ -63,56 +64,6 @@ def _ud_offering_term(
             "seminarHours": seminar_hours,
             "practiceHours": practice_hours,
             "control": control,
-        }
-    )
-
-
-def _ud_offering(
-    offering_id: str = "ud-offering",
-    *,
-    course_id: str | None = "ud-course",
-    saz_code: str = "100001",
-    title: str = "Курс",
-    department_id: str | None = "ud-dept",
-    terms: list[ukma_data.OfferingTerm] | None = None,
-    programmes: list[dict[str, str]] | None = None,
-    annotation: str | None = None,
-    study_year: int = 1,
-    max_students: int | None = 30,
-    max_groups: int | None = 1,
-    group_size_min: int = 5,
-    group_size_max: int = 30,
-    removed_at: str | None = None,
-    status: str = "held",
-    academic_year: int = 2025,
-) -> ukma_data.Offering:
-    return ukma_data.Offering.model_validate(
-        {
-            "id": offering_id,
-            "courseId": course_id,
-            "sazCode": saz_code,
-            "academicYear": academic_year,
-            "title": title,
-            "facultyId": "ud-fac",
-            "departmentId": department_id,
-            "level": "bachelor",
-            "format": "full-time",
-            "credits": 3.0,
-            "hours": 90,
-            "studyYear": study_year,
-            "status": status,
-            "isPractical": False,
-            "annotation": annotation,
-            "maxStudents": max_students,
-            "maxGroups": max_groups,
-            "computedMaxStudents": max_students,
-            "groupSizeMin": group_size_min,
-            "groupSizeMax": group_size_max,
-            "enrolledActive": None,
-            "terms": [_ud_offering_term()] if terms is None else terms,
-            "programmes": programmes or [],
-            "changeNo": 1,
-            "removedAt": removed_at,
         }
     )
 
@@ -225,7 +176,7 @@ def test_course_description_is_filled_only_when_empty():
     ud = _ud_snapshot(
         departments=[ud_department()],
         courses=[ud_course()],
-        offerings=[_ud_offering(annotation="Новий опис")],
+        offerings=[ud_offering(annotation="Новий опис")],
     )
     empty = ru_snapshot(
         departments=[ru_department()],
@@ -364,7 +315,7 @@ def _offering_scenario(
         terms=[ud_term(), ud_term(academic_year=2025, season="SPRING")],
         courses=[ud_course()],
         offerings=[
-            _ud_offering(
+            ud_offering(
                 terms=ud_terms,
                 programmes=programmes,
                 max_students=max_students,
@@ -614,9 +565,9 @@ def test_offerings_ukma_data_dropped_or_lists_only_as_removed_are_removed_offeri
         departments=[ud_department()],
         courses=[ud_course()],
         offerings=[
-            _ud_offering("ud-live", saz_code="100001"),
-            _ud_offering("ud-gone", saz_code="100002", removed_at="2026-02-02T00:00:00Z"),
-            _ud_offering("ud-old", saz_code="100004", removed_at="2026-03-03T00:00:00Z"),
+            ud_offering("ud-live", saz_code="100001"),
+            ud_offering("ud-gone", saz_code="100002", removed_at="2026-02-02T00:00:00Z"),
+            ud_offering("ud-old", saz_code="100004", removed_at="2026-03-03T00:00:00Z"),
         ],
     )
     ru = ru_snapshot(
@@ -644,12 +595,12 @@ def test_an_attended_offering_saz_marks_not_held_this_year_or_later_is_cancelled
         departments=[ud_department()],
         courses=[ud_course()],
         offerings=[
-            _ud_offering("ud-cancelled", saz_code="100001", status="not_held"),
-            _ud_offering("ud-next", saz_code="100002", status="not_held", academic_year=2026),
-            _ud_offering("ud-past", saz_code="100003", status="not_held", academic_year=2024),
-            _ud_offering("ud-held", saz_code="100004", status="held"),
-            _ud_offering("ud-unknown", saz_code="100005", status="unknown"),
-            _ud_offering("ud-empty", saz_code="100006", status="not_held"),
+            ud_offering("ud-cancelled", saz_code="100001", status="not_held"),
+            ud_offering("ud-next", saz_code="100002", status="not_held", academic_year=2026),
+            ud_offering("ud-past", saz_code="100003", status="not_held", academic_year=2024),
+            ud_offering("ud-held", saz_code="100004", status="held"),
+            ud_offering("ud-unknown", saz_code="100005", status="unknown"),
+            ud_offering("ud-empty", saz_code="100006", status="not_held"),
         ],
     )
     ru = ru_snapshot(
@@ -687,13 +638,13 @@ def test_an_attended_offering_saz_removed_this_year_or_later_is_cancelled():
         departments=[ud_department()],
         courses=[ud_course()],
         offerings=[
-            _ud_offering("ud-live", saz_code="100001"),
-            _ud_offering("ud-gone", saz_code="100002", removed_at="2026-02-02T00:00:00Z"),
-            _ud_offering("ud-unlinked", saz_code="100003", removed_at="2026-02-02T00:00:00Z"),
-            _ud_offering(
+            ud_offering("ud-live", saz_code="100001"),
+            ud_offering("ud-gone", saz_code="100002", removed_at="2026-02-02T00:00:00Z"),
+            ud_offering("ud-unlinked", saz_code="100003", removed_at="2026-02-02T00:00:00Z"),
+            ud_offering(
                 "ud-past", saz_code="100004", removed_at="2026-02-02T00:00:00Z", academic_year=2024
             ),
-            _ud_offering("ud-empty", saz_code="100005", removed_at="2026-02-02T00:00:00Z"),
+            ud_offering("ud-empty", saz_code="100005", removed_at="2026-02-02T00:00:00Z"),
         ],
     )
     ru = ru_snapshot(
@@ -737,9 +688,9 @@ def test_an_unlinked_offering_whose_students_all_attend_a_linked_one_is_replaced
         departments=[ud_department()],
         courses=[ud_course()],
         offerings=[
-            _ud_offering("ud-new", saz_code="100001"),
-            _ud_offering("ud-listed", saz_code="100006"),
-            _ud_offering("ud-gone", saz_code="100007", removed_at="2026-02-02T00:00:00Z"),
+            ud_offering("ud-new", saz_code="100001"),
+            ud_offering("ud-listed", saz_code="100006"),
+            ud_offering("ud-gone", saz_code="100007", removed_at="2026-02-02T00:00:00Z"),
         ],
     )
     ru = ru_snapshot(
@@ -790,15 +741,15 @@ def _complete_scenario() -> tuple[UkmaDataSnapshot, RateUkmaSnapshot]:
             ud_course("ud-removed", title="Зниклий", removed_at="2026-01-01T00:00:00Z"),
         ],
         offerings=[
-            _ud_offering("ud-1", course_id="ud-a", saz_code="100001"),
-            _ud_offering("ud-2", course_id="ud-c", saz_code="100002", max_students=40),
-            _ud_offering(
+            ud_offering("ud-1", course_id="ud-a", saz_code="100001"),
+            ud_offering("ud-2", course_id="ud-c", saz_code="100002", max_students=40),
+            ud_offering(
                 "ud-3",
                 course_id="ud-a",
                 saz_code="100003",
                 removed_at="2026-02-02T00:00:00Z",
             ),
-            _ud_offering("ud-5", course_id="ud-c", saz_code="100005", status="not_held"),
+            ud_offering("ud-5", course_id="ud-c", saz_code="100005", status="not_held"),
         ],
     )
     ru = ru_snapshot(
@@ -861,7 +812,7 @@ def test_the_builder_stays_linear_in_the_catalog_size():
             saz_code = f"{i * offerings_per_course + j:06d}"
             ud_offering_id = f"ud-offering-{i}-{j}"
             ud_offerings.append(
-                _ud_offering(ud_offering_id, course_id=ud_course_id, saz_code=saz_code)
+                ud_offering(ud_offering_id, course_id=ud_course_id, saz_code=saz_code)
             )
             ru_offerings.append(
                 ru_offering(
