@@ -29,16 +29,12 @@ from rating_app.models import (
 )
 from rating_app.models.choices import SemesterTerm
 from rating_app.sync.catalog.runner import short_read_years
+from rating_app.tests.advisory_locks import lock_free
 
 COMMAND = "rating_app.management.commands.build_catalog_proposals"
 RUNNER = "rating_app.sync.catalog.runner"
 
 DATA_UPDATED_AT = datetime.datetime(2026, 11, 21, 3, 0, tzinfo=datetime.UTC)
-
-
-@contextmanager
-def lock_free(_key: int):
-    yield True
 
 
 @contextmanager

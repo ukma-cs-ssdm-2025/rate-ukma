@@ -60,24 +60,6 @@ def make_teacher(sync_change_factory, teacher_run):
 
 
 @pytest.fixture
-def make_link(sync_change_factory, teacher_run):
-    def build(offering, email):
-        return sync_change_factory(
-            run=teacher_run,
-            source=SyncSource.TEACHERS,
-            group="change",
-            kind="teacher_link_added",
-            key=f"offering:{offering.pk}|teacher:{email}",
-            target_id=str(offering.pk),
-            before={"links": []},
-            after={"teacher_email": email, "role": "LECTURE_INSTRUCTOR"},
-            requires=[{"kind": "teacher_created", "key": email}],
-        )
-
-    return build
-
-
-@pytest.fixture
 def make_catalog_change(sync_change_factory, catalog_run):
     def build(kind, key, *, after=None, before=None):
         registry = KIND_BY_NAME[kind]
@@ -106,13 +88,13 @@ def _approve(run, user, source, filters, *, dry_run=False):
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_approve_holds_an_offering_unit_when_a_sibling_link_is_excluded(
-    admin, teacher_run, course_offering_factory, make_teacher, make_link
+    admin, teacher_run, course_offering_factory, make_teacher, make_teacher_link
 ):
     offering = course_offering_factory()
     first_teacher = make_teacher("first@example.com")
     second_teacher = make_teacher("second@example.com")
-    first = make_link(offering, "first@example.com")
-    second = make_link(offering, "second@example.com")
+    first = make_teacher_link(teacher_run, offering, "first@example.com")
+    second = make_teacher_link(teacher_run, offering, "second@example.com")
 
     result = _approve(
         teacher_run, admin, "teachers", {"group": "change", "exclude_ids": [second.pk]}
@@ -129,11 +111,11 @@ def test_approve_holds_an_offering_unit_when_a_sibling_link_is_excluded(
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_approve_holds_a_link_whose_required_teacher_is_excluded(
-    admin, teacher_run, course_offering_factory, make_teacher, make_link
+    admin, teacher_run, course_offering_factory, make_teacher, make_teacher_link
 ):
     offering = course_offering_factory()
     teacher = make_teacher("only@example.com")
-    link = make_link(offering, "only@example.com")
+    link = make_teacher_link(teacher_run, offering, "only@example.com")
 
     result = _approve(
         teacher_run, admin, "teachers", {"group": "change", "exclude_ids": [teacher.pk]}
@@ -151,11 +133,11 @@ def test_approve_holds_a_link_whose_required_teacher_is_excluded(
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_approve_dry_run_reports_each_change_and_rolls_back(
-    admin, teacher_run, course_offering_factory, make_teacher, make_link
+    admin, teacher_run, course_offering_factory, make_teacher, make_teacher_link
 ):
     offering = course_offering_factory()
     teacher = make_teacher("kept@example.com")
-    link = make_link(offering, "kept@example.com")
+    link = make_teacher_link(teacher_run, offering, "kept@example.com")
 
     result = _approve(teacher_run, admin, "teachers", {"group": "change"}, dry_run=True)
 
@@ -236,22 +218,11 @@ def test_approve_rolls_back_when_the_deadline_passes_after_the_last_write(
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_approve_refuses_a_preview_token_for_a_different_selection_of_the_same_size(
-    admin, catalog_run, course_factory, sync_change_factory
+    admin, catalog_run, make_title_change
 ):
-    def build():
-        course = course_factory(title="Тестова дисципліна А")
-        return sync_change_factory(
-            run=catalog_run,
-            source="catalog",
-            group="change",
-            kind="change_course",
-            key=str(course.pk),
-            target_id=str(course.pk),
-            before={"title": "Тестова дисципліна А"},
-            after={"title": "Тестова дисципліна Б"},
-        )
-
-    first, second, third = build(), build(), build()
+    _, first = make_title_change(catalog_run)
+    _, second = make_title_change(catalog_run)
+    _, third = make_title_change(catalog_run)
     preview = decisions.preview([first.pk, second.pk], admin, group="change")
 
     refused = decisions.approve(
@@ -306,23 +277,9 @@ def test_approve_returns_the_first_result_for_a_repeated_client_key(
 
 @pytest.mark.django_db
 @pytest.mark.integration
-def test_preview_token_refuses_a_changed_selection(
-    admin, catalog_run, course_factory, sync_change_factory
-):
-    def build():
-        course = course_factory(title="Тестова дисципліна А")
-        return sync_change_factory(
-            run=catalog_run,
-            source="catalog",
-            group="change",
-            kind="change_course",
-            key=str(course.pk),
-            target_id=str(course.pk),
-            before={"title": "Тестова дисципліна А"},
-            after={"title": "Тестова дисципліна Б"},
-        )
-
-    first, second = build(), build()
+def test_preview_token_refuses_a_changed_selection(admin, catalog_run, make_title_change):
+    _, first = make_title_change(catalog_run)
+    _, second = make_title_change(catalog_run)
     preview = decisions.preview([first.pk, second.pk], admin, group="change")
 
     assert preview.token

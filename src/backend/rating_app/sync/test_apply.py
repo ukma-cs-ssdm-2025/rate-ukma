@@ -108,10 +108,6 @@ def _created(email: str) -> dict[str, Any]:
     }
 
 
-def _added(email: str, role: str = ROLE) -> dict[str, Any]:
-    return {"teacher_email": email, "role": role}
-
-
 def _removed(instructor_id: Any, role: str = ROLE) -> dict[str, Any]:
     return {"instructor_id": str(instructor_id), "role": role}
 
@@ -122,6 +118,7 @@ def test_approve_leaves_auto_changes_to_the_nightly_job(
     user,
     make_run,
     make_change,
+    make_teacher_link,
     course_offering_factory,
     sync_policy_factory,
 ):
@@ -130,24 +127,8 @@ def test_approve_leaves_auto_changes_to_the_nightly_job(
     auto_offering = course_offering_factory()
     email = "cascade.teacher@example.com"
     make_change(run, kind="teacher_created", key=email, after=_created(email))
-    approved = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{approved_offering.pk}|teacher:{email}",
-        target_id=str(approved_offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
-    auto = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{auto_offering.pk}|teacher:{email}",
-        target_id=str(auto_offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
+    approved = make_teacher_link(run, approved_offering, email)
+    auto = make_teacher_link(run, auto_offering, email)
     sync_policy_factory(kind="teacher_link_added", mode=SyncPolicyMode.AUTO, updated_by=user)
 
     approval = approve([approved.pk], user)
@@ -176,6 +157,7 @@ def test_rejecting_a_teacher_takes_every_offering_unit_that_requires_it(
     user,
     make_run,
     make_change,
+    make_teacher_link,
     course_offering_factory,
 ):
     run = make_run()
@@ -183,24 +165,8 @@ def test_rejecting_a_teacher_takes_every_offering_unit_that_requires_it(
     first_offering = course_offering_factory()
     second_offering = course_offering_factory()
     created = make_change(run, kind="teacher_created", key=email, after=_created(email))
-    first = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{first_offering.pk}|teacher:{email}",
-        target_id=str(first_offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
-    second = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{second_offering.pk}|teacher:{email}",
-        target_id=str(second_offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
+    first = make_teacher_link(run, first_offering, email)
+    second = make_teacher_link(run, second_offering, email)
 
     approval = reject([created.pk], user)
 
@@ -217,6 +183,7 @@ def test_apply_supersedes_stale_and_now_existing_changes_before_applying(
     user,
     make_run,
     make_change,
+    make_teacher_link,
     course_offering_factory,
     course_instructor_factory,
     instructor_factory,
@@ -225,14 +192,7 @@ def test_apply_supersedes_stale_and_now_existing_changes_before_applying(
     stale_offering = course_offering_factory()
     current = instructor_factory()
     course_instructor_factory(course_offering=stale_offering, instructor=current, role=ROLE)
-    stale = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{stale_offering.pk}|teacher:stale@example.com",
-        target_id=str(stale_offering.pk),
-        before={"links": []},
-        after=_added("stale@example.com"),
-    )
+    stale = make_teacher_link(run, stale_offering, "stale@example.com", requires_teacher=False)
     existing_teacher = instructor_factory(email="existing.teacher@example.com")
     existing = make_change(
         run,
@@ -245,15 +205,7 @@ def test_apply_supersedes_stale_and_now_existing_changes_before_applying(
     fresh_created = make_change(
         run, kind="teacher_created", key=fresh_email, after=_created(fresh_email)
     )
-    fresh = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{fresh_offering.pk}|teacher:{fresh_email}",
-        target_id=str(fresh_offering.pk),
-        before={"links": []},
-        after=_added(fresh_email),
-        requires=[{"kind": "teacher_created", "key": fresh_email}],
-    )
+    fresh = make_teacher_link(run, fresh_offering, fresh_email)
 
     approval = approve([stale.pk, existing.pk, fresh.pk], user)
 
@@ -279,6 +231,7 @@ def test_a_rejected_shared_teacher_leaves_no_part_of_another_unit_to_approve(
     user,
     make_run,
     make_change,
+    make_teacher_link,
     course_offering_factory,
     course_instructor_factory,
     instructor_factory,
@@ -290,24 +243,8 @@ def test_a_rejected_shared_teacher_leaves_no_part_of_another_unit_to_approve(
     course_instructor_factory(course_offering=second_offering, instructor=kept, role=ROLE)
     email = "shared.teacher@example.com"
     make_change(run, kind="teacher_created", key=email, after=_created(email))
-    first_added = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{first_offering.pk}|teacher:{email}",
-        target_id=str(first_offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
-    make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{second_offering.pk}|teacher:{email}",
-        target_id=str(second_offering.pk),
-        before=_links((kept.pk, ROLE)),
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
+    first_added = make_teacher_link(run, first_offering, email)
+    make_teacher_link(run, second_offering, email, before=_links((kept.pk, ROLE)))
     second_removed = make_change(
         run,
         kind="teacher_link_removed",
@@ -336,6 +273,7 @@ def test_a_link_whose_teacher_is_missing_retires_its_unit_and_a_second_approve_a
     user,
     make_run,
     make_change,
+    make_teacher_link,
     course_offering_factory,
     course_instructor_factory,
     instructor_factory,
@@ -345,13 +283,8 @@ def test_a_link_whose_teacher_is_missing_retires_its_unit_and_a_second_approve_a
     kept = instructor_factory()
     course_instructor_factory(course_offering=offering, instructor=kept, role=ROLE)
     links = _links((kept.pk, ROLE))
-    added = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{offering.pk}|teacher:missing@example.com",
-        target_id=str(offering.pk),
-        before=links,
-        after=_added("missing@example.com"),
+    added = make_teacher_link(
+        run, offering, "missing@example.com", before=links, requires_teacher=False
     )
     removed = make_change(
         run,
@@ -386,6 +319,7 @@ def test_a_retired_unit_takes_the_teacher_no_other_link_needs(
     user,
     make_run,
     make_change,
+    make_teacher_link,
     course_offering_factory,
     course_instructor_factory,
     instructor_factory,
@@ -394,25 +328,10 @@ def test_a_retired_unit_takes_the_teacher_no_other_link_needs(
     offering = course_offering_factory()
     current = instructor_factory()
     course_instructor_factory(course_offering=offering, instructor=current, role=ROLE)
-    stale = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{offering.pk}|teacher:gone@example.com",
-        target_id=str(offering.pk),
-        before={"links": []},
-        after=_added("gone@example.com"),
-    )
+    stale = make_teacher_link(run, offering, "gone@example.com", requires_teacher=False)
     email = "orphan.teacher@example.com"
     created = make_change(run, kind="teacher_created", key=email, after=_created(email))
-    make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{offering.pk}|teacher:{email}",
-        target_id=str(offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
+    make_teacher_link(run, offering, email)
 
     approve([stale.pk], user)
 
@@ -428,6 +347,7 @@ def test_a_retired_unit_keeps_the_teacher_another_live_link_needs(
     user,
     make_run,
     make_change,
+    make_teacher_link,
     course_offering_factory,
     course_instructor_factory,
     instructor_factory,
@@ -439,24 +359,8 @@ def test_a_retired_unit_keeps_the_teacher_another_live_link_needs(
     live_offering = course_offering_factory()
     email = "shared.teacher@example.com"
     created = make_change(run, kind="teacher_created", key=email, after=_created(email))
-    stale = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{stale_offering.pk}|teacher:{email}",
-        target_id=str(stale_offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
-    live = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{live_offering.pk}|teacher:{email}",
-        target_id=str(live_offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
+    stale = make_teacher_link(run, stale_offering, email)
+    live = make_teacher_link(run, live_offering, email)
 
     approval = approve([stale.pk, live.pk], user)
 
@@ -476,6 +380,7 @@ def test_a_failed_retirement_leaves_the_stale_link_proposed(
     monkeypatch,
     make_run,
     make_change,
+    make_teacher_link,
     course_offering_factory,
     course_instructor_factory,
     instructor_factory,
@@ -485,13 +390,8 @@ def test_a_failed_retirement_leaves_the_stale_link_proposed(
     kept = instructor_factory()
     course_instructor_factory(course_offering=offering, instructor=kept, role=ROLE)
     links = _links((kept.pk, ROLE))
-    added = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{offering.pk}|teacher:missing@example.com",
-        target_id=str(offering.pk),
-        before=links,
-        after=_added("missing@example.com"),
+    added = make_teacher_link(
+        run, offering, "missing@example.com", before=links, requires_teacher=False
     )
     removed = make_change(
         run,
@@ -586,7 +486,7 @@ def test_apply_by_policy_leaves_a_rated_catalog_row_for_a_person(
 def test_apply_by_policy_applies_teacher_links_on_a_rated_offering(
     user,
     make_run,
-    make_change,
+    make_teacher_link,
     course_offering_factory,
     instructor_factory,
     rating_factory,
@@ -596,15 +496,7 @@ def test_apply_by_policy_applies_teacher_links_on_a_rated_offering(
     offering = course_offering_factory()
     teacher = instructor_factory(email="rated@example.com")
     rating_factory(course_offering=offering)
-    change = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{offering.pk}|teacher:{teacher.email}",
-        target_id=str(offering.pk),
-        before={"links": []},
-        after=_added(teacher.email),
-        requires=[{"kind": "teacher_created", "key": teacher.email}],
-    )
+    change = make_teacher_link(run, offering, teacher.email)
     sync_policy_factory(kind="teacher_link_added", mode=SyncPolicyMode.AUTO, updated_by=user)
 
     approval = apply_by_policy(run, lock_held=True)
@@ -694,21 +586,14 @@ def test_approve_twice_does_not_duplicate_rows(
     user,
     make_run,
     make_change,
+    make_teacher_link,
     course_offering_factory,
 ):
     run = make_run()
     offering = course_offering_factory()
     email = "once.teacher@example.com"
     make_change(run, kind="teacher_created", key=email, after=_created(email))
-    link = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{offering.pk}|teacher:{email}",
-        target_id=str(offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
+    link = make_teacher_link(run, offering, email)
 
     assert approve([link.pk], user).outcome == SyncApprovalOutcome.APPLIED
     again = approve([link.pk], user)
@@ -776,6 +661,7 @@ def test_approving_a_teacher_created_takes_every_offering_unit_that_requires_it(
     user,
     make_run,
     make_change,
+    make_teacher_link,
     course_offering_factory,
 ):
     run = make_run()
@@ -783,24 +669,8 @@ def test_approving_a_teacher_created_takes_every_offering_unit_that_requires_it(
     first_offering = course_offering_factory()
     second_offering = course_offering_factory()
     created = make_change(run, kind="teacher_created", key=email, after=_created(email))
-    first = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{first_offering.pk}|teacher:{email}",
-        target_id=str(first_offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
-    second = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{second_offering.pk}|teacher:{email}",
-        target_id=str(second_offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
+    first = make_teacher_link(run, first_offering, email)
+    second = make_teacher_link(run, second_offering, email)
 
     approval = approve([created.pk], user)
 
@@ -820,6 +690,7 @@ def test_a_teacher_that_already_exists_does_not_block_its_unit(
     user,
     make_run,
     make_change,
+    make_teacher_link,
     course_offering_factory,
     instructor_factory,
 ):
@@ -828,15 +699,7 @@ def test_a_teacher_that_already_exists_does_not_block_its_unit(
     email = "already.here@example.com"
     instructor_factory(email=email)
     created = make_change(run, kind="teacher_created", key=email, after=_created(email))
-    link = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{offering.pk}|teacher:{email}",
-        target_id=str(offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
+    link = make_teacher_link(run, offering, email)
 
     approval = approve([link.pk], user)
 
@@ -857,21 +720,14 @@ def test_a_reject_committed_before_the_lock_is_seen_when_the_selection_is_reload
     user,
     make_run,
     make_change,
+    make_teacher_link,
     course_offering_factory,
 ):
     run = make_run()
     offering = course_offering_factory()
     email = "raced.teacher@example.com"
     created = make_change(run, kind="teacher_created", key=email, after=_created(email))
-    link = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{offering.pk}|teacher:{email}",
-        target_id=str(offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
+    link = make_teacher_link(run, offering, email)
 
     @contextmanager
     def lock_after_reject(_key: int):
@@ -900,21 +756,14 @@ def test_a_reject_committed_before_the_unit_write_rolls_the_unit_back(
     user,
     make_run,
     make_change,
+    make_teacher_link,
     course_offering_factory,
 ):
     run = make_run()
     offering = course_offering_factory()
     email = "raced.link@example.com"
     created = make_change(run, kind="teacher_created", key=email, after=_created(email))
-    link = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{offering.pk}|teacher:{email}",
-        target_id=str(offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
+    link = make_teacher_link(run, offering, email)
     original_expand = apply._expand_units
 
     def expand_then_reject(selected, current_run):
@@ -945,6 +794,7 @@ def test_an_apply_committed_before_the_reject_write_leaves_it_at_zero(
     user,
     make_run,
     make_change,
+    make_teacher_link,
     course_offering_factory,
 ):
     run = make_run()
@@ -952,24 +802,8 @@ def test_an_apply_committed_before_the_reject_write_leaves_it_at_zero(
     first_offering = course_offering_factory()
     second_offering = course_offering_factory()
     created = make_change(run, kind="teacher_created", key=email, after=_created(email))
-    link = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{first_offering.pk}|teacher:{email}",
-        target_id=str(first_offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
-    dependent = make_change(
-        run,
-        kind="teacher_link_added",
-        key=f"offering:{second_offering.pk}|teacher:{email}",
-        target_id=str(second_offering.pk),
-        before={"links": []},
-        after=_added(email),
-        requires=[{"kind": "teacher_created", "key": email}],
-    )
+    link = make_teacher_link(run, first_offering, email)
+    dependent = make_teacher_link(run, second_offering, email)
     original_expand = apply._expand_units
 
     def expand_then_apply(selected, current_run, **kwargs):

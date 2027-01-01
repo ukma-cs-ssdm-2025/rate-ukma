@@ -1,5 +1,4 @@
 import datetime
-from contextlib import contextmanager
 from typing import Any
 from unittest.mock import patch
 
@@ -27,17 +26,13 @@ from rating_app.models import (
     SyncSource,
 )
 from rating_app.models.choices import EnrollmentStatus, SemesterTerm
+from rating_app.tests.advisory_locks import lock_free
 
 COMMAND = "rating_app.management.commands.build_enrollment_proposals"
 RUNNER = "rating_app.sync.enrollments.runner"
 YEAR = 2026
 DATA_UPDATED_AT = datetime.datetime(2026, 12, 18, 3, 0, tzinfo=datetime.UTC)
 SPECIALITY = "Тестова спеціальність"
-
-
-@contextmanager
-def lock_free(_key: int):
-    yield True
 
 
 def _row(

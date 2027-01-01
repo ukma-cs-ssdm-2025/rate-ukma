@@ -25,6 +25,7 @@ from rating_app.models import (
 )
 from rating_app.repositories.instructor_repository import current_academic_year_start
 from rating_app.scheduler.lock import advisory_lock
+from rating_app.tests.advisory_locks import lock_free
 
 COMMAND = "rating_app.management.commands.sync_offering_instructors"
 YEAR = current_academic_year_start()
@@ -33,11 +34,6 @@ YEAR = current_academic_year_start()
 @contextmanager
 def lock_held_elsewhere(_key: int):
     yield False
-
-
-@contextmanager
-def lock_free(_key: int):
-    yield True
 
 
 def _key(*scopes: str) -> UkmaDataKey:
