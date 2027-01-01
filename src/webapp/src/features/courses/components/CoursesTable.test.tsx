@@ -10,39 +10,16 @@ import {
 } from "@/test-utils/factories";
 import { renderWithProviders } from "@/test-utils/render";
 import { CoursesTable } from "./CoursesTable";
-import type { CourseFiltersParamsState } from "../courseFiltersParams";
 import { DEFAULT_COURSE_FILTERS_PARAMS } from "../courseFiltersParams";
-import {
-	CREDITS_RANGE,
-	DIFFICULTY_RANGE,
-	USEFULNESS_RANGE,
-} from "../courseFormatting";
 
 const mockNavigate = vi.fn();
-vi.mock("@tanstack/react-router", async () => {
-	const actual = await vi.importActual("@tanstack/react-router");
-	return {
-		...actual,
-		useNavigate: vi.fn(function () {
-			return mockNavigate;
-		}),
-		Link: ({
-			to,
-			params,
-			children,
-			className,
-		}: {
-			to: string;
-			params?: Record<string, string>;
-			children: React.ReactNode;
-			className?: string;
-		}) => (
-			<a href={to} data-params={JSON.stringify(params)} className={className}>
-				{children}
-			</a>
-		),
-	};
-});
+vi.mock("@tanstack/react-router", async () => ({
+	...(await vi.importActual("@tanstack/react-router")),
+	useNavigate: vi.fn(function () {
+		return mockNavigate;
+	}),
+	Link: (await import("@/test-utils/router")).MockLink,
+}));
 
 vi.mock("@/lib/api/generated", async () => {
 	const actual = await vi.importActual("@/lib/api/generated");
@@ -72,32 +49,12 @@ vi.mock("@/lib/api/generated", async () => {
 	};
 });
 
-const defaultParams: CourseFiltersParamsState = {
-	q: "",
-	diff: DIFFICULTY_RANGE,
-	use: USEFULNESS_RANGE,
-	faculty: "",
-	dept: "",
-	instructor: "",
-	term: [],
-	year: "",
-	credits: CREDITS_RANGE,
-	type: null,
-	spec: "",
-	eduLevel: null,
-	page: 1,
-	size: 10,
-	diffOrder: null,
-	useOrder: null,
-	reviewSort: null,
-};
-
 const defaultSetParams = vi.fn();
 
 const defaultProps = {
 	data: [],
 	isLoading: false,
-	params: defaultParams,
+	params: DEFAULT_COURSE_FILTERS_PARAMS,
 	setParams: defaultSetParams,
 };
 
@@ -139,7 +96,7 @@ describe("Initial Rendering", () => {
 				{...defaultProps}
 				data={[]}
 				isLoading={false}
-				params={{ ...defaultParams, q: "хакерство" }}
+				params={{ ...DEFAULT_COURSE_FILTERS_PARAMS, q: "хакерство" }}
 				setParams={setParams}
 			/>,
 		);
@@ -204,7 +161,7 @@ describe("Pagination", () => {
 		renderWithProviders(
 			<CoursesTable
 				{...defaultProps}
-				params={{ ...defaultParams, page: 1, size: 20 }}
+				params={{ ...DEFAULT_COURSE_FILTERS_PARAMS, page: 1, size: 20 }}
 				setParams={setParams}
 				data={courses}
 				pagination={pagination}
@@ -319,7 +276,7 @@ describe("Accessibility", () => {
 		renderWithProviders(
 			<CoursesTable
 				{...defaultProps}
-				params={{ ...defaultParams, term: ["FALL", "SPRING"] }}
+				params={{ ...DEFAULT_COURSE_FILTERS_PARAMS, term: ["FALL", "SPRING"] }}
 			/>,
 		);
 
@@ -464,7 +421,7 @@ describe("Sorting", () => {
 				{...defaultProps}
 				data={courses}
 				pagination={pagination}
-				params={{ ...defaultParams, page: 3 }}
+				params={{ ...DEFAULT_COURSE_FILTERS_PARAMS, page: 3 }}
 				setParams={setParams}
 			/>,
 		);
@@ -499,7 +456,7 @@ describe("Sorting", () => {
 				{...defaultProps}
 				data={courses}
 				pagination={pagination}
-				params={{ ...defaultParams, page: 2 }}
+				params={{ ...DEFAULT_COURSE_FILTERS_PARAMS, page: 2 }}
 				setParams={setParams}
 			/>,
 		);
@@ -527,7 +484,7 @@ describe("Sorting", () => {
 			<CoursesTable
 				{...defaultProps}
 				data={courses}
-				params={{ ...defaultParams, useOrder: "desc" }}
+				params={{ ...DEFAULT_COURSE_FILTERS_PARAMS, useOrder: "desc" }}
 				setParams={setParams}
 			/>,
 		);

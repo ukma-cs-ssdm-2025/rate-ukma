@@ -17,27 +17,10 @@ vi.mock("@/lib/api/apiClient", async () => ({
 	authorizedFetcher: fetcherMock,
 }));
 
-vi.mock("@tanstack/react-router", async () => {
-	const actual = await vi.importActual("@tanstack/react-router");
-	return {
-		...actual,
-		Link: ({
-			children,
-			className,
-			onClick,
-		}: {
-			to: string;
-			params?: Record<string, string>;
-			children: React.ReactNode;
-			className?: string;
-			onClick?: () => void;
-		}) => (
-			<button type="button" className={className} onClick={onClick}>
-				{children}
-			</button>
-		),
-	};
-});
+vi.mock("@tanstack/react-router", async () => ({
+	...(await vi.importActual("@tanstack/react-router")),
+	Link: (await import("@/test-utils/router")).MockLink,
+}));
 
 function serve({
 	unreadCount = 0,

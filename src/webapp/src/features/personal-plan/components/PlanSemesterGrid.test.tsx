@@ -11,15 +11,10 @@ import { testIds } from "@/lib/test-ids";
 import type { PlanActions } from "../hooks/usePlanActions";
 import { PlanSemesterGrid } from "./PlanSemesterGrid";
 
-vi.mock("@tanstack/react-router", async () => {
-	const actual = await vi.importActual("@tanstack/react-router");
-	return {
-		...actual,
-		Link: ({ children }: { children: React.ReactNode }) => (
-			<a href="/">{children}</a>
-		),
-	};
-});
+vi.mock("@tanstack/react-router", async () => ({
+	...(await vi.importActual("@tanstack/react-router")),
+	Link: (await import("@/test-utils/router")).MockLink,
+}));
 
 function course(courseId: string, kind: CourseTypeKindEnum): PlanCourse {
 	return {

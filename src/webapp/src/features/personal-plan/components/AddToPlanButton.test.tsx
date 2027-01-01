@@ -17,26 +17,11 @@ vi.mock("@/lib/api/apiClient", async () => ({
 	authorizedFetcher: fetcherMock,
 }));
 
-vi.mock("@tanstack/react-router", async () => {
-	const actual = await vi.importActual("@tanstack/react-router");
-	return {
-		...actual,
-		useNavigate: () => vi.fn(),
-		Link: ({
-			children,
-			className,
-			"data-testid": testId,
-		}: {
-			children: React.ReactNode;
-			className?: string;
-			"data-testid"?: string;
-		}) => (
-			<a href="/plan" className={className} data-testid={testId}>
-				{children}
-			</a>
-		),
-	};
-});
+vi.mock("@tanstack/react-router", async () => ({
+	...(await vi.importActual("@tanstack/react-router")),
+	useNavigate: () => vi.fn(),
+	Link: (await import("@/test-utils/router")).MockLink,
+}));
 const COURSE: PlanCandidate = {
 	courseId: "game-theory",
 	title: "Теорія ігор",

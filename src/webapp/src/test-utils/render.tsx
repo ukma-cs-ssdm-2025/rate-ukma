@@ -35,17 +35,14 @@ function Auth({
 	);
 }
 
-export function renderWithProviders(
-	ui: ReactElement,
-	options?: Readonly<
-		RenderOptions & {
-			queryClient?: QueryClient;
-			flags?: Record<string, boolean>;
-			flagsReady?: boolean;
-			auth?: Partial<AuthContextValue>;
-		}
-	>,
-) {
+interface ProviderOptions {
+	queryClient?: QueryClient;
+	flags?: Record<string, boolean>;
+	flagsReady?: boolean;
+	auth?: Partial<AuthContextValue>;
+}
+
+function createWrapper(options?: Readonly<ProviderOptions>) {
 	const queryClient =
 		options?.queryClient ??
 		new QueryClient({
@@ -73,6 +70,15 @@ export function renderWithProviders(
 		);
 	}
 
+	return { Wrapper, queryClient };
+}
+
+export function renderWithProviders(
+	ui: ReactElement,
+	options?: Readonly<RenderOptions & ProviderOptions>,
+) {
+	const { Wrapper, queryClient } = createWrapper(options);
+
 	return {
 		...render(ui, { wrapper: Wrapper, ...options }),
 		queryClient,
@@ -86,27 +92,9 @@ export function renderHookWithProviders<Result, Props>(
 		initialProps?: Props;
 	}>,
 ) {
-	const queryClient =
-		options?.queryClient ??
-		new QueryClient({
-			defaultOptions: {
-				queries: {
-					gcTime: Number.POSITIVE_INFINITY,
-				},
-			},
-		});
-
-	function Wrapper({ children }: Readonly<{ children: ReactNode }>) {
-		return (
-			<QueryClientProvider client={queryClient}>
-				<AuthProvider>
-					<FeatureFlagsContext.Provider value={{ flags: {}, isReady: true }}>
-						{children}
-					</FeatureFlagsContext.Provider>
-				</AuthProvider>
-			</QueryClientProvider>
-		);
-	}
+	const { Wrapper, queryClient } = createWrapper({
+		queryClient: options?.queryClient,
+	});
 
 	return {
 		...renderHook(renderCallback, {

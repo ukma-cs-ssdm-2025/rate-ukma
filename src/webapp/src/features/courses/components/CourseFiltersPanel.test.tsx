@@ -7,31 +7,7 @@ import { render, screen, within } from "@/test-utils/render";
 import { ActiveFilterChips } from "./ActiveFilterChips";
 import { CourseFiltersPanel } from "./CourseFiltersPanel";
 import type { CourseFiltersParamsState } from "../courseFiltersParams";
-import {
-	CREDITS_RANGE,
-	DIFFICULTY_RANGE,
-	USEFULNESS_RANGE,
-} from "../courseFormatting";
-
-const DEFAULT_PARAMS: CourseFiltersParamsState = {
-	q: "",
-	diff: DIFFICULTY_RANGE,
-	use: USEFULNESS_RANGE,
-	faculty: "",
-	dept: "",
-	instructor: "",
-	term: [],
-	year: "",
-	credits: CREDITS_RANGE,
-	type: null,
-	spec: "",
-	eduLevel: null,
-	page: 1,
-	size: 10,
-	diffOrder: null,
-	useOrder: null,
-	reviewSort: null,
-};
+import { DEFAULT_COURSE_FILTERS_PARAMS } from "../courseFiltersParams";
 
 function assertElement(
 	element: Element | null | undefined,
@@ -49,7 +25,7 @@ const defaultSetParams = vi.fn();
 function TestWrapper({
 	onReset = defaultOnReset,
 	filterOptions = createMockFilterOptions(),
-	initialParams = DEFAULT_PARAMS,
+	initialParams = DEFAULT_COURSE_FILTERS_PARAMS,
 	setParams = defaultSetParams,
 }: Readonly<{
 	onReset?: () => void;
@@ -81,7 +57,7 @@ describe("CourseFiltersPanel", () => {
 			// Act
 			render(
 				<CourseFiltersPanel
-					params={DEFAULT_PARAMS}
+					params={DEFAULT_COURSE_FILTERS_PARAMS}
 					setParams={vi.fn()}
 					filterOptions={undefined}
 					onReset={vi.fn()}
@@ -127,7 +103,7 @@ describe("CourseFiltersPanel", () => {
 			render(
 				<TestWrapper
 					initialParams={{
-						...DEFAULT_PARAMS,
+						...DEFAULT_COURSE_FILTERS_PARAMS,
 						diff: [2.5, 4.5],
 					}}
 				/>,
@@ -217,7 +193,7 @@ describe("CourseFiltersPanel", () => {
 			render(
 				<TestWrapper
 					setParams={setParams}
-					initialParams={{ ...DEFAULT_PARAMS, year: "2024" }}
+					initialParams={{ ...DEFAULT_COURSE_FILTERS_PARAMS, year: "2024" }}
 				/>,
 			);
 
@@ -247,7 +223,7 @@ describe("CourseFiltersPanel", () => {
 			render(
 				<TestWrapper
 					setParams={setParams}
-					initialParams={{ ...DEFAULT_PARAMS, spec: "spec-1" }}
+					initialParams={{ ...DEFAULT_COURSE_FILTERS_PARAMS, spec: "spec-1" }}
 				/>,
 			);
 
@@ -282,7 +258,7 @@ describe("CourseFiltersPanel", () => {
 			rerender(
 				<TestWrapper
 					setParams={setParams}
-					initialParams={{ ...DEFAULT_PARAMS, spec: "spec-1" }}
+					initialParams={{ ...DEFAULT_COURSE_FILTERS_PARAMS, spec: "spec-1" }}
 				/>,
 			);
 			expect(
@@ -313,7 +289,7 @@ describe("CourseFiltersPanel", () => {
 				<TestWrapper
 					setParams={setParams}
 					initialParams={{
-						...DEFAULT_PARAMS,
+						...DEFAULT_COURSE_FILTERS_PARAMS,
 						spec: "spec-2",
 						type: "ELECTIVE",
 					}}
@@ -339,7 +315,7 @@ describe("CourseFiltersPanel", () => {
 			render(
 				<TestWrapper
 					initialParams={{
-						...DEFAULT_PARAMS,
+						...DEFAULT_COURSE_FILTERS_PARAMS,
 						q: "Test",
 					}}
 				/>,
@@ -353,7 +329,7 @@ describe("CourseFiltersPanel", () => {
 
 		it("should not show reset button when no filters are active", () => {
 			// Arrange & Act
-			render(<TestWrapper initialParams={DEFAULT_PARAMS} />);
+			render(<TestWrapper initialParams={DEFAULT_COURSE_FILTERS_PARAMS} />);
 
 			// Assert
 			expect(
@@ -412,7 +388,7 @@ describe("CourseFiltersPanel", () => {
 			render(
 				<TestWrapper
 					initialParams={{
-						...DEFAULT_PARAMS,
+						...DEFAULT_COURSE_FILTERS_PARAMS,
 						q: "Test",
 					}}
 				/>,
@@ -433,7 +409,7 @@ describe("ActiveFilterChips", () => {
 		render(
 			<ActiveFilterChips
 				params={{
-					...DEFAULT_PARAMS,
+					...DEFAULT_COURSE_FILTERS_PARAMS,
 					diff: [1, 2.5],
 					term: ["FALL"],
 				}}

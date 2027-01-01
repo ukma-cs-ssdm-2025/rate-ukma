@@ -13,15 +13,10 @@ import {
 	createMockStudentRating,
 } from "@/test-utils/factories";
 
-vi.mock("@tanstack/react-router", async () => {
-	const actual = await vi.importActual("@tanstack/react-router");
-	return {
-		...actual,
-		Link: ({ children, ...props }: { children: React.ReactNode }) => (
-			<a {...props}>{children}</a>
-		),
-	};
-});
+vi.mock("@tanstack/react-router", async () => ({
+	...(await vi.importActual("@tanstack/react-router")),
+	Link: (await import("@/test-utils/router")).MockLink,
+}));
 
 const { fetcherMock } = vi.hoisted(() => ({ fetcherMock: vi.fn() }));
 
