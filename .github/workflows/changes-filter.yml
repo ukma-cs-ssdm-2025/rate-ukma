@@ -84,5 +84,7 @@ jobs:
               - '${{ env.OPENAPI_SCHEMA_FILE }}'
             ci:
               - '${{ env.CI_DIR }}/**'
+            # The web app's infra only: a parser manifest must not deploy the web app.
             infra:
-              - '${{ env.INFRA_DIR }}/**'
+              - '${{ env.INFRA_DIR }}/nginx/**'
+              - '${{ env.INFRA_DIR }}/deploy/.env.*'
