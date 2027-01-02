@@ -124,10 +124,10 @@ class FakeUkmaData:
         )
 
 
-def run_command(fake: FakeUkmaData, *, lock=lock_free, switch: bool = True):
+def run_command(fake: FakeUkmaData):
     with (
-        patch(f"{COMMAND}.waffle.switch_is_active", return_value=switch),
-        patch(f"{COMMAND}.advisory_lock", lock),
+        patch(f"{COMMAND}.waffle.switch_is_active", return_value=True),
+        patch(f"{COMMAND}.advisory_lock", lock_free),
         patch(f"{COMMAND}.UkmaDataService", return_value=fake),
         capture_logs() as logs,
     ):
@@ -286,13 +286,8 @@ def test_fails_the_run_naming_the_year_of_a_short_read(
 @pytest.mark.integration
 def test_fails_the_run_when_ukma_data_stops_answering():
     fake = FakeUkmaData()
-    with (
-        patch(f"{COMMAND}.waffle.switch_is_active", return_value=True),
-        patch(f"{COMMAND}.advisory_lock", lock_free),
-        patch(f"{COMMAND}.UkmaDataService", return_value=fake),
-        patch.object(fake, "list_faculties", side_effect=UkmaDataUnavailableError()),
-    ):
-        call_command("build_catalog_proposals")
+    with patch.object(fake, "list_faculties", side_effect=UkmaDataUnavailableError()):
+        run_command(fake)
 
     run = SyncRun.objects.get()
     assert (run.status, run.error) == (SyncRunStatus.FAILED, "ukma_data_unavailable")
@@ -303,13 +298,8 @@ def test_fails_the_run_when_ukma_data_stops_answering():
 @pytest.mark.integration
 def test_fails_the_run_when_ukma_data_refuses_the_key():
     fake = FakeUkmaData()
-    with (
-        patch(f"{COMMAND}.waffle.switch_is_active", return_value=True),
-        patch(f"{COMMAND}.advisory_lock", lock_free),
-        patch(f"{COMMAND}.UkmaDataService", return_value=fake),
-        patch.object(fake, "list_faculties", side_effect=UkmaDataForbiddenError()),
-    ):
-        call_command("build_catalog_proposals")
+    with patch.object(fake, "list_faculties", side_effect=UkmaDataForbiddenError()):
+        run_command(fake)
 
     run = SyncRun.objects.get()
     assert (run.status, run.error) == (SyncRunStatus.FAILED, "ukma_data_forbidden")
@@ -319,14 +309,8 @@ def test_fails_the_run_when_ukma_data_refuses_the_key():
 @pytest.mark.django_db
 @pytest.mark.integration
 def test_a_builder_failure_fails_the_run_and_writes_no_changes():
-    with (
-        patch(f"{COMMAND}.waffle.switch_is_active", return_value=True),
-        patch(f"{COMMAND}.advisory_lock", lock_free),
-        patch(f"{COMMAND}.UkmaDataService", return_value=FakeUkmaData()),
-        patch(f"{RUNNER}.propose_links_and_new", side_effect=RuntimeError("boom")),
-        capture_logs() as logs,
-    ):
-        call_command("build_catalog_proposals")
+    with patch(f"{RUNNER}.propose_links_and_new", side_effect=RuntimeError("boom")):
+        logs = run_command(FakeUkmaData())
 
     run = SyncRun.objects.get()
     assert (run.status, run.error) == (SyncRunStatus.FAILED, "build_failed")
@@ -419,14 +403,8 @@ def test_a_failed_auto_apply_is_logged_and_recorded_by_type_and_the_run_still_su
     fake = FakeUkmaData(faculties=(_faculty(name="Факультет тестових даних"),))
     secret = "teacher.person@example.test"
 
-    with (
-        patch(f"{COMMAND}.waffle.switch_is_active", return_value=True),
-        patch(f"{COMMAND}.advisory_lock", lock_free),
-        patch(f"{COMMAND}.UkmaDataService", return_value=fake),
-        patch(f"{COMMAND}.apply_by_policy", side_effect=RuntimeError(secret)),
-        capture_logs() as logs,
-    ):
-        call_command("build_catalog_proposals")
+    with patch(f"{COMMAND}.apply_by_policy", side_effect=RuntimeError(secret)):
+        logs = run_command(fake)
 
     run = SyncRun.objects.get()
     assert run.status == SyncRunStatus.SUCCEEDED
@@ -450,14 +428,10 @@ def test_a_failed_auto_apply_that_cannot_be_recorded_is_logged_by_type_only():
     secret = "teacher.person@example.test"
 
     with (
-        patch(f"{COMMAND}.waffle.switch_is_active", return_value=True),
-        patch(f"{COMMAND}.advisory_lock", lock_free),
-        patch(f"{COMMAND}.UkmaDataService", return_value=FakeUkmaData(faculties=(_faculty(),))),
         patch(f"{COMMAND}.apply_by_policy", side_effect=RuntimeError(secret)),
         patch.object(SyncApproval.objects, "create", side_effect=DatabaseError(secret)),
-        capture_logs() as logs,
     ):
-        call_command("build_catalog_proposals")
+        logs = run_command(FakeUkmaData(faculties=(_faculty(),)))
 
     failures = [log for log in logs if log["log_level"] == "error"]
     assert [log["event"] for log in failures] == [
