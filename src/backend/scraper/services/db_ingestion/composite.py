@@ -4,15 +4,14 @@ import structlog
 
 from rateukma.protocols.artifacts import IOperation, implements
 
-from ...models.deduplicated import DeduplicatedCourse
-from .file_reader import IFileReader
-from .injector import IDbInjector
+from .file_reader import CoursesJSONLFileReader
+from .injector import CourseDbInjector
 
 logger = structlog.get_logger()
 
 
 class CoursesIngestion(IOperation[[Path, int, bool]]):
-    def __init__(self, file_reader: IFileReader[DeduplicatedCourse], db_injector: IDbInjector):
+    def __init__(self, file_reader: CoursesJSONLFileReader, db_injector: CourseDbInjector):
         self.file_reader = file_reader
         self.db_injector = db_injector
 
@@ -27,8 +26,7 @@ class CoursesIngestion(IOperation[[Path, int, bool]]):
 
     @implements
     def execute(self, file_path: Path, batch_size: int = 100, dry_run: bool = False) -> None:
-        if hasattr(self.db_injector, "reset_state"):
-            self.db_injector.reset_state()
+        self.db_injector.reset_state()
 
         total_records = 0
         processed_records = 0
@@ -44,8 +42,7 @@ class CoursesIngestion(IOperation[[Path, int, bool]]):
         batch_index = 0
         for batch in self.file_reader.provide(file_path, batch_size):
             batch_index += 1
-            if hasattr(self.db_injector, "set_batch_number"):
-                self.db_injector.set_batch_number(batch_index)
+            self.db_injector.set_batch_number(batch_index)
 
             if dry_run:
                 logger.info("dry_run_mode_enabled", skipping_batch=True)

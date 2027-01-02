@@ -1,12 +1,10 @@
 import uuid
 from collections.abc import Sequence
 from decimal import Decimal
-from typing import TypeVar
 
 from django.db import transaction
 
 import structlog
-from pydantic import BaseModel
 
 from rateukma.caching.cache_manager import ICacheManager
 from rateukma.caching.patterns import (
@@ -76,20 +74,7 @@ def catalog_linked() -> bool:
     return CourseOffering.objects.filter(ukma_data_id__isnull=False).exists()
 
 
-_T = TypeVar("_T", bound=BaseModel, contravariant=True)
-
-
-class IDbInjector(IOperation[[Sequence[_T]]]):
-    _is_protocol = True
-
-    def execute(self, models: Sequence[_T]) -> None: ...
-
-    def reset_state(self) -> None: ...
-
-    def set_batch_number(self, batch_number: int) -> None: ...
-
-
-class CourseDbInjector(IDbInjector):
+class CourseDbInjector(IOperation[[Sequence[DeduplicatedCourse]]]):
     def __init__(
         self,
         course_repository: CourseRepository,
@@ -124,7 +109,6 @@ class CourseDbInjector(IDbInjector):
         self._speciality_cache: dict[str, Speciality | None] = {}
         self._semester_cache: dict[tuple[int, str], Semester] = {}
         self._student_cache: dict[tuple[str, str, str, str, str], Student] = {}
-        self._batch_number: int | None = None
         self.enrollments_only = False
 
     @transaction.atomic
@@ -148,13 +132,15 @@ class CourseDbInjector(IDbInjector):
         transaction.on_commit(self._invalidate_cache)
 
     def reset_state(self) -> None:
-        self._reset_caches()
-        self._batch_number = None
+        self._faculty_cache.clear()
+        self._department_cache.clear()
+        self._course_cache.clear()
+        self._speciality_cache.clear()
+        self._semester_cache.clear()
+        self._student_cache.clear()
 
     def set_batch_number(self, batch_number: int) -> None:
-        self._batch_number = batch_number
-        if hasattr(self.tracker, "set_batch_number"):
-            self.tracker.set_batch_number(batch_number)
+        self.tracker.set_batch_number(batch_number)
 
     def _invalidate_cache(self) -> None:
         patterns = [
@@ -167,14 +153,6 @@ class CourseDbInjector(IDbInjector):
         self.cache_manager.bump_version(PLANS_NAMESPACE)
 
         logger.info("cache_invalidated_after_ingestion", patterns=patterns)
-
-    def _reset_caches(self) -> None:
-        self._faculty_cache.clear()
-        self._department_cache.clear()
-        self._course_cache.clear()
-        self._speciality_cache.clear()
-        self._semester_cache.clear()
-        self._student_cache.clear()
 
     def _inject_to_db(self, models: Sequence[DeduplicatedCourse]) -> None:
         for course_data in models:
@@ -296,7 +274,7 @@ class CourseDbInjector(IDbInjector):
             course_offering = self._create_course_offering(course, offering_data)
             self._process_offering_terms(course_offering, offering_data.terms)
             self._process_offering_specialities(course_offering, offering_data.specialities)
-            self._process_enrollments(course_offering, offering_data.enrollments)
+            self._write_enrollments(course_offering.id, offering_data.enrollments)
 
     def _process_offering_specialities(
         self,
@@ -396,13 +374,6 @@ class CourseDbInjector(IDbInjector):
         CourseOfferingTerm.objects.filter(offering=offering).exclude(
             semester__in=supplied_semesters
         ).delete()
-
-    def _process_enrollments(
-        self,
-        course_offering: CourseOffering,
-        enrollments_data: Sequence[DeduplicatedEnrollment],
-    ) -> None:
-        self._write_enrollments(course_offering.id, enrollments_data)
 
     def _write_enrollments(
         self,
