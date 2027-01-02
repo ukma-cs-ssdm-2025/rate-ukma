@@ -10,10 +10,10 @@ from rateukma.caching.patterns import (
 )
 from rateukma.protocols import implements
 from rateukma.protocols.generic import IEventListener
-from rating_app.application_schemas.rating_vote import RatingVote as RatingVoteDTO
 from rating_app.repositories import RatingRepository
 from rating_app.services.comment_events import CommentAction, CommentEvent
 from rating_app.services.rating_events import RatingEvent
+from rating_app.services.vote_events import VoteEvent
 
 # TODO: implement a generic cache invalidator with patterns
 
@@ -34,14 +34,14 @@ class RatingCacheInvalidator(IEventListener[RatingEvent]):
             self.cache_manager.bump_version(student_ratings_namespace(str(rating.student_id)))
 
 
-class RatingVoteCacheInvalidator(IEventListener[RatingVoteDTO]):
+class RatingVoteCacheInvalidator(IEventListener[VoteEvent]):
     def __init__(self, cache_manager: ICacheManager, rating_repository: RatingRepository):
         self.cache_manager = cache_manager
         self.rating_repository = rating_repository
 
     @implements
-    def on_event(self, event: RatingVoteDTO, *args, **kwargs) -> None:
-        rating = self.rating_repository.get_by_id(str(event.rating_id))
+    def on_event(self, event: VoteEvent, *args, **kwargs) -> None:
+        rating = self.rating_repository.get_by_id(str(event.vote.rating_id))
         course_id = str(rating.course)
         self.cache_manager.bump_version(course_ratings_namespace(course_id))
 

@@ -14,6 +14,7 @@ from rating_app.models.rating_vote import RatingVote as RatingVoteModel
 from rating_app.services.domain_event_listeners.vote_notification import (
     VoteNotificationObserver,
 )
+from rating_app.services.vote_events import VoteAction, VoteEvent
 
 _SENTINEL: object = object()
 
@@ -110,7 +111,7 @@ class TestVoteNotificationObserver:
         vote = _make_vote_dto(rating_id=rating.id, vote_type=RatingVoteType.UPVOTE)
         self._setup_student_lookups(student_repository, rating.student_id, vote.student_id)
 
-        observer.on_event(vote)
+        observer.on_event(VoteEvent(vote=vote, action=VoteAction.CREATED))
 
         notification_service.create_notification.assert_called_once_with(
             recipient_id=RECIPIENT_USER_ID,
@@ -127,7 +128,7 @@ class TestVoteNotificationObserver:
         rating_repository.get_by_id.return_value = rating
         vote = _make_vote_dto(student_id=shared_student_id, rating_id=rating.id)
 
-        observer.on_event(vote)
+        observer.on_event(VoteEvent(vote=vote, action=VoteAction.CREATED))
 
         notification_service.create_notification.assert_not_called()
 
@@ -138,7 +139,7 @@ class TestVoteNotificationObserver:
         rating_repository.get_by_id.return_value = rating
         vote = _make_vote_dto(rating_id=rating.id)
 
-        observer.on_event(vote)
+        observer.on_event(VoteEvent(vote=vote, action=VoteAction.CREATED))
 
         notification_service.create_notification.assert_not_called()
 
@@ -150,6 +151,6 @@ class TestVoteNotificationObserver:
         vote = _make_vote_dto(rating_id=rating.id)
         student_repository.get_by_id.side_effect = StudentNotFoundError()
 
-        observer.on_event(vote)
+        observer.on_event(VoteEvent(vote=vote, action=VoteAction.CREATED))
 
         notification_service.create_notification.assert_not_called()
