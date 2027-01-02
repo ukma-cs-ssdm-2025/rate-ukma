@@ -139,6 +139,17 @@ const ALL_STATES: ReadonlyArray<State> = [
 		},
 	},
 	{
+		name: "product-menu",
+		section: "Навігація",
+		note: "The menu beside the logo: this site ticked, the schedule one click away",
+		run: async (page) => {
+			await mockBackend(page);
+			await page.goto("/");
+			await page.getByTestId(testIds.header.productSwitcher).click();
+			await page.getByRole("menu").waitFor();
+		},
+	},
+	{
 		name: "feed-loading",
 		section: "Стрічка",
 		note: "/feed while items load",

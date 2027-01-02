@@ -88,6 +88,8 @@ class ProductEventName(models.TextChoices):
     PAGE_VIEW = "page_view", "Page View"
     RATING_FORM_OPENED = "rating_form_opened", "Rating Form Opened"
     RATING_EDIT_OPENED = "rating_edit_opened", "Rating Edit Opened"
+    PRODUCT_MENU_OPENED = "product_menu_opened", "Product Menu Opened"
+    SCHEDULE_OPENED = "schedule_opened", "Schedule Opened"
 
 
 class RatingFormSource(models.TextChoices):
