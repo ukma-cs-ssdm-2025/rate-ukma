@@ -7,8 +7,8 @@ and a dependency can be checked without applying anything. A ``link`` kind's
 ``exists`` answers whether its row is linked, so ``requires`` naming it is met
 once it applied.
 
-Catalog writes are set-based, so a catalog handler also registers
-``apply_many``: the apply passes it every ready change of that kind and it
+Catalog writes are set-based, so a catalog handler registers with
+``register_batch``: the apply passes it every ready change of that kind and it
 writes them in a few statements instead of one per row.
 
 A handler returns an optional report (counts a person should see, such as a
@@ -61,10 +61,25 @@ def register(
     kind: str,
     *,
     exists: Callable[[str], bool] | None = None,
-    apply_many: ManyHandlerFunction | None = None,
 ) -> Callable[[HandlerFunction], HandlerFunction]:
     def decorator(handler: HandlerFunction) -> HandlerFunction:
-        HANDLERS[kind] = Handler(apply=handler, exists=exists, apply_many=apply_many)
+        HANDLERS[kind] = Handler(apply=handler, exists=exists)
+        return handler
+
+    return decorator
+
+
+def register_batch(
+    kind: str,
+    *,
+    exists: Callable[[str], bool] | None = None,
+) -> Callable[[ManyHandlerFunction], ManyHandlerFunction]:
+    """Register a batch function; ``apply`` passes it a batch of one."""
+
+    def decorator(handler: ManyHandlerFunction) -> ManyHandlerFunction:
+        HANDLERS[kind] = Handler(
+            apply=lambda change: handler([change]), exists=exists, apply_many=handler
+        )
         return handler
 
     return decorator

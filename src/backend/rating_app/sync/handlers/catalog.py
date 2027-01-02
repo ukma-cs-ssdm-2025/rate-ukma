@@ -13,6 +13,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from decimal import Decimal
+from functools import partial
 
 from django.db import connection, models
 
@@ -30,7 +31,13 @@ from rating_app.models import (
     SyncChange,
 )
 from rating_app.models.choices import EnrollmentStatus
-from rating_app.sync.handlers import ChangeStaleError, HandlerReport, MissingRowError, register
+from rating_app.sync.handlers import (
+    ChangeStaleError,
+    HandlerReport,
+    MissingRowError,
+    register,
+    register_batch,
+)
 from rating_app.sync.payloads import (
     CancelledOfferingPayload,
     ChangeCoursePayload,
@@ -98,7 +105,8 @@ _LINK_BATCH_SIZE = 1000
 def _set_ukma_data_ids(
     model: type[models.Model],
     changes: list[SyncChange],
-    payload_type: type[UkmaDataIdPayload] = UkmaDataIdPayload,
+    *,
+    payload_type: type[UkmaDataIdPayload],
 ) -> None:
     """Link a batch with ``UPDATE ... FROM (VALUES ...)``.
 
@@ -150,45 +158,22 @@ def _set_ukma_data_ids_batch(
         cursor.execute(sql, params)
 
 
-def _apply_link_faculties(changes: list[SyncChange]) -> None:
-    _set_ukma_data_ids(Faculty, changes)
-
-
-@register("link_faculty", exists=_linked_exists(Faculty), apply_many=_apply_link_faculties)
-def apply_link_faculty(change: SyncChange) -> None:
-    _set_ukma_data_ids(Faculty, [change])
-
-
-def _apply_link_departments(changes: list[SyncChange]) -> None:
-    _set_ukma_data_ids(Department, changes)
-
-
-@register("link_department", exists=_linked_exists(Department), apply_many=_apply_link_departments)
-def apply_link_department(change: SyncChange) -> None:
-    _set_ukma_data_ids(Department, [change])
-
-
-def _apply_link_courses(changes: list[SyncChange]) -> None:
-    _set_ukma_data_ids(Course, changes, LinkCoursePayload)
-
-
-@register("link_course", exists=_linked_exists(Course), apply_many=_apply_link_courses)
-def apply_link_course(change: SyncChange) -> None:
-    _set_ukma_data_ids(Course, [change], LinkCoursePayload)
-
-
-def _apply_link_offerings(changes: list[SyncChange]) -> None:
-    _set_ukma_data_ids(CourseOffering, changes)
-
-
-@register("link_offering", exists=_linked_exists(CourseOffering), apply_many=_apply_link_offerings)
-def apply_link_offering(change: SyncChange) -> None:
-    _set_ukma_data_ids(CourseOffering, [change])
+_LINK_KINDS: tuple[tuple[str, type[models.Model], type[UkmaDataIdPayload]], ...] = (
+    ("link_faculty", Faculty, UkmaDataIdPayload),
+    ("link_department", Department, UkmaDataIdPayload),
+    ("link_course", Course, LinkCoursePayload),
+    ("link_offering", CourseOffering, UkmaDataIdPayload),
+)
+for _kind, _model, _payload_type in _LINK_KINDS:
+    register_batch(_kind, exists=_linked_exists(_model))(
+        partial(_set_ukma_data_ids, _model, payload_type=_payload_type)
+    )
 
 
 # New rows
 
 
+@register_batch("new_faculty", exists=_created_exists(Faculty))
 def _apply_new_faculties(changes: list[SyncChange]) -> None:
     rows = [
         Faculty(
@@ -200,11 +185,7 @@ def _apply_new_faculties(changes: list[SyncChange]) -> None:
     Faculty.objects.bulk_create(rows, ignore_conflicts=True)
 
 
-@register("new_faculty", exists=_created_exists(Faculty), apply_many=_apply_new_faculties)
-def apply_new_faculty(change: SyncChange) -> None:
-    _apply_new_faculties([change])
-
-
+@register_batch("new_department", exists=_created_exists(Department))
 def _apply_new_departments(changes: list[SyncChange]) -> None:
     payloads = [(change, NewDepartmentPayload.model_validate(change.after)) for change in changes]
     faculty_by_ud = dict(
@@ -221,11 +202,7 @@ def _apply_new_departments(changes: list[SyncChange]) -> None:
     Department.objects.bulk_create(rows, ignore_conflicts=True)
 
 
-@register("new_department", exists=_created_exists(Department), apply_many=_apply_new_departments)
-def apply_new_department(change: SyncChange) -> None:
-    _apply_new_departments([change])
-
-
+@register_batch("new_course", exists=_created_exists(Course))
 def _apply_new_courses(changes: list[SyncChange]) -> None:
     payloads = [(change, NewCoursePayload.model_validate(change.after)) for change in changes]
     department_by_ud = dict(
@@ -251,11 +228,7 @@ def _apply_new_courses(changes: list[SyncChange]) -> None:
     Course.objects.bulk_create(rows)
 
 
-@register("new_course", exists=_created_exists(Course), apply_many=_apply_new_courses)
-def apply_new_course(change: SyncChange) -> None:
-    _apply_new_courses([change])
-
-
+@register_batch("new_offering", exists=_created_exists(CourseOffering))
 def _apply_new_offerings(changes: list[SyncChange]) -> None:
     payloads = [(change, NewOfferingPayload.model_validate(change.after)) for change in changes]
     course_ids = {
@@ -346,14 +319,10 @@ def create_offering(change: SyncChange, payload: OfferingPayload, course_id: uui
     )
 
 
-@register("new_offering", exists=_created_exists(CourseOffering), apply_many=_apply_new_offerings)
-def apply_new_offering(change: SyncChange) -> None:
-    _apply_new_offerings([change])
-
-
 # Changes
 
 
+@register_batch("change_faculty")
 def _apply_change_faculties(changes: list[SyncChange]) -> None:
     rows = []
     for change in changes:
@@ -365,11 +334,7 @@ def _apply_change_faculties(changes: list[SyncChange]) -> None:
         Faculty.objects.bulk_update(rows, ["name"])
 
 
-@register("change_faculty", apply_many=_apply_change_faculties)
-def apply_change_faculty(change: SyncChange) -> None:
-    _apply_change_faculties([change])
-
-
+@register_batch("change_department")
 def _apply_change_departments(changes: list[SyncChange]) -> None:
     rows = []
     for change in changes:
@@ -381,11 +346,7 @@ def _apply_change_departments(changes: list[SyncChange]) -> None:
         Department.objects.bulk_update(rows, ["name"])
 
 
-@register("change_department", apply_many=_apply_change_departments)
-def apply_change_department(change: SyncChange) -> None:
-    _apply_change_departments([change])
-
-
+@register_batch("change_course")
 def _apply_change_courses(changes: list[SyncChange]) -> None:
     payloads = [(change, ChangeCoursePayload.model_validate(change.after)) for change in changes]
     department_by_ud = dict(
@@ -430,11 +391,6 @@ def _apply_change_courses(changes: list[SyncChange]) -> None:
         Course.objects.bulk_update(list(courses.values()), sorted(updated))
 
 
-@register("change_course", apply_many=_apply_change_courses)
-def apply_change_course(change: SyncChange) -> None:
-    _apply_change_courses([change])
-
-
 _OFFERING_SCALARS = (
     "exam_type",
     "study_year",
@@ -445,6 +401,7 @@ _OFFERING_SCALARS = (
 )
 
 
+@register_batch("change_offering")
 def _apply_change_offerings(changes: list[SyncChange]) -> None:
     payloads = [(change, ChangeOfferingPayload.model_validate(change.after)) for change in changes]
     ids = [pk for change in changes if (pk := _uuid(change.target_id)) is not None]
@@ -498,11 +455,7 @@ def _apply_change_offerings(changes: list[SyncChange]) -> None:
         CourseOfferingSpeciality.objects.bulk_create(added_specialities, ignore_conflicts=True)
 
 
-@register("change_offering", apply_many=_apply_change_offerings)
-def apply_change_offering(change: SyncChange) -> None:
-    _apply_change_offerings([change])
-
-
+@register_batch("change_specialities")
 def _apply_change_specialities(changes: list[SyncChange]) -> None:
     for change in changes:
         pk = _uuid(change.target_id)
@@ -513,11 +466,6 @@ def _apply_change_specialities(changes: list[SyncChange]) -> None:
             CourseOfferingSpeciality.objects.filter(
                 offering_id=pk, speciality__name=speciality.name, type_kind=speciality.kind
             ).delete()
-
-
-@register("change_specialities", apply_many=_apply_change_specialities)
-def apply_change_specialities(change: SyncChange) -> None:
-    _apply_change_specialities([change])
 
 
 # Removals: acknowledged by the apply's state, never written to the catalog.

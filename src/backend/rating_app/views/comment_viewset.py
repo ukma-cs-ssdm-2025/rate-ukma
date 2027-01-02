@@ -155,14 +155,13 @@ class CommentViewset(viewsets.ViewSet):
     @require_comment_ownership
     def update(self, request, comment: CommentDTO, **kwargs) -> Response:
         assert self.comment_service is not None
-        comment_service = self.comment_service
 
         try:
             update_params = CommentPutParams.model_validate(request.data)
         except ModelValidationError as e:
             raise ValidationError(detail=e.errors()) from e
 
-        updated_comment = comment_service.update_comment(comment, update_params)
+        updated_comment = self.comment_service.update_comment(comment, update_params)
         response_serializer = CommentReadSerializer(updated_comment)
         return Response(response_serializer.data, status=status.HTTP_200_OK)
 
@@ -177,14 +176,13 @@ class CommentViewset(viewsets.ViewSet):
     @require_comment_ownership
     def partial_update(self, request, comment: CommentDTO, **kwargs) -> Response:
         assert self.comment_service is not None
-        comment_service = self.comment_service
 
         try:
             update_params = CommentPatchParams.model_validate(request.data)
         except ModelValidationError as e:
             raise ValidationError(detail=e.errors()) from e
 
-        updated_comment = comment_service.update_comment(comment, update_params)
+        updated_comment = self.comment_service.update_comment(comment, update_params)
         response_serializer = CommentReadSerializer(updated_comment)
         return Response(response_serializer.data, status=status.HTTP_200_OK)
 
@@ -198,8 +196,6 @@ class CommentViewset(viewsets.ViewSet):
     @require_comment_ownership
     def destroy(self, request, comment: CommentDTO, **kwargs) -> Response:
         assert self.comment_service is not None
-        comment_service = self.comment_service
-
-        comment_service.delete_comment(comment)
+        self.comment_service.delete_comment(comment)
 
         return Response(status=status.HTTP_204_NO_CONTENT)

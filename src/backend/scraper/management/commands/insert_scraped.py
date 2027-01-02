@@ -44,9 +44,7 @@ class Command(BaseCommand):
             if not held:
                 raise CommandError("another catalog sync is running")
 
-            injection = getattr(ingestion_operation, "db_injector", None)
-            if injection is not None:
-                injection.enrollments_only = enrollments_only
+            ingestion_operation.db_injector.enrollments_only = enrollments_only
 
             try:
                 ingestion_operation.execute(

@@ -1,10 +1,9 @@
 import json
 from collections.abc import Generator
 from pathlib import Path
-from typing import TypeVar
 
 import structlog
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
 from rateukma.protocols.decorators import implements
 from rateukma.protocols.generic import IProvider
@@ -13,18 +12,10 @@ from ...models import DeduplicatedCourse
 
 logger = structlog.get_logger(__name__)
 
-_T = TypeVar("_T", bound=BaseModel)
 
-
-class IFileReader[T](IProvider[[Path, int], Generator[list[T], None, None]]):
-    _is_protocol = True
-
-    def provide(self, file_path: Path, batch_size: int = 100) -> Generator[list[T], None, None]: ...
-
-
-class CoursesJSONLFileReader(IFileReader[DeduplicatedCourse]):
-    BATCH_SIZE = 100
-
+class CoursesJSONLFileReader(
+    IProvider[[Path, int], Generator[list[DeduplicatedCourse], None, None]]
+):
     @implements
     def provide(
         self, file_path: Path, batch_size: int = 100
