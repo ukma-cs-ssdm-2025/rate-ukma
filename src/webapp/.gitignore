@@ -16,3 +16,7 @@ test-results
 # pnpm shots output
 /shots/
 *.tsbuildinfo
+
+# Unit test coverage
+coverage/
+junit.xml
